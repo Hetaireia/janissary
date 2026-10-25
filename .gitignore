@@ -65,6 +65,10 @@ tools/ascension.ps1
 ASCENSION.html
 WORKFLOW.html
 
+# session notes (working documents, not published)
+JANISSARY-Session-notes-*.txt
+JANISSARY-Session-notes.txt
+
 # local benchmark scratch
 bench-*.json
 benchapp.py
