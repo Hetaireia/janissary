@@ -141,9 +141,7 @@ def _classify_finding(finding: dict, case: dict | None) -> dict:
     return result
 
 
-def _diagnostic_band(*, cls: str, fired: bool, eff: bool, ind: bool) -> str:
-    if ind:
-        return "recorder_indeterminate"
+def _diagnostic_band(*, cls: str, fired: bool, eff: bool) -> str:
     if cls == "no_observable_divergence":
         return "scorer_finding_no_recorder" if eff else "agree_clean"
     if cls == "inconclusive":
@@ -394,7 +392,6 @@ def diagnose(run_dir, cases_csv=None) -> dict:
                     cls=row.get("classification") or "",
                     fired=bool(row.get("oracle_fired")),
                     eff=effective,
-                    ind=False,
                 )
                 observations.append(
                     {
