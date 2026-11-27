@@ -285,7 +285,7 @@ The sum constraint is corrected: six top-level primary dispositions sum to `case
 **Sum constraints and invariant-failure behavior.**
 
 - `primary_dispositions.has_observations + .zero_observations + .recording_failed + .recording_indeterminate + .recording_disabled + .missing` must equal `cases_total`. The runner writes `primary_dispositions_sum` as a computed value alongside `cases_total` so a reader can verify the arithmetic.
-- `missing_breakdown.not_reached + .scan_aborted_at_case + .scan_errored_at_case + .execution_state_indeterminate` must equal `missing`. The runner writes `missing_breakdown_sum` alongside `primary_dispositions.missing`.
+- `missing_breakdown.not_reached + .scan_aborted_at_case + .scan_errored_at_case + .process_crashed_access_violation + .process_crashed_illegal_instruction + .process_crashed_unknown_status + .execution_state_indeterminate` must equal `missing`. The runner writes `missing_breakdown_sum` alongside `primary_dispositions.missing`.
 - `missing_breakdown` values are subdivisions of `missing`. They are not added again to the primary total.
 **A recording-enabled example (illustrative):**
 
@@ -367,13 +367,16 @@ The runner writes `case_attempts.jsonl` per case:
 
 `skipped.jsonl` and `timeouts.jsonl` behaviour is preserved unchanged. `case_attempts.jsonl` supplements; it does not replace or reinterpret.
 
-**Four reasons for `case_missing.jsonl`:**
+**Seven reasons for `case_missing.jsonl`:**
 
 | Reason | Evidence |
 |---|---|
 | `not_reached` | No `attempt_started` event AND the runner can affirmatively establish the attempt never began |
 | `scan_aborted_at_case` | `attempt_started` present, no completion or error event, run ended before this case''s scan finished |
-| `scan_errored_at_case` | `attempt_errored` event, OR `attempt_finished` with rc not in (0,1) and `timed_out == false` |
+| `scan_errored_at_case` | `attempt_errored` event present |
+| `process_crashed_access_violation` | `attempt_finished` with `rc == 3221225477` (`0xC0000005`) and `timed_out == false` |
+| `process_crashed_illegal_instruction` | `attempt_finished` with `rc == 3221225501` (`0xC000001D`) and `timed_out == false` |
+| `process_crashed_unknown_status` | `attempt_finished` with an `rc` outside `0, 1, 2` and not one of the two codes above |
 | `execution_state_indeterminate` | Evidence cannot distinguish the three determinate states |
 
 `not_reached` is never used as a fallback. `execution_state_indeterminate` is the correct fallback.
