@@ -318,6 +318,22 @@ def _validate_status_fields(s: dict) -> str | None:
     return None
 
 
+# Windows NTSTATUS codes the scanner has been observed to die on. Kept apart
+# so an access violation (scanner-side) stays separable from an illegal
+# instruction (dependency-side) in the missing breakdown.
+RC_ACCESS_VIOLATION = 0xC0000005
+RC_ILLEGAL_INSTRUCTION = 0xC000001D
+
+
+def _crash_reason(rc: int) -> str:
+    """Map a signal-style exit code to a stable missing_breakdown reason."""
+    if rc == RC_ACCESS_VIOLATION:
+        return "process_crashed_access_violation"
+    if rc == RC_ILLEGAL_INSTRUCTION:
+        return "process_crashed_illegal_instruction"
+    return "process_crashed_unknown_status"
+
+
 def _classify_case(
     attempt: dict | None, status: dict | None, recording_enabled: bool
 ) -> tuple[str, str | None]:
@@ -332,6 +348,13 @@ def _classify_case(
     # Timeout ambiguity: design §9 doesn't cover attempt_finished + timed_out=true
     if attempt.get("finished_timed_out") is True:
         return ("missing", "execution_state_indeterminate")
+    # Step 1b: the subprocess exited on a signal-style code (Windows NTSTATUS).
+    # A killed scan can still have flushed findings, but its record set is
+    # truncated, so the status file cannot decide the disposition. rc=2 is
+    # excluded on purpose: that is the safe-abort path, decided below by status.
+    rc = attempt.get("finished_rc")
+    if rc is not None and rc not in (0, 1, 2):
+        return ("missing", _crash_reason(rc))
     # Step 2: recording enabled at run level?
     if not recording_enabled:
         return ("recording_disabled", None)
@@ -398,6 +421,9 @@ def _enrich_and_write(
             "scan_aborted_at_case",
             "scan_errored_at_case",
             "execution_state_indeterminate",
+            "process_crashed_access_violation",
+            "process_crashed_illegal_instruction",
+            "process_crashed_unknown_status",
         ),
         0,
     )
@@ -872,6 +898,7 @@ def _retry_zero_pass(run_dir, cases, base, env, driver) -> None:
         for c in cases
         if c["testname"] not in fired
         and str(c.get("vulnerable") or "").strip().lower() == "true"
+        and _dispatch(c) is not None
     ]
     if not zero:
         print("[runner] retry-zero: no zero-finding vulnerable cases")
