@@ -159,7 +159,7 @@ Class key: ME = M83 measurement evidence; EE = Environment and execution finding
 | 6 | ME | Recording status written and interpreted | Evidenced | Established |
 | 7 | ME | Missing / invalid / failed status | Evidenced | Established |
 | 8 | ME | Zero-observation vs failures | Evidenced | Established |
-| 9 | ME | Failure-state taxonomy | `not_reached` and `recording_indeterminate` exercised at scale; `scan_aborted_at_case`, `scan_errored_at_case`, `execution_state_indeterminate` untested | Partially evidenced |
+| 9 | ME | Failure-state taxonomy | `not_reached` and `recording_indeterminate` exercised at scale; `scan_aborted_at_case`, `scan_errored_at_case`, `execution_state_indeterminate` and the three `process_crashed_*` reasons are asserted by `tests/unit/test_runner_classify_case.py`; corpus-scale exercise of the aborted, errored and indeterminate arms is still absent | Partially evidenced |
 | 10 | ME | Repeatability | Two full-corpus runs under identical conditions; identical disposition sets, indeterminate set, skipped set, finding count, and fingerprint set (section 8) | Established under tested conditions |
 | 11 | ME | Case provenance and aggregation | Case-level labels present; aggregation rule documented; alternative rules not adopted | Partially evidenced |
 | 12 | ME | Scorer integration | `score_dast_aware.py` reads findings only; recorder output unconsumed | Verified gap |
