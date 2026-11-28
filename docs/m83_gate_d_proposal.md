@@ -10,7 +10,7 @@
 |---|---|---|
 | Gate D | 2026-11-14 | Initial design. Two-phase architecture, structural signatures, four reachable classifications, thirteen acceptance criteria. |
 | Gate D amendments | 2026-11-14 | Four corrections: nested recorder-failure isolation, UUID token-boundary masking, three-level evidence model, observation-level records. |
-| Gate D.1 | 2026-11-14 | Subprocess attachment. CLI contract and capability probe. Five-state per-case recording coverage taxonomy. Four-state missing-case taxonomy. Criterion 15. |
+| Gate D.1 | 2026-11-14 | Subprocess attachment. CLI contract and capability probe. Five-state per-case recording coverage taxonomy. Seven-state missing-case taxonomy. Criterion 15. |
 
 ## 1. Scope and constraints
 
@@ -202,7 +202,7 @@ If this write fails, the runner sees no status file and classifies the case as `
 | **recording_failed** | Status valid; `failures_total > 0` | `case_recording_failed.jsonl` — one line per case with `partial: records_written > 0`. Successful observations also go into `case_records.jsonl`. Evidence preserved; failure recorded separately. |
 | **recording_indeterminate** | Status file absent, unreadable, or invalid per §8.2 | `case_recording_indeterminate.jsonl` — one line per case, `reason: status_file_missing \| status_file_unreadable \| status_file_invalid` |
 | **recording_disabled** (run-level) | The runner did not pass `--record-case-dir` for this run | No per-case file. Run-level `recording_status.json` names the reason. Every case uniform. |
-| **missing** | Case exercised but no subprocess completion, OR never reached | `case_missing.jsonl` — four reasons per §9 |
+| **missing** | Case exercised but no subprocess completion, OR never reached | `case_missing.jsonl` — seven reasons per §9 |
 
 A case may produce records in **multiple** files only when `recording_failed` (successful observations plus failure record). The `case_id` on both is identical.
 
@@ -245,7 +245,7 @@ No case is classified `zero_observations` unless the status file affirmatively s
 
 ### 8.5a — `recording_summary.json` accounting
 
-The sum constraint is corrected: six top-level primary dispositions sum to `cases_total`; four `missing_breakdown` values sum to `missing` and are not added again. The example demonstrates a recording-disabled run with at least one missing case.
+The sum constraint is corrected: six top-level primary dispositions sum to `cases_total`; seven `missing_breakdown` values sum to `missing` and are not added again. The example demonstrates a recording-disabled run with at least one missing case.
 
 ```
 {
@@ -264,6 +264,9 @@ The sum constraint is corrected: six top-level primary dispositions sum to `case
     "not_reached": 1,
     "scan_aborted_at_case": 1,
     "scan_errored_at_case": 1,
+    "process_crashed_access_violation": 0,
+    "process_crashed_illegal_instruction": 0,
+    "process_crashed_unknown_status": 0,
     "execution_state_indeterminate": 0
   },
   "missing_breakdown_sum": 3,
@@ -306,6 +309,9 @@ The sum constraint is corrected: six top-level primary dispositions sum to `case
     "not_reached": 0,
     "scan_aborted_at_case": 1,
     "scan_errored_at_case": 2,
+    "process_crashed_access_violation": 0,
+    "process_crashed_illegal_instruction": 0,
+    "process_crashed_unknown_status": 0,
     "execution_state_indeterminate": 72
   },
   "missing_breakdown_sum": 75,
