@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Release note
+- `v7.11.6` is an annotated tag object `55993a7e7eb6bfa0afddfe7cf57068c614778ffc`, from `git rev-parse v7.11.6`.
+- The tag peels to commit `b9937a52614df5b2762000c9a31eae2f4e5d1c2d`, from `git rev-parse 'v7.11.6^{commit}'`.
+- The publish is recorded against commit `68d642a9131a103dbe18d7df773e9dabbd313a9e` and run `45645473766`, from `gh api repos/Hetaireia/janissary/actions/runs/45645473766 --jq '.head_sha, .id'`.
+- PyPI holds a publish attestation for each 7.11.6 file naming repository `Hetaireia/janissary` and workflow `release.yml`, with no commit in the statement, from `https://pypi.org/integrity/janissary/7.11.6/<filename>/provenance`; `gh attestation verify <file> --repo Hetaireia/janissary` answers HTTP 404.
+- The tag stays where it is and will not be moved again.
+
 ## [7.11.8] - 2026-11-28
 
 ### Fixed
