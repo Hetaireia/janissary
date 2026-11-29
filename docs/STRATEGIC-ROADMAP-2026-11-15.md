@@ -189,10 +189,10 @@ This is meaningful implementation, but it does not automatically establish compl
 
 **Current strategic assessment:** M83 remains `verified-partial`, consistent with its registered status. Stage 1 validation was completed on 2026-11-18 and recorded in commit `40d1715` (Amendment 30). The clean-exit run executed 2,740 subprocesses, created 2,740 case directories with zero collisions, reported `accounting_valid: true`, and measured DAST-applicable F1 of 0.938. Dispositions were 2,621 `has_observations`, 26 `zero_observations`, 0 `recording_failed`, 0 `recording_indeterminate`, and 93 `not_reached`.
 
-Two residual checks remain before the broader M83 acceptance claim can be closed:
+Two residual checks were outstanding before the broader M83 acceptance claim could be closed; both were done on 2026-11-30:
 
 1. Run-to-run repeatability under identical conditions: measured 2026-11-30 across three complete WSL runs (20261118T113000Z-janissary-r1, 20261129T142132Z-janissary-r1, 20261129T145806Z-janissary-r2). Findings and the vulnerable side are identical; five safe path-traversal cases drift in one run. See BENCHMARK.md, Repeatability measured 2026-11-30.
-2. Gate E observation call-count inspection at `scanner.py:2125` remains outstanding.
+2. Gate E observation call-count inspection at `scanner.py:2125`: done 2026-11-30 and recorded as an addendum to `docs/m83_gate_d_proposal.md`. The call site (now `scanner.py:2641`) runs once per parameter; every baseline pathtraver case has one observation.
 
 The Stage 1 result is meaningful validation evidence, but it does not promote M83 to complete. The next M83 work should address those two residuals and assess the remaining acceptance protocol against the evidence, without treating the successful run alone as proof of full milestone completion.
 
