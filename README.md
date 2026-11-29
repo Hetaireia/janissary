@@ -5,34 +5,57 @@
 <p align="center"><sub>Precision-gated scanning. Every finding proves itself before it is reported.</sub></p>
 
 <p align="center">
+<a href="https://pypi.org/project/janissary/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/janissary?style=flat-square&label=PyPI&color=4B5057&labelColor=0B0B0F"></a>
+<a href="https://github.com/Hetaireia/janissary/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Hetaireia/janissary/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0B0B0F"></a>
 <img alt="OWASP F1 0.938" src="https://img.shields.io/badge/OWASP_F1-0.938-D4AF37?style=flat-square&labelColor=0B0B0F">
 <img alt="Precision 1.000" src="https://img.shields.io/badge/precision-1.000-12141A?style=flat-square&labelColor=0B0B0F">
 <img alt="Licence Apache-2.0 core" src="https://img.shields.io/badge/licence-Apache--2.0_core-12141A?style=flat-square&labelColor=0B0B0F">
-<img alt="Version 7.11.8" src="https://img.shields.io/badge/version-7.11.8-4B5057?style=flat-square&labelColor=0B0B0F">
 </p>
 
-<p align="center"><a href="#architecture">Architecture</a> · <a href="#benchmark">Benchmark</a> · <a href="#install">Install</a> · <a href="#licence">Licence</a> · <a href="#limitations">Limitations</a></p>
+<p align="center"><a href="#quickstart">Quickstart</a> · <a href="#benchmark">Benchmark</a> · <a href="#architecture">Architecture</a> · <a href="#capabilities">Capabilities</a> · <a href="#limitations">Limitations</a></p>
 
 ---
 
 > [!CAUTION]
 > **Authorised use only.** JANISSARY is a dual-use security testing tool. Use it **only** against systems you own, or systems you have prior written permission to test. Warranty position, liability and the good-faith safe harbour: [LEGAL.md](https://github.com/Hetaireia/janissary/blob/main/LEGAL.md).
 
-<a id="architecture"></a>
+## What it is
 
-## Architecture
+<p align="center"><img src="docs/branding/janissary-architecture-diagram.png" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its nine-step confirmer chain, verified and unproven output streams" width="100%"></p>
 
-Two engines, one contract. A discovery engine fires payloads; a confirmer engine re-tests every candidate against a baseline response and only the confirmer may emit a verified finding. Anything it cannot prove is reported separately as a candidate and never laundered into the findings stream.
+- **Baseline-gated detection.** Thirteen oracle functions, each compared against a baseline or a paired control probe. Nothing emits from a single response.
+- **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream, never dropped and never promoted. Both carry an evidence grade from P1 to P4.
+- **Measured, with the limits stated.** Precision 1.000 and F1 0.938 on the OWASP Benchmark, alongside what those figures do not show.
 
-<p align="center"><img src="docs/branding/janissary-architecture-diagram.png" alt="Architecture diagram: discovery engine, candidate queue, confirmer chain, dual-stream output" width="100%"></p>
+<a id="quickstart"></a>
 
-The split is load-bearing. A finding that survives the confirmer has a reproduction, not an opinion, and the two-stream output keeps unproven leads visible without inflating what the tool claims.
+## Quickstart
+
+```bash
+pip install janissary
+janissary --version
+janissary scan -u "https://target.example/sqli?q=test" -p q
+```
+
+<details>
+<summary>Docker or source</summary>
+
+```bash
+docker run --rm oraclemode337/janissary:latest scan -u "https://target.example/sqli?q=test" -p q
+
+git clone https://github.com/Hetaireia/janissary.git && cd janissary
+pip install -e '.[dev]' && pytest -q
+```
+
+</details>
+
+Release notes are in [CHANGELOG.md](CHANGELOG.md). There is nothing to accept before scanning.
 
 <a id="benchmark"></a>
 
 ## Benchmark
 
-OWASP Benchmark, DAST-applicable subset, 2,258 cases. Clean-exit run at harness commit 8ecb302, 67 minutes, WSL Ubuntu under Python 3.14.4, 2,740 spawns, zero native crashes.
+OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One clean-exit run at harness commit `8ecb302`: 2,740 scanner spawns, 67 minutes, WSL Ubuntu under Python 3.14.4, zero native crashes.
 
 <table align="center" width="100%">
 <tr>
@@ -43,137 +66,56 @@ OWASP Benchmark, DAST-applicable subset, 2,258 cases. Clean-exit run at harness 
 </tr>
 </table>
 
-<p align="center"><sub><b>0.922</b> BASELINE · P 1.000 · R 0.855 · TP 988 · <code>ea7b3e5</code></sub></p>
-
-> **Attribution.** The +34 TPs over that baseline are entirely path traversal, all from commit `f964339`; every other category is unchanged. This is not a generalised capability jump. The committed run manifest records 8ecb302; f964339 is the detection change.
-
-> **Repeatability.** These figures come from one execution at 8ecb302. On 2026-11-30 three complete runs gave identical TP / FP / FN (1022 / 0 / 134); see BENCHMARK.md, *Repeatability measured 2026-11-30*.
+| Scope | TP | FP | FN | TN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| DAST-applicable | 1,022 | 0 | 134 | | 1.000 | 0.884 | **0.938** |
+| Full corpus | 1,022 | 0 | 393 | 1,325 | 1.000 | 0.722 | 0.839 |
+| Supported classes (excludes path traversal) | 978 | 0 | 45 | 967 | 1.000 | 0.956 | 0.978 |
+| Baseline `ea7b3e5`, DAST-applicable | 988 | 0 | 168 | | 1.000 | 0.855 | 0.922 |
 
 > [!NOTE]
-> Precision 1.000 is scoped to this corpus and does not establish a real-world false-positive rate. The M89 negative corpus targets that.
+> **Attribution.** The +34 true positives over the baseline are all path traversal, from commit `f964339`. Every other category is unchanged; this is not a general capability jump.<br>
+> **Repeatability.** On 2026-11-30 three complete runs gave identical TP / FP / FN (1,022 / 0 / 134). That is repeatability on this corpus, not a variance estimate across targets.<br>
+> **Scope.** Precision 1.000 holds on this corpus. It does not establish a real-world false-positive rate; the M89 negative corpus targets that.
 
-The +34 true positives over that baseline are entirely path traversal and all trace to one commit, f964339. Every other category is unchanged, and precision stays at 1.000 in both runs. Path traversal recall moves from 0.075 BASELINE to 0.331.
+Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 30.
 
-Full corpus: TP 1,022, FP 0, FN 393, TN 1,325, P 1.000, R 0.722, F1 0.839. Supported-classes subset, which excludes path traversal: TP 978, FP 0, FN 45, TN 967, F1 0.978. Method, dispositions and provenance are in BENCHMARK.md, Amendment 30.
+<a id="architecture"></a>
 
-<a id="why"></a>
+## Architecture
 
-## Why JANISSARY
+The split in the map above is load-bearing. A finding that survives the confirmer has a reproduction, not an opinion, and the two-stream output keeps unproven leads visible without inflating what the tool claims. Seven of the nine confirmers exist to keep a signal unproven; only a paired-probe oracle or in-band analyzer evidence can verify one.
 
-### Differential detection, measured
-
-Every finding is gated by a baseline comparison. Nothing emits from a single response. The 0.938 figure is one change in one class, clean-exit, with the non-claims stated rather than buried.
-
-### WAF-aware pacing
-
-Detects Cloudflare, Akamai, Sucuri, Imperva, AWS WAF, F5, Barracuda, ModSecurity, Wordfence and Fastly, then adapts request pacing on block signals and recovers on clean streaks. Getting blocked mid-scan wastes the scan.
-
-### Multi-protocol coverage
-
-HTTP, XML-RPC, GraphQL and WebSocket combined into a single agent run.
+Evidence grades (ADR-033): an out-of-band HTTP callback is P1, a confirmed in-band oracle P3, and unproven candidates and DNS-only resolutions P4. Each confirmer and the reason behind its decision: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 <a id="capabilities"></a>
 
 ## Capabilities
 
-| Area | Detail | Status |
-|---|---|---|
-| SQL injection | Error, union, blind | shipped |
-| Reflected XSS | Context-aware payloads | shipped |
-| Command injection | Shell and argument forms | shipped |
-| SSRF | Out-of-band via collaborator, cloud metadata markers | shipped |
-| Path traversal | Content-signature differential | partial, 0.331 recall |
-| Recon | CMS and technology fingerprint, 18-platform admin probe | shipped |
-| Protocols | HTTP, XML-RPC, GraphQL, WebSocket | shipped |
-| Orchestration | Agent: fingerprint, WAF, KB, modules, findings | shipped |
-| Output | text, JSON, JSONL, SARIF 2.1.0 | shipped |
+Thirteen baseline-gated oracle functions plus protocol, identity and recon probes. *Result* is what the confirmer chain does with a hit. *Status*: shipped means implemented and tested; partial means a measured gap remains. How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-mechanisms).
 
-<a id="install"></a>
+| Class | Detects with | Result | Status |
+|---|---|---|---|
+| SQL injection | Bare-quote differential, blind oracle, UNION extractor | verified | shipped |
+| Reflected XSS | Context-aware payloads | verified | shipped |
+| Command injection | Shell and argument forms | verified | shipped |
+| XPath injection | Parser-error differential | verified | shipped |
+| LDAP injection | Paired wildcard probe | verified | shipped |
+| Path traversal | Four signals, two of them reflection-guarded | verified | partial, 0.331 recall |
+| Local file inclusion | Content-injection oracle | verified | shipped |
+| SSRF | Out-of-band collaborator, response-body oracle | verified (P1) on an HTTP callback; DNS-only is a candidate | shipped |
+| Weak randomness | RNG class leaked into the response | verified | shipped |
+| Trust boundary | Marker echoed into a session sink | verified | shipped |
+| Insecure cookie | Marker in a cookie without `Secure` | verified | shipped |
+| Host-header ACL bypass | Host-header variation | candidate | shipped |
+| IDOR | Tri-session comparison | candidate | shipped |
+| GraphQL | Introspection, suggestions, depth, alias, batching | candidate | shipped |
+| WebSocket | Wire-format learning, field mutation | candidate | shipped |
+| XML-RPC | Multicall, pingback probe | reported by the agent | shipped |
+| Heuristic discovery | Signature engine | candidate | shipped |
+| Recon | WAF detection and pacing, fingerprint, admin probe | informational | shipped |
 
-## Install
-
-**7.11.8 is published to PyPI and Docker Hub** (2026-11-28; makes the green-CI gate in the publish workflow unconditional so a dispatch retry is checked too, resolves the gate sha from the tag, adds the dispatch retry path and a PyPI collision guard, and stops the pre-push tag guard eating its own stdin; released by Trusted Publishing with PEP 740 provenance).
-**7.11.7 is published to PyPI and Docker Hub** (2026-11-26; gives the changelog section check a CI execution on every push and pull request, corrects the README version strings, and records the split 7.11.6 provenance; released by Trusted Publishing with PEP 740 provenance).
-**7.11.5 is published to PyPI and Docker Hub** (2026-11-25; adds the three-run aggregation harness that scores a run set against per-family recall floors and fails closed on any family regression, corrects the published path-traversal baseline from an unsupported 0.323 to the measured 44/133 = 0.331, and records the provenance discrepancies in an ADR-037 addendum; released by Trusted Publishing with PEP 740 provenance).
-
-**7.11.4 is published to PyPI and Docker Hub** (2026-11-25; narrows the own-repository entropy allowlist to the repository URL span, so a real secret beside a github.com/Hetaireia link is reported again; released by Trusted Publishing with PEP 740 provenance; carries every 7.11.3 change -- ADR-036 request-count provenance in CLI/JSON/SARIF, ADR-032 SPA floor, ADR-033 evidence grading, ADR-034 OOB discrimination).
-
-<details>
-<summary>pip install</summary>
-
-```bash
-pip install janissary
-
-# 7.11.x line
-git clone https://github.com/Hetaireia/janissary.git
-cd janissary
-pip install -e .
-```
-
-</details>
-
-<details>
-<summary>Docker</summary>
-
-```bash
-docker run --rm oraclemode337/janissary:7.11.8 scan -u https://target.example/sqli?q=test -p q
-```
-
-</details>
-
-<details>
-<summary>source</summary>
-
-```bash
-git clone https://github.com/Hetaireia/janissary.git
-cd janissary
-pip install -e '.[dev]'
-pytest -q
-```
-
-</details>
-
-<a id="quickstart"></a>
-
-## Quickstart
-
-Authorised use, the good-faith safe harbour and the warranty position are set out in [LEGAL.md](https://github.com/Hetaireia/janissary/blob/main/LEGAL.md). Nothing to accept and no gate — it sits alongside Apache-2.0 rather than adding a step.
-
-<details>
-<summary>Scan a single endpoint</summary>
-
-```bash
-janissary scan -u "https://target.example/sqli?q=test" -p q
-```
-
-</details>
-
-<details>
-<summary>Scan a Git repository for leaked credentials</summary>
-
-```bash
-janissary creds ./my-repo --scan-git
-```
-
-</details>
-
-<details>
-<summary>Fingerprint a target</summary>
-
-```bash
-janissary fingerprint https://target.example
-```
-
-</details>
-
-<details>
-<summary>Probe for admin panels</summary>
-
-```bash
-janissary admin https://target.example
-```
-
-</details>
+A row here means the mechanism is implemented and tested. Detection rates are measured only by the OWASP Benchmark run above, and only for the classes it scores.
 
 <a id="commands"></a>
 
@@ -181,7 +123,8 @@ janissary admin https://target.example
 
 | Command | Purpose |
 |---|---|
-| scan | HTTP scanning: SQLi, XSS, SSRF, traversal, cmdi |
+| scan | HTTP scanning with every oracle in [Capabilities](#capabilities) |
+| scan --openapi PATH --dry-run | Import an OpenAPI 3.0 or Swagger 2.0 JSON spec and list each operation's scan targets; scanning them waits on the per-operation loop (ADR-030 Stage 6) |
 | creds | Credential discovery in a tree or Git history |
 | fingerprint | CMS and technology identification |
 | graphql | GraphQL detection and field enumeration |
@@ -194,7 +137,7 @@ janissary admin https://target.example
 
 ## Scope, auth and output
 
-Scope enforcement, auth headers and the JSON, JSONL and SARIF 2.1.0 writers are documented in docs/. Scope is enforced at the requester, so an out-of-scope redirect fails closed rather than following.
+Scope enforcement, auth headers and the output writers (text, JSON, JSONL, SARIF 2.1.0, HTML, PDF) are documented in docs/. Scope is enforced at the requester, so an out-of-scope redirect fails closed rather than following.
 
 <a id="licence"></a>
 
@@ -202,12 +145,12 @@ Scope enforcement, auth headers and the JSON, JSONL and SARIF 2.1.0 writers are 
 
 JANISSARY is open-core. The core is Apache-2.0 because a scanner you cannot read is a scanner you cannot trust, and the free core is the front door rather than a demo.
 
-| Licence | Class | Contents |
+| Part | Licence | Status |
 |---|---|---|
-| **Apache-2.0** | Apache License 2.0 | Detection engine, confirmer chain, differential workflow, IDOR |
-| **Commercial** | Proprietary | Control plane: SSO and RBAC, fleet scheduling, ticketing, SLAs |
+| Scanner core: detection engine, confirmer chain, differential workflow, IDOR | Apache-2.0 | available |
+| Team control plane: SSO and RBAC, fleet scheduling, ticketing integration | commercial | planned; not available, nothing for sale |
 
-The M89 negative corpus is not published. WAF backoff curves and pacing logic are available in the open-source repository.
+The M89 negative corpus is not published. WAF backoff curves and pacing logic are in the open-source repository.
 
 Governing law is Victoria, Australia. IDOR stays in the Apache-2.0 core, not behind a paid tier. Contribution terms and the outbound licence grant are in CONTRIBUTING.md.
 
@@ -215,11 +158,8 @@ Governing law is Victoria, Australia. IDOR stays in the Apache-2.0 core, not beh
 
 ## Known limitations
 
-Path traversal recall is 0.331, up from 0.075 BASELINE. The remaining false negatives are target-capped on this corpus: the response layout does not leak the file-existence oracle for most cases, so they are undetectable by that oracle rather than unimplemented; ADR-037 adds two oracles that read response shape instead.
-
-Precision 1.000 is scoped to this corpus. It does not establish a real-world false-positive rate, which is the target of the M89 negative regression corpus.
-
-The 0.938 headline is one run; three complete runs on 2026-11-30 reproduced its TP / FP / FN exactly. That is repeatability on this corpus, not a variance estimate across targets. Attribution is a single commit in a single class.
+- **Path traversal recall is 0.331** (44 of 133), up from 0.075 at baseline. Most remaining misses are target-capped: the responses do not expose the existence signal the oracle reads, so those cases are undetectable by it rather than unimplemented. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-036), are in the code; no measured run yet attributes recall to them.
+- **Precision scope, repeatability and attribution** are stated in the note under [Benchmark](#benchmark).
 
 ---
 

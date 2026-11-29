@@ -1,0 +1,61 @@
+# Architecture
+
+JANISSARY separates finding a signal from proving it. Discovery components (the HTTP scanner and its oracles, the protocol and identity probes, the heuristic engine) produce candidates. Only `VerificationEngine` can turn a candidate into a verified finding, and anything it cannot prove is kept in a separate candidate stream rather than dropped or promoted.
+
+<p align="center"><img src="branding/janissary-architecture-diagram.png" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its nine-step confirmer chain, verified and unproven output streams" width="100%"></p>
+
+## Detection mechanisms
+
+Thirteen oracle functions in `src/janissary/detection/`, each gated by a baseline comparison or a paired control probe, plus protocol, identity and recon probes. *Result* is what the confirmer chain below does with a hit.
+
+| Class | Mechanism | Result | Status |
+|---|---|---|---|
+| SQL injection | Bare-quote paired differential: the unbalanced quote breaks the query (5xx) and the balanced repair restores it (2xx). Blind SQLi oracle. Gated UNION extractor (`attack sqli-union`). | verified | shipped |
+| Reflected XSS | Context-aware payloads | verified | shipped |
+| Command injection | Shell and argument forms | verified | shipped |
+| XPath injection | Bare-quote 5xx carrying an XPath parser error | verified | shipped |
+| LDAP injection | Paired wildcard probe | verified | shipped |
+| Path traversal | Four signals: existence divergence between an existing and a guaranteed-nonexistent path; traversal collapse; depth-invariant convergence; a self-referential normalisation probe. The last two sit behind a payload-reflection guard, so an echoed path is never read as evidence. | verified | partial, 0.331 recall |
+| Local file inclusion | Content-injection oracle | verified | shipped |
+| SSRF | Out-of-band collaborator with DNS-vs-HTTP discrimination, cloud-metadata markers, response-body oracle | P1 on an HTTP callback; DNS-only stays a candidate | shipped |
+| Weak randomness | Weak RNG class leaked into the response | verified | shipped |
+| Trust boundary | Injected marker echoed into a session sink | verified | shipped |
+| Insecure cookie | Reflected marker in a cookie set without `Secure` | verified | shipped |
+| Host-header ACL bypass | Host-header variation against access controls | candidate | shipped |
+| IDOR | Tri-session (A / B / C) cross-identity comparison | candidate | shipped |
+| GraphQL | Endpoint detection, introspection, field-suggestion leakage, accepted query depth and alias count, batching | candidate | shipped |
+| WebSocket | Learns the wire format from captured traffic, then mutates each injectable field | candidate | shipped |
+| XML-RPC | Endpoint detection, multicall, `pingback.ping` fetch probe | agent run | shipped |
+| Heuristic discovery | Signature engine with baseline-aware suppression and multi-signal aggregation | candidate | shipped |
+| Recon | WAF detection (ten vendors) with adaptive pacing; CMS and technology fingerprint; 18-platform admin probe with DOM-structure gating | informational | shipped |
+| Output | text, JSON, JSONL, SARIF 2.1.0, HTML, PDF; candidates kept in a separate stream | | shipped |
+
+Path traversal recall and every other detection rate are measured only by the OWASP Benchmark run in the README, and only for the classes it scores.
+
+## One emitter, nine confirmers
+
+`VerificationEngine` is the only component that can create a verified finding. Each candidate walks an ordered chain and the first confirmer that recognises it decides the outcome. Seven of the nine exist to keep a signal unproven.
+
+| # | Confirmer | Decides |
+|---|---|---|
+| 1 | Bypass parse-proof gate (ADR-039) | A WAF-evasion payload with no in-band proof that the backend parsed it stays a candidate, whatever it found. No evasion family is registered yet: the gate is in place before the first one ships. |
+| 2 | Corroborator | Status-code and response-length anomalies stay candidates. |
+| 3 | WebSocket recon | WebSocket probe divergences stay candidates. |
+| 4 | GraphQL recon | GraphQL exposure findings stay candidates. |
+| 5 | Heuristic | Signature matches from the discovery engine stay candidates. |
+| 6 | IDOR | Cross-identity access stays a candidate for human review. |
+| 7 | DNS-only OOB (ADR-034) | A DNS lookup with no HTTP callback stays a candidate. |
+| 8 | Oracle | A paired-probe oracle hit is verified. |
+| 9 | Analyzer | In-band analyzer evidence is verified. |
+
+Every finding carries an evidence grade (ADR-033): an out-of-band HTTP callback is P1, a confirmed in-band oracle P3, and unproven candidates and DNS-only resolutions P4.
+
+## Where the rules live
+
+| Rule | Source |
+|---|---|
+| Sole emitter of verified findings | `src/janissary/verification/engine.py` |
+| Confirmer chain and its order | `src/janissary/engine/scanner.py` (`_ENGINE`) |
+| Confirmers | `src/janissary/verification/confirmers.py`, `src/janissary/verification/bypass.py` |
+| Evidence grades | `src/janissary/verification/grading.py` (ADR-033) |
+| Oracles | `src/janissary/detection/` |
