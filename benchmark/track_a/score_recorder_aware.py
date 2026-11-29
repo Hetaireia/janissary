@@ -25,6 +25,10 @@ except ImportError as exc:
     ) from exc
 
 
+class DiagnoseError(RuntimeError):
+    """Unusable diagnose() input; library callers catch this, the CLI exits on it."""
+
+
 def _load_jsonl(path: Path) -> tuple[list[dict], list[dict]]:
     """Return valid object rows and explicit diagnostics for malformed rows."""
     rows: list[dict] = []
@@ -74,9 +78,9 @@ def _load_json(path: Path) -> dict:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise SystemExit(f"cannot read {path}: {exc}") from exc
+        raise DiagnoseError(f"cannot read {path}: {exc}") from exc
     if not isinstance(value, dict):
-        raise SystemExit(f"{path} must contain a JSON object")
+        raise DiagnoseError(f"{path} must contain a JSON object")
     return value
 
 
@@ -99,26 +103,35 @@ def _resolve_cases_csv(run_dir: Path, override: Path | None) -> Path:
     if override is not None:
         if override.exists():
             return override
-        raise SystemExit(f"cases_csv override not found: {override}")
+        raise DiagnoseError(f"cases_csv override not found: {override}")
     manifest = _load_json(run_dir / "manifest.json")
     raw = manifest.get("cases_csv")
     if not raw:
-        raise SystemExit(
+        raise DiagnoseError(
             "manifest.cases_csv missing and no --cases-csv override supplied"
         )
+    raw = str(raw).replace("\\", "/")
     path = Path(raw)
     if path.is_absolute() and path.exists():
         return path
     if path.exists():
         return path
-    for up in range(1, 6):
-        try:
-            candidate = run_dir.parents[up] / raw
-        except IndexError:
-            break
-        if candidate.exists():
-            return candidate
-    raise SystemExit(f"cases_csv {raw!r} not resolvable from cwd or run_dir parents")
+    rels = [raw]
+    if len(raw) > 2 and raw[1] == ":" and raw[0].isalpha():
+        # A Windows-absolute manifest path read elsewhere: retry from its
+        # repo-relative tail so the run resolves inside its own tree.
+        cut = raw.rfind("/benchmark/")
+        if cut >= 0:
+            rels.append(raw[cut + 1 :])
+    for rel in rels:
+        for up in range(1, 6):
+            try:
+                candidate = run_dir.parents[up] / rel
+            except IndexError:
+                break
+            if candidate.exists():
+                return candidate
+    raise DiagnoseError(f"cases_csv {raw!r} not resolvable from cwd or run_dir parents")
 
 
 def _classify_finding(finding: dict, case: dict | None) -> dict:
@@ -170,9 +183,10 @@ def _disposition_rows(rows_by_name: dict[str, list[dict]], cid: str) -> list[str
 def diagnose(run_dir, cases_csv=None) -> dict:
     run_dir = Path(run_dir)
     if not run_dir.is_dir():
-        raise SystemExit(f"run dir not found: {run_dir}")
+        raise DiagnoseError(f"run dir not found: {run_dir}")
 
-    resolved_csv = _resolve_cases_csv(run_dir, Path(cases_csv) if cases_csv else None)
+    override = Path(str(cases_csv).replace("\\", "/")) if cases_csv else None
+    resolved_csv = _resolve_cases_csv(run_dir, override)
     cases = _load_cases(resolved_csv)
     selection = _load_json(run_dir / "case_selection.json")
     summary = _load_json(run_dir / "recording_summary.json")
@@ -640,9 +654,10 @@ def main(argv=None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="Emit full report as JSON")
     args = parser.parse_args(argv)
-    report = diagnose(
-        Path(args.run_dir), Path(args.cases_csv) if args.cases_csv else None
-    )
+    try:
+        report = diagnose(Path(args.run_dir), args.cases_csv)
+    except DiagnoseError as exc:
+        raise SystemExit(str(exc)) from exc
     if args.json:
         print(json.dumps(report, indent=2, default=str))
     else:
