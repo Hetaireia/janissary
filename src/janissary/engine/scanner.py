@@ -707,6 +707,19 @@ class ScanSummary:
     # contract (pure-function, no new outbound requests).
     stack_profile: dict | None = None
 
+    @staticmethod
+    def is_signal_carrying(profile: dict | None) -> bool:
+        """True when at least one classifier field produced a value.
+
+        The profile is only worth attaching when it carries evidence. An
+        all-None profile is the same as no profile: it must not latch
+        stack_profile, or the first parameter that returns any header at
+        all fixes the answer for the rest of the scan (B8-22).
+        """
+        if not profile:
+            return False
+        return any((f or {}).get("value") for f in profile.values())
+
     def record(self, finding) -> bool:
         """Append to findings and increment finding_count only on add.
 
@@ -1918,7 +1931,9 @@ class Scanner:
             if summary.stack_profile is None and baseline.headers:
                 from janissary.fingerprint import identify as _identify_stack
 
-                summary.stack_profile = _identify_stack([baseline]).to_dict()
+                _profile = _identify_stack([baseline]).to_dict()
+                if summary.is_signal_carrying(_profile):
+                    summary.stack_profile = _profile
             traversal_snap = None
             traversal_snap_payload = None
             sqli_quote_snap = None
