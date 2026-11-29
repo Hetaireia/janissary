@@ -75,6 +75,7 @@ from janissary.verification import (
     VerifiedFinding,
     WebSocketReconConfirmer,
 )
+from janissary.verification.bypass import BypassParseProofConfirmer
 from janissary.verification.confirmers import (
     DnsOnlyOobConfirmer,
     HeuristicConfirmer,
@@ -516,6 +517,7 @@ def _ws_url_from_target(target: str) -> str:
 
 _ENGINE = VerificationEngine(
     confirmers=[
+        BypassParseProofConfirmer(),
         CorroboratorConfirmer(),
         WebSocketReconConfirmer(),
         GraphQLReconConfirmer(),

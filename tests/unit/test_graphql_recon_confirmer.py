@@ -100,6 +100,7 @@ def test_engine_confirmer_order_is_load_bearing():
     pins the order."""
     names = [c.name for c in _ENGINE._confirmers]
     assert names == [
+        "bypass_parse_proof",
         "corroborator",
         "websocket_recon",
         "graphql_recon",

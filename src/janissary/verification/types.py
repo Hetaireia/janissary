@@ -77,6 +77,11 @@ class CandidateFinding:
     contributing_observation_ids: tuple[str, ...] = ()
     oracle_mechanism: str = ""
 
+    # ADR-039 (D-8): in-band marker that the backend parsed a bypass payload.
+    # Internal-only: not in _EVIDENCE_FIELDS and not serialised. Present only
+    # when non-empty after strip() (verification/bypass.py has_parse_evidence).
+    parse_evidence: str | None = None
+
 
 @dataclass(frozen=True)
 class VerifiedFinding:
