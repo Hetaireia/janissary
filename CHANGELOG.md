@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `.github/workflows/release.yml`: the duplicate-version guard treated a successful PyPI metadata response with no matching expected filenames as an empty inventory, even when PyPI held unrelated files. It could therefore set `skip_existing=false` and let Twine fail with HTTP 400 `File already exists`. The guard now checks the total artifact count separately from the expected-name matches: a genuinely empty inventory remains fresh, while a non-empty inventory with no match warns and sets `skip_existing=true`. Regression coverage: `200-nomatch` in `tests/unit/test_release_guard.py`.
+
 ### Release note
 - `v7.11.6` is an annotated tag object `55993a7e7eb6bfa0afddfe7cf57068c614778ffc`, from `git rev-parse v7.11.6`.
 - The tag peels to commit `b9937a52614df5b2762000c9a31eae2f4e5d1c2d`, from `git rev-parse 'v7.11.6^{commit}'`.
