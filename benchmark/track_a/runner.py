@@ -325,6 +325,22 @@ RC_ACCESS_VIOLATION = 0xC0000005
 RC_ILLEGAL_INSTRUCTION = 0xC000001D
 
 
+def _target_version(env: dict) -> str:
+    """Return TARGET_VERSION exactly as the manifest has always recorded it.
+
+    An unset, empty or "unpinned" value is returned unchanged, with a warning,
+    so an unpinned run cannot pass for a pinned one unnoticed.
+    """
+    value = env.get("TARGET_VERSION", "unpinned")
+    if value.strip() in ("", "unpinned"):
+        print(
+            "[runner] WARNING: TARGET_VERSION is not pinned in tools.env; "
+            f"the manifest records target_version={value!r} and this run is not "
+            "comparable with pinned baselines"
+        )
+    return value
+
+
 def _crash_reason(rc: int) -> str:
     """Map a signal-style exit code to a stable missing_breakdown reason."""
     if rc == RC_ACCESS_VIOLATION:
@@ -959,7 +975,7 @@ def main(argv: list[str] | None = None) -> int:
         tool=args.tool,
         tool_version=tv,
         run_number=args.run_number,
-        target_version=env.get("TARGET_VERSION", "unpinned"),
+        target_version=_target_version(env),
         case_count=len(cases),
         target_base=args.target_base,
         cases_csv=str(args.cases_csv),
