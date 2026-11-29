@@ -7,7 +7,7 @@
 
 ## Context
 
-Register D-8 (`docs/MILESTONE-REGISTER-COLLATED.md`, section 5) says a finding produced by a WAF-bypass payload can be promoted to verified on the strength of the WAF letting the request through, without evidence that the backend parsed the payload as intended. Gate: a bypass finding requires parse evidence or downgrades to candidate.
+Register D-8 (`docs/MILESTONE-REGISTER-COLLATED.md`, section 5; the collated register is kept locally and is gitignored, so it is not in a clone) says a finding produced by a WAF-bypass payload can be promoted to verified on the strength of the WAF letting the request through, without evidence that the backend parsed the payload as intended. Gate: a bypass finding requires parse evidence or downgrades to candidate.
 
 Measured 2026-11-30 at `aec2e7f` (`main`, which contains the B8-22 guard `25b2a39`):
 
