@@ -47,7 +47,7 @@ OWASP Benchmark, DAST-applicable subset, 2,258 cases. Clean-exit run at harness 
 
 > **Attribution.** The +34 TPs over that baseline are entirely path traversal, all from commit `f964339`; every other category is unchanged. This is not a generalised capability jump. The committed run manifest records 8ecb302; f964339 is the detection change.
 
-> **Single run.** These figures are one execution at 8ecb302, not a mean of repeats.
+> **Repeatability.** These figures come from one execution at 8ecb302. On 2026-11-30 three complete runs gave identical TP / FP / FN (1022 / 0 / 134); see BENCHMARK.md, *Repeatability measured 2026-11-30*.
 
 > [!NOTE]
 > Precision 1.000 is scoped to this corpus and does not establish a real-world false-positive rate. The M89 negative corpus targets that.
@@ -219,7 +219,7 @@ Path traversal recall is 0.331, up from 0.075 BASELINE. The remaining false nega
 
 Precision 1.000 is scoped to this corpus. It does not establish a real-world false-positive rate, which is the target of the M89 negative regression corpus.
 
-The 0.938 headline is one run, not a three-run mean. Attribution is a single commit in a single class.
+The 0.938 headline is one run; three complete runs on 2026-11-30 reproduced its TP / FP / FN exactly. That is repeatability on this corpus, not a variance estimate across targets. Attribution is a single commit in a single class.
 
 ---
 
