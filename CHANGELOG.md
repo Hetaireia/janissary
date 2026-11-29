@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Bypass parse-proof gate (ADR-039, D-8). `verification/bypass.py` adds `BypassParseProofConfirmer`, first in the confirmer chain: a candidate from a payload listed in `BYPASS_PAYLOAD_NAMES` that carries no parse evidence stays unproven (reason `bypass_no_parse_proof`, grade P4) and goes to the candidates stream, whatever its finding type. `CandidateFinding` gains an internal `parse_evidence` field that is not serialised; evidence counts as present only when it is non-empty after `strip()`. The set ships empty, so scan output is unchanged; WAF-evasion payload families (BL-10/D-30, BL-21/D-41) register their names there before they can emit verified findings.
+
 ### Fixed
 - `.github/workflows/release.yml`: the duplicate-version guard treated a successful PyPI metadata response with no matching expected filenames as an empty inventory, even when PyPI held unrelated files. It could therefore set `skip_existing=false` and let Twine fail with HTTP 400 `File already exists`. The guard now checks the total artifact count separately from the expected-name matches: a genuinely empty inventory remains fresh, while a non-empty inventory with no match warns and sets `skip_existing=true`. Regression coverage: `200-nomatch` in `tests/unit/test_release_guard.py`.
 
