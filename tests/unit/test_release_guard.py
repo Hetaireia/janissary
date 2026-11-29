@@ -43,8 +43,11 @@ exit 0
 """
 
 PYTHON_STUB = """#!/usr/bin/env bash
-cat > /dev/null
-printf '%s' "${JAN_FILES:-}"
+script=$(cat)
+case "$script" in
+  *"len(data)"*) printf '%s|%s' "${JAN_COUNT:-0}" "${JAN_FILES:-}" ;;
+  *) printf '%s' "${JAN_FILES:-}" ;;
+esac
 exit 0
 """
 
@@ -128,7 +131,9 @@ def _write_stubs(tmp_path: Path) -> Path:
     return stubs
 
 
-def _env(bash: Path, stubs: Path, *, code: str, files: str, event: str) -> dict:
+def _env(
+    bash: Path, stubs: Path, *, code: str, count: str, files: str, event: str
+) -> dict:
     parts = [str(stubs), str(bash.parent)]
     if os.environ.get("PATH"):
         parts.append(os.environ["PATH"])
@@ -140,6 +145,7 @@ def _env(bash: Path, stubs: Path, *, code: str, files: str, event: str) -> dict:
         "EVENT": event,
         "GITHUB_OUTPUT": "gh_output",
         "JAN_CODE": code,
+        "JAN_COUNT": count,
         "JAN_FILES": files,
     }
 
@@ -181,7 +187,7 @@ def test_guard_is_wired_and_fatal(guard):
 def test_stubs_shadow_the_real_tools(tmp_path):
     bash = _bash()
     stubs = _write_stubs(tmp_path)
-    env = _env(bash, stubs, code="404", files="", event="push")
+    env = _env(bash, stubs, code="404", count="0", files="", event="push")
     cmd = 'echo "$BASH"; command -v curl; command -v python'
     proc = _run(bash, ["-c", cmd], env, tmp_path)
     lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
@@ -194,23 +200,35 @@ def test_stubs_shadow_the_real_tools(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("code", "files", "event", "want_rc", "want_out", "marker"),
+    ("code", "count", "files", "event", "want_rc", "want_out", "marker"),
     [
-        pytest.param("404", "", "push", 0, "skip_existing=false\n", "PyPI has no"),
-        pytest.param("200", "", "push", 0, "skip_existing=false\n", "no files"),
+        pytest.param("404", "0", "", "push", 0, "skip_existing=false\n", "PyPI has no"),
+        pytest.param("200", "0", "", "push", 0, "skip_existing=false\n", "no files"),
         pytest.param(
-            "200", f"{WHEEL},{SDIST}", "push", 1, "", "instead of moving the tag"
+            "200", "2", f"{WHEEL},{SDIST}", "push", 1, "", "instead of moving the tag"
         ),
         pytest.param(
             "200",
+            "2",
             f"{WHEEL},{SDIST}",
             "workflow_dispatch",
             0,
             "skip_existing=true\n",
             "existing files are skipped",
         ),
-        pytest.param("200", WHEEL, "push", 0, "skip_existing=true\n", "::warning::"),
-        pytest.param("503", "", "push", 1, "", "returned HTTP 503"),
+        pytest.param(
+            "200", "1", WHEEL, "push", 0, "skip_existing=true\n", "::warning::"
+        ),
+        pytest.param(
+            "200",
+            "1",
+            "",
+            "push",
+            0,
+            "skip_existing=true\n",
+            "none matching this build",
+        ),
+        pytest.param("503", "0", "", "push", 1, "", "returned HTTP 503"),
     ],
     ids=[
         "404-clean",
@@ -218,14 +236,15 @@ def test_stubs_shadow_the_real_tools(tmp_path):
         "200-full-push",
         "200-full-dispatch",
         "200-partial",
+        "200-nomatch",
         "503-unknown",
     ],
 )
-def test_branch(tmp_path, guard, code, files, event, want_rc, want_out, marker):
+def test_branch(tmp_path, guard, code, count, files, event, want_rc, want_out, marker):
     body, _ = guard
     bash = _bash()
     stubs = _write_stubs(tmp_path)
-    env = _env(bash, stubs, code=code, files=files, event=event)
+    env = _env(bash, stubs, code=code, count=count, files=files, event=event)
     output = tmp_path / "gh_output"
     output.write_text("", encoding="utf-8")
     (tmp_path / "guard.sh").write_text(body, encoding="utf-8", newline="\n")

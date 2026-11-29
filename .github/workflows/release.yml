@@ -91,18 +91,25 @@ jobs:
             200) echo "PyPI returned metadata for $V." ;;
             *) echo "::error::PyPI metadata for $V returned HTTP $code"; exit 1 ;;
           esac
-          have=$(python - "$V" <<'PY'
+          inventory=$(python - "$V" <<'PY'
           import json, sys
           v = sys.argv[1]
           want = {f"janissary-{v}-py3-none-any.whl", f"janissary-{v}.tar.gz"}
           data = json.load(open("/tmp/pypi.json"))["urls"]
           got = {f["filename"] for f in data}
-          print(",".join(sorted(want & got)))
+          print(f"{len(data)}|{','.join(sorted(want & got))}")
           PY
           )
-          if [ -z "$have" ]; then
+          count=${inventory%%|*}
+          have=${inventory#*|}
+          if [ "$count" = "0" ]; then
             echo "PyPI has metadata for $V but no files; treating it as fresh."
             echo "skip_existing=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$have" ]; then
+            echo "::warning::PyPI has $count file(s) for $V, but none matching this build's filenames; skipping existing files."
+            echo "skip_existing=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$have" = "janissary-$V-py3-none-any.whl,janissary-$V.tar.gz" ]; then
