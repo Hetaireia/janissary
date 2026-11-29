@@ -191,7 +191,7 @@ This is meaningful implementation, but it does not automatically establish compl
 
 Two residual checks remain before the broader M83 acceptance claim can be closed:
 
-1. Run-to-run repeatability under identical conditions has not been performed.
+1. Run-to-run repeatability under identical conditions: measured 2026-11-30 across three complete WSL runs (20261118T113000Z-janissary-r1, 20261129T142132Z-janissary-r1, 20261129T145806Z-janissary-r2). Findings and the vulnerable side are identical; five safe path-traversal cases drift in one run. See BENCHMARK.md, Repeatability measured 2026-11-30.
 2. Gate E observation call-count inspection at `scanner.py:2125` remains outstanding.
 
 The Stage 1 result is meaningful validation evidence, but it does not promote M83 to complete. The next M83 work should address those two residuals and assess the remaining acceptance protocol against the evidence, without treating the successful run alone as proof of full milestone completion.
