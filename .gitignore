@@ -182,7 +182,7 @@ janissary_brand_pack/
 docs/MILESTONE-REGISTER-COLLATED.md
 
 # Session scratch and evidence - never tracked
-recon/
+/recon/
 juice-shop-*.json
 portswigger-*.json
 appcharge-*.json
