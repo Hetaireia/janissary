@@ -51,6 +51,28 @@ pip install -e '.[dev]' && pytest -q
 
 Release notes are in [CHANGELOG.md](CHANGELOG.md). There is nothing to accept before scanning.
 
+### What a finding looks like
+
+One verified finding from the committed Amendment 31 run (`benchmark/track_a/runs/20261130T065522Z-janissary-r1/findings.jsonl`), with `raw_request`, `raw_response` and the identifiers left out:
+
+```json
+{
+  "class": "traversal",
+  "finding_type": "pathtraver_existence_oracle",
+  "severity": "critical",
+  "evidence_grade": "P3",
+  "verification_status": "verified",
+  "verification_reason": "oracle:pathtraver_existence_oracle",
+  "method": "POST",
+  "url": "http://127.0.0.1:8080/benchmark/pathtraver-00/BenchmarkTest00001",
+  "parameter": "BenchmarkTest00001",
+  "payload": "../../../etc/passwd_janissary_noexist_02302ded6fed",
+  "detail": "Path existence oracle: not-found error names the nonexistent probe ('No such file or directory', 2 chars from the probe token)"
+}
+```
+
+The full record carries the exact request and response, so the finding can be replayed. Findings the confirmer cannot prove go to the separate candidate stream instead; this run's file holds verified findings only.
+
 <a id="benchmark"></a>
 
 ## Benchmark
@@ -124,7 +146,7 @@ A row here means the mechanism is implemented and tested. Detection rates are me
 | Command | Purpose |
 |---|---|
 | scan | HTTP scanning with every oracle in [Capabilities](#capabilities) |
-| scan --openapi PATH --dry-run | Import an OpenAPI 3.0 or Swagger 2.0 JSON spec and list each operation's scan targets; scanning them waits on the per-operation loop (ADR-030 Stage 6) |
+| scan --openapi PATH | Import an OpenAPI 3.0 or Swagger 2.0 JSON spec and scan each operation's targets (ADR-030); add --dry-run to list the targets without scanning. A target that fails at runtime is skipped without marking the scan incomplete |
 | creds | Credential discovery in a tree or Git history |
 | fingerprint | CMS and technology identification |
 | graphql | GraphQL detection and field enumeration |
@@ -159,7 +181,7 @@ Governing law is Victoria, Australia. IDOR stays in the Apache-2.0 core, not beh
 ## Known limitations
 
 - **Path traversal recall is 0.414** (55 of 133), up from 0.331 at Amendment 30 and 0.075 at baseline; the not-found divergence signal (ADR-038) added 11. Most remaining misses are target-capped: the responses do not expose the existence signal the oracle reads, so those cases are undetectable by it rather than unimplemented. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-036), are in the code; no measured run yet attributes recall to them.
-- **The depth-convergence oracle can fire on pages whose numbers change.** In the Amendment 31 run it reported a critical path-traversal finding on a non-vulnerable case (BenchmarkTest00184), and an earlier run did the same on another case. The cause is not established; it is under investigation and the oracle is unchanged.
+- **The depth-convergence oracle can fire on pages whose numbers change.** In the Amendment 31 run it reported a critical path-traversal finding on a non-vulnerable case (BenchmarkTest00184), and an earlier run did the same on another case. The cause is shown: two responses that happen to print the same number look like convergence. A fix needs its own ADR; the oracle is unchanged.
 - **Precision scope, repeatability and attribution** are stated in the note under [Benchmark](#benchmark).
 
 ---

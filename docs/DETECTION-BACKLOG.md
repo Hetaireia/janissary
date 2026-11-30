@@ -119,6 +119,16 @@ Needs: preference policy only; promotion still requires D-8 parse proof. Not CSP
 
 Refs: D-30, D-8, P1.2 pacer, BL-6
 
+### BL-26 — Depth-convergence oracle: coincidental convergence on changing numbers (D-46) — Tier 1 (promoted 2026-11-30)
+
+`pathtraver_convergence_oracle` (`root_clamp_convergence`) reported critical path-traversal findings on two weak-randomness cases in two different Track A runs: BenchmarkTest00401 (vulnerable) in `20261130T055412Z-janissary-r1` and BenchmarkTest00184 (not vulnerable, a false alarm) in `20261130T065522Z-janissary-r1`; neither case has one in the baseline or `20261129T224229Z-janissary-r1`. The scorer counts both as wrong_family, not FP; BENCHMARK.md Amendment 31 discloses 00184.
+
+Cause, shown 2026-11-30: the oracle fires when the depth N and N+1 responses hash the same after normalisation while N-1 and a nonexistent-path canary differ. `_compute_normalized_hash` normalises nonces, CSRF tokens, request and trace IDs, timestamps and long hex or UUID values, but not short numbers, and the oracle takes no baseline response. A page that prints a fresh random number on every request therefore converges whenever N and N+1 happen to print the same number. With the repository's own code and BenchmarkTest00184's recorded page text, N = N+1 = 12, N-1 = 35, canary = 77 fires; N = 12, N+1 = 13 does not. For a page printing a uniform 0-99 number that is about 1% per evaluation (simulated); each run has about 280 weak-randomness cases whose recorded responses differ only in digits. The oracle's own four responses are not stored, so this shows the mechanism rather than replaying the two firings.
+
+Gate: an ADR before any change to the oracle (candidates: skip the oracle when baseline snapshots vary; require the convergence to repeat), with a slice that includes changing-number pages and a floor that keeps the oracle's 11 path-traversal true positives per run. Promoted to Tier 1 under queue rule 3; not in the live queue.
+
+Refs: D-46; ADR-036 Phase 4 and ADR-037 (convergence oracle); ADR-038 Amendment 2; BENCHMARK.md Amendment 31; D-9
+
 ## Tier 3 addendum — 2026-11-23 (never queued)
 
 - **CSPT-as-CLI-class:** out of scope without browser/CDP. Encoding theory may inform BL-6/D-30 only.
@@ -172,14 +182,6 @@ Needs: an evidence-backed graph of writer and reader endpoints, built from recor
 Order: a read-only Phase 0 assessment first; an ADR before any code (rule 4); the offline graph and correlation before any network behaviour.
 
 Refs: D-45; D-42 / BL-22 depends on it; D-35, D-40, BL-5, D-9, ADR-033, ADR-039
-
-### BL-26 — Depth-convergence oracle: intermittent wrong-family findings (D-46) — verify first
-
-`pathtraver_convergence_oracle` (`root_clamp_convergence`) reported critical path-traversal findings on two weak-randomness cases in two different Track A runs: BenchmarkTest00401 (vulnerable) in `20261130T055412Z-janissary-r1` and BenchmarkTest00184 (not vulnerable, a false alarm) in `20261130T065522Z-janissary-r1`; neither case has one in the baseline or `20261129T224229Z-janissary-r1`. Both pages print a number that changes between requests (00184's two stored responses differ only in that number). The cause, and whether the two findings share one, is not established. The scorer counts both as wrong_family, not FP; BENCHMARK.md Amendment 31 discloses 00184.
-
-Gate: reproduce on the stored responses first (00184 in the committed run, 00401 in the local 4e76c0f run); establish the mechanism; then an ADR before any change to the oracle, with a slice and floor. Promotion to Tier 1 only when the evidence supports it. ADR-038 does not change this oracle.
-
-Refs: D-46; ADR-037 (convergence oracle); ADR-038 Amendment 2; BENCHMARK.md Amendment 31; D-9
 
 ## Tier 3 — considered, not pursued
 

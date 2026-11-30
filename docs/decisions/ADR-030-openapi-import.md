@@ -134,7 +134,7 @@ The original `prance` comparison remains historical test-strategy material. It i
 
 ### Source documentation discrepancy
 
-The current CLI parser help text still says that `--openapi` requires `--dry-run`, despite the per-operation scan loop having shipped. That wording is stale relative to the implementation. The CLI source is outside the scope of this documentation reconciliation and has not been changed here; correcting it requires separate authorisation.
+The CLI parser help text said that `--openapi` requires `--dry-run` after the per-operation scan loop had shipped. Corrected 2026-11-30: the help now describes the live per-operation scan, with `--dry-run` as the listing mode.
 
 ## Original test strategy (historical)
 

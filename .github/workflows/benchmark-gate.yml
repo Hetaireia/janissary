@@ -34,11 +34,16 @@ jobs:
             --min-f1 0.92 \
             --max-fp 0
 
+      - name: Score the current headline run (BENCHMARK.md Amendment 31)
+        run: |
+          python benchmark/track_a/score_dast_aware.py \
+            "benchmark/track_a/runs/20261130T065522Z-janissary-r1" \
+            --min-f1 0.94 \
+            --max-fp 0
+
       # Phase 0.1b (deferred): end-to-end nightly gate.
-      # Blocked on two items:
-      #   1. Publish janissary/owasp-benchmark:20cbf3d-ldapfix to GHCR
-      #      (currently local-only; docker manifest inspect fails auth).
-      #   2. Parameterize benchmark/track_a/tools.env, which hardcodes a
-      #      Windows JANISSARY_BIN path.
+      # Blocked on publishing janissary/owasp-benchmark:20cbf3d-ldapfix to
+      # GHCR (currently local-only; docker manifest inspect fails auth).
+      # tools.env carries no machine path; see benchmark/track_a/tools.env.example.
       # Once unblocked: start container, run 500-case stratified subset,
       # score with --min-f1 0.88 --max-fp 0, schedule nightly.

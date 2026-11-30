@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `.github/workflows/release.yml`: the duplicate-version guard treated a successful PyPI metadata response with no matching expected filenames as an empty inventory, even when PyPI held unrelated files. It could therefore set `skip_existing=false` and let Twine fail with HTTP 400 `File already exists`. The guard now checks the total artifact count separately from the expected-name matches: a genuinely empty inventory remains fresh, while a non-empty inventory with no match warns and sets `skip_existing=true`. Regression coverage: `200-nomatch` in `tests/unit/test_release_guard.py`.
+- `janissary scan --help` no longer says `--openapi` requires `--dry-run`. The per-operation scan loop has shipped since ADR-030 Stage 6c (`33d6091`); the help now describes the live scan, with `--dry-run` as the listing mode.
+- `benchmark/track_a/tools.env.example` now carries the settings the published Track A runs used (`JANISSARY_USE_MODULE=1`, `JANISSARY_TIMEOUT=60`, `TARGET_VERSION=20cbf3d`) and states that the runner reads only `--tools-env`. The real `tools.env` stays untracked.
 
 ### Release note
 - `v7.11.6` is an annotated tag object `55993a7e7eb6bfa0afddfe7cf57068c614778ffc`, from `git rev-parse v7.11.6`.

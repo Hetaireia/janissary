@@ -2125,9 +2125,9 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="PATH",
         help=(
-            "import an OpenAPI 3.0 or Swagger 2.0 JSON spec and enumerate "
-            "scan targets per operation (ADR-030). Requires --dry-run until "
-            "the per-operation scan loop ships."
+            "import an OpenAPI 3.0 or Swagger 2.0 JSON spec and scan each "
+            "operation's targets (ADR-030); with --dry-run, list them "
+            "without scanning."
         ),
     )
     scan.add_argument(
