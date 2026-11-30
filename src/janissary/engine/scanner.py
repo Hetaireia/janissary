@@ -35,6 +35,7 @@ from janissary.detection.blind_sqli_oracle import check_blind_sqli_oracle
 from janissary.detection.collapse_oracle import check_traversal_collapse_oracle
 from janissary.detection.lfi_oracle import check_lfi_content_oracle
 from janissary.detection.pathtraver_convergence_oracle import (
+    baseline_is_stable,
     check_convergence_oracle,
     derive_depth_variants,
 )
@@ -2764,8 +2765,12 @@ class Scanner:
                                     )
 
                 # Depth-invariant convergence oracle (ADR-036 Phase 4).
+                # ADR-040: only on a baseline that is stable under the oracle's
+                # own hash, checked before the ladder so a volatile page costs
+                # no requests.
+                baseline_bodies = [s.body for s in baseline.snapshots]
                 variants = derive_depth_variants(traversal_snap_payload)
-                if variants is not None:
+                if variants is not None and baseline_is_stable(baseline_bodies):
                     shallower, deeper = variants
                     try:
                         r_prev = self._paced_request(self.target, param, shallower)
@@ -2799,6 +2804,7 @@ class Scanner:
                                 "body": snap_next.body,
                             },
                             nonexistent_canary_response=canary_dict,
+                            baseline_bodies=baseline_bodies,
                         ):
                             next_req = getattr(r_next, "request", None)
                             candidate = CandidateFinding(
