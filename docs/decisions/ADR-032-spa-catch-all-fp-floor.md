@@ -1,6 +1,6 @@
 # ADR-032 — SPA catch-all false-positive floor
 
-**Status:** Proposed
+**Status:** Accepted (2026-11-30, with Amendment 1)
 **Date:** 2026-11-19
 **Defects:** D-9 (no FP regression corpus; Precision Gate 1 FAIL), D-21 / GH#1 (admin module reports false positives on SPA catch-all routing)
 **Related:** D-5, D-6, D-8 - the grading and discrimination classes the floor depends on
@@ -54,4 +54,19 @@ The module has no regression corpus behind it. Precision Gate 1 reads FAIL for e
 - D-9 and D-21, docs/MILESTONE-REGISTER-COLLATED.md sections 5 and 7
 - docs/quality/REMEDIATION-REGISTER.md gate table, line 12
 - GH#1
+
+## Amendment 1 (2026-11-30): the floor built and measured
+
+Accepted with these corrections, made before the slice was committed.
+
+1. **What the floor drives.** The admin module is not part of `janissary scan`: it runs through `janissary admin` and the agent's `admin` adapter (`agent/adapters.py`, in `default_adapters()`). A `scan` run would never exercise it, so "0 verified findings from `janissary scan`" would prove nothing. The floor runs the admin probe itself (`probe_admin`), three consecutive times per shell, and passes only with 0 hits in each run.
+2. **Where it runs.** As a pytest integration test, `tests/integration/test_fp_floor_spa_catchall.py`, so CI enforces it on every push without a new workflow. `benchmark/fp_floor/spa_catchall/run.ps1` runs the same test locally. The slice holds `app.py`, `seed.json`, `expect.json` and a README.
+3. **The slice is broader than one shell.** Five shells: fixed shells in the style of React, Angular and Vue, a shell that renders a sign-in form on every path, and a shell that names the requested path in its `<title>` and a canonical link. `/healthz` answers plain-text `ok` and two static assets carry their real MIME types, as the slice definition requires; the 40 seed paths all answer 200.
+4. **Public and private.** This slice is a small synthetic fixture with no thresholds or proprietary detail, and is public, as decision 1 says. The M89 real-world negative corpus is a separate, private corpus and is not published.
+5. **The no-regression arm.** M89 does not exist yet, so "M89 delta 0" cannot be measured; until it does, the arm is Track A counts unchanged. A change confined to the fixture, its test and documentation cannot move Track A, and the admin module is not part of Track A.
+6. **Measured 2026-11-30 at `c4e06a9`: the floor fails on 5 of 5 shells.**
+   - On every shell, `/healthz` answering `ok` is reported as platform `kubernetes`. A generic health check is not evidence of a Kubernetes control plane; the structural gate does not apply because the response is not HTML.
+   - On the shell that names the requested path, all 43 probes are kept and none is discarded: its body never hashes like the root page's, which is what the gate (`admin_struct.should_discard_admin_hit`) requires.
+   - Hits per run: react, angular, vue and login 1, 1, 1; echo 43, 43, 43.
+7. **Consequence.** The floor tests for the five shells are expected failures in strict mode, naming D-21, so CI stays green while the failures are tracked and turns red when D-21 makes them pass, until the markers are removed. Precision Gate 1 stays FAIL, now for a measured reason. Decision 4 applies to the agent's default adapter set: the D-21 ADR either fixes both causes so the floor passes, or takes `admin` out of `default_adapters()`.
 
