@@ -173,6 +173,14 @@ Order: a read-only Phase 0 assessment first; an ADR before any code (rule 4); th
 
 Refs: D-45; D-42 / BL-22 depends on it; D-35, D-40, BL-5, D-9, ADR-033, ADR-039
 
+### BL-26 — Depth-convergence oracle: intermittent wrong-family findings (D-46) — verify first
+
+`pathtraver_convergence_oracle` (`root_clamp_convergence`) reported critical path-traversal findings on two weak-randomness cases in two different Track A runs: BenchmarkTest00401 (vulnerable) in `20261130T055412Z-janissary-r1` and BenchmarkTest00184 (not vulnerable, a false alarm) in `20261130T065522Z-janissary-r1`; neither case has one in the baseline or `20261129T224229Z-janissary-r1`. Both pages print a number that changes between requests (00184's two stored responses differ only in that number). The cause, and whether the two findings share one, is not established. The scorer counts both as wrong_family, not FP; BENCHMARK.md Amendment 31 discloses 00184.
+
+Gate: reproduce on the stored responses first (00184 in the committed run, 00401 in the local 4e76c0f run); establish the mechanism; then an ADR before any change to the oracle, with a slice and floor. Promotion to Tier 1 only when the evidence supports it. ADR-038 does not change this oracle.
+
+Refs: D-46; ADR-037 (convergence oracle); ADR-038 Amendment 2; BENCHMARK.md Amendment 31; D-9
+
 ## Tier 3 — considered, not pursued
 
 Each has a revisit trigger. Not scheduled unless the trigger fires.

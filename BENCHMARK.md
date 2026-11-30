@@ -56,10 +56,13 @@
 > and 29 (0.922). The v7.11.0
 > baseline (0.913) and the historical v7.3.0 baseline (0.903 mean, three
 > runs) did not; both versions required the recovery protocol to clear
-> the gate (v7.3.0 recovered 0.921). The repository's
-> `.github/workflows/ci.yml` (1,475 bytes, one pytest job) does **not**
-> invoke `score_dast_aware.py` or any benchmark command; the gate is
-> enforced in documentation and by review, not by CI.
+> the gate (v7.3.0 recovered 0.921). `.github/workflows/ci.yml` runs no
+> benchmark command. A separate workflow,
+> `.github/workflows/benchmark-gate.yml`, re-scores one committed run
+> (`20261024T130735Z-janissary-r1+rec`) with `--min-f1 0.92 --max-fp 0`
+> on every push and pull request to main. It does not run the scanner
+> or score the current headline run, so the current headline is checked
+> in documentation and by review, not by CI.
 >
 > **Supplemental supported-classes (v7.3.0, Amendment 27):** F1
 > **0.977** (TP 977, FP 0, FN 46), filtered projection of the 0.921

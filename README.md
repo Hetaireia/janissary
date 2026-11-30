@@ -7,7 +7,7 @@
 <p align="center">
 <a href="https://pypi.org/project/janissary/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/janissary?style=flat-square&label=PyPI&color=4B5057&labelColor=0B0B0F"></a>
 <a href="https://github.com/Hetaireia/janissary/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Hetaireia/janissary/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0B0B0F"></a>
-<img alt="OWASP F1 0.938" src="https://img.shields.io/badge/OWASP_F1-0.938-D4AF37?style=flat-square&labelColor=0B0B0F">
+<img alt="OWASP F1 0.944" src="https://img.shields.io/badge/OWASP_F1-0.944-D4AF37?style=flat-square&labelColor=0B0B0F">
 <img alt="Precision 1.000" src="https://img.shields.io/badge/precision-1.000-12141A?style=flat-square&labelColor=0B0B0F">
 <img alt="Licence Apache-2.0 core" src="https://img.shields.io/badge/licence-Apache--2.0_core-12141A?style=flat-square&labelColor=0B0B0F">
 </p>
@@ -25,7 +25,7 @@
 
 - **Baseline-gated detection.** Thirteen oracle functions, each compared against a baseline or a paired control probe. Nothing emits from a single response.
 - **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream, never dropped and never promoted. Both carry an evidence grade from P1 to P4.
-- **Measured, with the limits stated.** Precision 1.000 and F1 0.938 on the OWASP Benchmark, alongside what those figures do not show.
+- **Measured, with the limits stated.** Precision 1.000 and F1 0.944 on the OWASP Benchmark, alongside what those figures do not show.
 
 <a id="quickstart"></a>
 
@@ -55,30 +55,30 @@ Release notes are in [CHANGELOG.md](CHANGELOG.md). There is nothing to accept be
 
 ## Benchmark
 
-OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One clean-exit run at harness commit `8ecb302`: 2,740 scanner spawns, 67 minutes, WSL Ubuntu under Python 3.14.4, zero native crashes.
+OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One clean-exit run at harness commit `1128682`: 2,740 cases, 33 minutes, WSL Ubuntu under Python 3.14.4, runner exit 0.
 
 <table align="center" width="100%">
 <tr>
-<td align="center" width="25%"><h2><b>0.938</b></h2><sub>F1 · DAST-APPLICABLE</sub></td>
+<td align="center" width="25%"><h2><b>0.944</b></h2><sub>F1 · DAST-APPLICABLE</sub></td>
 <td align="center" width="25%"><h2><b>1.000</b></h2><sub>PRECISION</sub></td>
-<td align="center" width="25%"><h2><b>0.884</b></h2><sub>RECALL</sub></td>
-<td align="center" width="25%"><h2><b>1,022 / 0</b></h2><sub>TP / FP</sub></td>
+<td align="center" width="25%"><h2><b>0.894</b></h2><sub>RECALL</sub></td>
+<td align="center" width="25%"><h2><b>1,033 / 0</b></h2><sub>TP / FP</sub></td>
 </tr>
 </table>
 
 | Scope | TP | FP | FN | TN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| DAST-applicable | 1,022 | 0 | 134 | | 1.000 | 0.884 | **0.938** |
-| Full corpus | 1,022 | 0 | 393 | 1,325 | 1.000 | 0.722 | 0.839 |
+| DAST-applicable | 1,033 | 0 | 123 | | 1.000 | 0.894 | **0.944** |
+| Full corpus | 1,033 | 0 | 382 | 1,325 | 1.000 | 0.730 | 0.844 |
 | Supported classes (excludes path traversal) | 978 | 0 | 45 | 967 | 1.000 | 0.956 | 0.978 |
-| Baseline `ea7b3e5`, DAST-applicable | 988 | 0 | 168 | | 1.000 | 0.855 | 0.922 |
+| Previous run, `8ecb302` (Amendment 30), DAST-applicable | 1,022 | 0 | 134 | | 1.000 | 0.884 | 0.938 |
 
 > [!NOTE]
-> **Attribution.** The +34 true positives over the baseline are all path traversal, from commit `f964339`. Every other category is unchanged; this is not a general capability jump.<br>
-> **Repeatability.** On 2026-11-30 three complete runs gave identical TP / FP / FN (1,022 / 0 / 134). That is repeatability on this corpus, not a variance estimate across targets.<br>
-> **Scope.** Precision 1.000 holds on this corpus. It does not establish a real-world false-positive rate; the M89 negative corpus targets that.
+> **Attribution.** The +11 true positives over the previous run (`8ecb302`, F1 0.938) are all path traversal: the 11 cases ADR-038 predicted before the change. Every other category is unchanged; this is not a general capability jump.<br>
+> **Repeatability.** On 2026-11-30 three complete runs at `8ecb302` gave identical TP / FP / FN (1,022 / 0 / 134). The `1128682` figure is one run; repeatability there is not yet measured.<br>
+> **Scope.** Precision 1.000 is the scorer's per-family figure on this corpus. The same run produced one critical path-traversal finding on a non-vulnerable weak-randomness case (BenchmarkTest00184), a false alarm the scorer counts as wrong-family rather than FP (Amendment 31). None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
 
-Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 30.
+Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 31.
 
 <a id="architecture"></a>
 
@@ -101,7 +101,7 @@ Thirteen baseline-gated oracle functions plus protocol, identity and recon probe
 | Command injection | Shell and argument forms | verified | shipped |
 | XPath injection | Parser-error differential | verified | shipped |
 | LDAP injection | Paired wildcard probe | verified | shipped |
-| Path traversal | Four signals, two of them reflection-guarded | verified | partial, 0.331 recall |
+| Path traversal | Four signals, two of them reflection-guarded | verified | partial, 0.414 recall |
 | Local file inclusion | Content-injection oracle | verified | shipped |
 | SSRF | Out-of-band collaborator, response-body oracle | verified (P1) on an HTTP callback; DNS-only is a candidate | shipped |
 | Weak randomness | RNG class leaked into the response | verified | shipped |
@@ -158,7 +158,8 @@ Governing law is Victoria, Australia. IDOR stays in the Apache-2.0 core, not beh
 
 ## Known limitations
 
-- **Path traversal recall is 0.331** (44 of 133), up from 0.075 at baseline. Most remaining misses are target-capped: the responses do not expose the existence signal the oracle reads, so those cases are undetectable by it rather than unimplemented. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-036), are in the code; no measured run yet attributes recall to them.
+- **Path traversal recall is 0.414** (55 of 133), up from 0.331 at Amendment 30 and 0.075 at baseline; the not-found divergence signal (ADR-038) added 11. Most remaining misses are target-capped: the responses do not expose the existence signal the oracle reads, so those cases are undetectable by it rather than unimplemented. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-036), are in the code; no measured run yet attributes recall to them.
+- **The depth-convergence oracle can fire on pages whose numbers change.** In the Amendment 31 run it reported a critical path-traversal finding on a non-vulnerable case (BenchmarkTest00184), and an earlier run did the same on another case. The cause is not established; it is under investigation and the oracle is unchanged.
 - **Precision scope, repeatability and attribution** are stated in the note under [Benchmark](#benchmark).
 
 ---
