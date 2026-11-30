@@ -34,10 +34,10 @@ jobs:
             --min-f1 0.92 \
             --max-fp 0
 
-      - name: Score the current headline run (BENCHMARK.md Amendment 31)
+      - name: Score the current headline run (BENCHMARK.md Amendment 32)
         run: |
           python benchmark/track_a/score_dast_aware.py \
-            "benchmark/track_a/runs/20261130T065522Z-janissary-r1" \
+            "benchmark/track_a/runs/20261130T102610Z-janissary-r1" \
             --min-f1 0.94 \
             --max-fp 0
 
