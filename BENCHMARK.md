@@ -32,18 +32,20 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness 1128682, janissary 7.11.8, Amendment 31,
+> **Current headline (harness e8de129, janissary 7.11.8, Amendment 32,
 > 2026-11-30):** DAST-applicable F1 **0.944** (TP 1033, FP 0, FN 123,
 > TN 1102; P 1.000, R 0.894); full-corpus F1 **0.844** (TP 1033, FP 0,
 > FN 382, TN 1325); supported-classes F1 **0.978**. Single complete
-> corpus run, baseline-only, under WSL. FP 0 is the scorer's per-family
-> figure: the run also has one wrong_family finding, a path-traversal
-> finding on a non-vulnerable weakrand case (BenchmarkTest00184),
-> disclosed in Amendment 31. Not a statistically distinguishable
-> improvement over Amendment 30. Source run:
-> `benchmark/track_a/runs/20261130T065522Z-janissary-r1` (committed).
+> corpus run, baseline-only, under WSL. wrong_family 0: the
+> depth-convergence false alarm disclosed in Amendment 31
+> (BenchmarkTest00184) is fixed by ADR-040. Not a statistically
+> distinguishable improvement over Amendment 30. Source run:
+> `benchmark/track_a/runs/20261130T102610Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 31 (harness 1128682, v7.11.8, 2026-11-30): the same figures,
+> with one wrong_family finding (BenchmarkTest00184); source run
+> `benchmark/track_a/runs/20261130T065522Z-janissary-r1` (committed).
 > Amendment 30 (harness 8ecb302, v7.11.1, 2026-11-18): DAST-applicable
 > F1 0.938 (TP 1022, FP 0, FN 134), full corpus 0.839; source run
 > `benchmark/track_a/runs/20261118T113000Z-janissary-r1` (committed).
@@ -2416,6 +2418,59 @@ Files referenced:
   - benchmark/track_a/runs/20261130T065522Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendment 30.
   - docs/decisions/ADR-038-pathtraver-notfound-divergence.md - the decision, its prediction and Amendments 1 to 3.
   - benchmark/track_a/runs/20261118T113000Z-janissary-r1/ - Amendment 30 baseline, unchanged.
+
+### Amendment 32 -- 2026-11-30 -- Convergence-oracle baseline precondition (ADR-040); wrong_family 0
+
+One Track A run at harness commit e8de129, which carries ADR-040 on top of 49bfdae. Supersedes Amendment 31 as the current benchmark headline; Amendment 31's measurement stands as the historical record at 1128682. The headline figures are unchanged.
+
+Environment:
+  - Host: WSL Ubuntu, Python 3.14.4
+  - Tool: janissary 7.11.8, editable install from a worktree at e8de129; nine pinned dependencies, identical to the Amendment 30 environment apart from the janissary line
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, container up before the run (state gate 6/6 before and after)
+  - Harness commit: e8de129
+  - Scorer: benchmark/track_a/score_dast_aware.py, blob b4531010, the same file that scored Amendments 30 and 31
+
+Launch command, recorded at launch:
+
+  cd <worktree at e8de129> && <venv>/bin/python -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv --tools-env <main checkout>/benchmark/track_a/tools.env
+
+Result on benchmark/track_a/runs/20261130T102610Z-janissary-r1 (runner exit 0, 33 minutes):
+
+  DAST-APPLICABLE   TP 1033  FP 0  FN 123  TN 1102  P 1.000  R 0.894  F1 0.944
+  FULL CORPUS       TP 1033  FP 0  FN 382  TN 1325  P 1.000  R 0.730  F1 0.844
+  SUPPORTED-CLASSES TP  978  FP 0  FN  45  TN  967  P 1.000  R 0.956  F1 0.978
+
+  Findings 2,133. out_of_scope 738. wrong_family 0. orphan 0. accounting_valid true.
+
+  The DAST-applicable figure excludes the categories in benchmark/track_a/dast_excluded.txt (crypto-00 to -03, hash-00 to -02). The 738 ssrf findings are out_of_scope because the benchmark has no ssrf category. 93 cases are not_reached as deliberate dispatch exclusions.
+
+Manifest: differs from the Amendment 30 baseline only in started_at, finished_at, harness_commit (e8de129) and tool_version (7.11.8). case_vectors.csv is identical to 8ecb302. tools.env hashed to sha256 b85c810b..., as for the ADR-038 runs.
+
+Disposition accounting (recording_summary.json): has_observations 2621, zero_observations 26, missing 93. Identical counts to Amendments 30 and 31.
+
+Against Amendment 31:
+  - TP and FN identical in all 33 DAST-applicable categories; the recorder classification is identical on every case.
+  - wrong_family 1 to 0, and findings 2,134 to 2,133. The one finding gone is Amendment 31's depth-convergence finding on BenchmarkTest00184 (weakrand-00, not vulnerable).
+  - The depth-convergence oracle fired on exactly the 11 path-traversal cases it fired on in Amendment 31, and on no other case. The not-found signal (ADR-038) fired on its 11 cases, each passing the ADR-038 evidence check.
+
+What ADR-040 changed: the depth-convergence oracle now requires a baseline that is stable under its own normalised hash (at least two bodies, one hash), checked in the scanner before the N-1 and N+1 requests are sent and again inside the oracle. A live read-only baseline check on 2026-11-30 over the 2,647 dispatched cases found 450 volatile baselines, all weak-randomness, and all 11 cases the oracle fires on stable. On those 450 pages the ladder is no longer sent: about 900 requests per run, estimated from that check, since per-run request counts are not part of the committed artefacts.
+
+Does not claim:
+  - That this run alone proves the false class gone. The two earlier wrong-family firings were chance (two in three runs). The proof is ADR-040's unit tests on BenchmarkTest00184's recorded page text and the baseline check; this run shows that nothing else moved.
+  - Any statistical improvement. The headline figures are unchanged.
+  - Repeatability at e8de129. One run; Stage 1 repeatability (n = 3) was measured at 8ecb302 only.
+  - That the depth-convergence oracle adds a unique true positive. It still adds none on Track A; ADR-040's removal trigger (the first M89 corpus measurement or 31 March 2027) stands.
+  - Coverage of a page that is stable at baseline but changes only for traversal payloads.
+  - Anything for Windows runs.
+
+Supersedes:
+  - Amendment 31 as the current headline. Amendment 31 remains the historical record at 1128682, including its disclosure of BenchmarkTest00184.
+  - The README's statement that the depth-convergence oracle is unchanged and can fire on changing-number pages.
+
+Files referenced:
+  - benchmark/track_a/runs/20261130T102610Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendments 30 and 31.
+  - docs/decisions/ADR-040-convergence-baseline-stability.md - the decision, its baseline measurement and its prediction.
+  - benchmark/track_a/runs/20261130T065522Z-janissary-r1/ - Amendment 31 run, unchanged.
 
 
 ## Repeatability (Stage 1)
