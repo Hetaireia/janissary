@@ -77,7 +77,7 @@ The full record carries the exact request and response, so the finding can be re
 
 ## Benchmark
 
-OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One clean-exit run at harness commit `1128682`: 2,740 cases, 33 minutes, WSL Ubuntu under Python 3.14.4, runner exit 0.
+OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One clean-exit run at harness commit `e8de129`: 2,740 cases, 33 minutes, WSL Ubuntu under Python 3.14.4, runner exit 0.
 
 <table align="center" width="100%">
 <tr>
@@ -97,10 +97,10 @@ OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicab
 
 > [!NOTE]
 > **Attribution.** The +11 true positives over the previous run (`8ecb302`, F1 0.938) are all path traversal: the 11 cases ADR-038 predicted before the change. Every other category is unchanged; this is not a general capability jump.<br>
-> **Repeatability.** On 2026-11-30 three complete runs at `8ecb302` gave identical TP / FP / FN (1,022 / 0 / 134). The `1128682` figure is one run; repeatability there is not yet measured.<br>
-> **Scope.** Precision 1.000 is the scorer's per-family figure on this corpus. The same run produced one critical path-traversal finding on a non-vulnerable weak-randomness case (BenchmarkTest00184), a false alarm the scorer counts as wrong-family rather than FP (Amendment 31). None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
+> **Repeatability.** On 2026-11-30 three complete runs at `8ecb302` gave identical TP / FP / FN (1,022 / 0 / 134). The `1128682` and `e8de129` runs gave the same TP / FP / FN; that is two runs at different commits, not a repeatability measurement.<br>
+> **Scope.** Precision 1.000 holds on this corpus, with no wrong-family findings. The depth-convergence false alarm disclosed in Amendment 31 (BenchmarkTest00184) is fixed by ADR-040 (Amendment 32). None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
 
-Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 31.
+Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 32.
 
 <a id="architecture"></a>
 
@@ -181,7 +181,7 @@ Governing law is Victoria, Australia. IDOR stays in the Apache-2.0 core, not beh
 ## Known limitations
 
 - **Path traversal recall is 0.414** (55 of 133), up from 0.331 at Amendment 30 and 0.075 at baseline; the not-found divergence signal (ADR-038) added 11. Most remaining misses are target-capped: the responses do not expose the existence signal the oracle reads, so those cases are undetectable by it rather than unimplemented. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-036), are in the code; no measured run yet attributes recall to them.
-- **The depth-convergence oracle can fire on pages whose numbers change.** In the Amendment 31 run it reported a critical path-traversal finding on a non-vulnerable case (BenchmarkTest00184), and an earlier run did the same on another case. The cause is shown: two responses that happen to print the same number look like convergence. A fix needs its own ADR; the oracle is unchanged.
+- **The depth-convergence oracle needs a stable baseline.** Since ADR-040 it fires only when the page answers identical requests identically, which fixed its false alarm on pages that print a changing number (Amendment 32). On an endpoint whose baseline varies it stays silent. On Track A it adds no path-traversal detection the not-found signal does not already make; if that is still true at the first M89 corpus measurement or on 31 March 2027, it is removed.
 - **Precision scope, repeatability and attribution** are stated in the note under [Benchmark](#benchmark).
 
 ---

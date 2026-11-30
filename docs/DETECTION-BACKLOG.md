@@ -119,7 +119,7 @@ Needs: preference policy only; promotion still requires D-8 parse proof. Not CSP
 
 Refs: D-30, D-8, P1.2 pacer, BL-6
 
-### BL-26 — Depth-convergence oracle: coincidental convergence on changing numbers (D-46) — Tier 1 (promoted 2026-11-30)
+### BL-26 — Depth-convergence oracle: coincidental convergence on changing numbers (D-46) — FIXED 2026-11-30 (ADR-040)
 
 `pathtraver_convergence_oracle` (`root_clamp_convergence`) reported critical path-traversal findings on two weak-randomness cases in two different Track A runs: BenchmarkTest00401 (vulnerable) in `20261130T055412Z-janissary-r1` and BenchmarkTest00184 (not vulnerable, a false alarm) in `20261130T065522Z-janissary-r1`; neither case has one in the baseline or `20261129T224229Z-janissary-r1`. The scorer counts both as wrong_family, not FP; BENCHMARK.md Amendment 31 discloses 00184.
 
@@ -127,7 +127,9 @@ Cause, shown 2026-11-30: the oracle fires when the depth N and N+1 responses has
 
 Gate: an ADR before any change to the oracle (candidates: skip the oracle when baseline snapshots vary; require the convergence to repeat), with a slice that includes changing-number pages and a floor that keeps the oracle's 11 path-traversal true positives per run. Promoted to Tier 1 under queue rule 3; not in the live queue.
 
-Refs: D-46; ADR-036 Phase 4 and ADR-037 (convergence oracle); ADR-038 Amendment 2; BENCHMARK.md Amendment 31; D-9
+Fixed 2026-11-30 by ADR-040: the oracle fires only on a baseline that is stable under its own normalised hash, checked in the scanner before the N-1 and N+1 requests and again inside the oracle. A live baseline check found 450 volatile baselines, all weak-randomness, and the oracle's 11 path-traversal cases all stable. Track A at `e8de129` (BENCHMARK.md Amendment 32): TP, FP and FN unchanged, wrong_family 0, convergence findings on exactly the 11 path-traversal cases. Still open as a removal trigger: the oracle is removed, in a separate ADR, if it shows no unique true positive by the first M89 corpus measurement or 31 March 2027.
+
+Refs: D-46; ADR-040; ADR-036 Phase 4 and ADR-037 (convergence oracle); ADR-038 Amendment 2; BENCHMARK.md Amendment 31; D-9
 
 ## Tier 3 addendum — 2026-11-23 (never queued)
 
