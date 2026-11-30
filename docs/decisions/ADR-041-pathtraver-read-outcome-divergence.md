@@ -100,3 +100,13 @@ The 77 cases with a masked difference, minus the 55 whose record shows `oracle_f
 00045 00065 00133 00363 00455 00456 00529 00629 00953 00956 01496 01498 01500 01645 01908 02032 02034 02113 02304 02561 02562 02565
 
 By mode: param 13, header_self 4, cookie 3, param_name 2. All 22 have the recorder classification `inconclusive`; all are status 200 on both probes and under the storage limit.
+
+## Amendment 1 (2026-11-30): altered echoes, before implementation
+
+Decision 4 as written accepts any prefix of a probe of at least 8 characters as an altered echo and masks through the probe's full length. With probes of different lengths in one set, a short leading fragment of the long nonexistent probe (for example its first 18 characters, which equal the whole existing-path probe less one) would be taken as an altered echo of that long probe, and the mask would run on over real response text after it. The two responses of a pair could then be masked over different spans, which creates a difference rather than removing one.
+
+Decision 4 is replaced by:
+
+4. **Altered echoes.** A response holds an altered echo of a probe only where it repeats the probe with at most 2 characters missing or changed at the probe's end (the recorded cases alter 1: `passwd` echoed as `passwZ` or `passw`, a token echoed without its last character). Such an echo is masked through the probe's full length plus 2 characters. Probes are taken longest first, and for each probe its exact forms are masked before its altered echo, so a probe that extends another is masked before the shorter one can match inside it.
+
+Masking stays reductive: it can only make two responses more alike. The prediction and the gates are unchanged, and Gate 3 is preceded by an offline replay of the implementation over the 2,621 recorded cases, which must give the dry-run result of steps 79-81: a masked difference on the 77 path-traversal cases (22 not already detected), none on a safe case and none in another family once the exclusions apply.
