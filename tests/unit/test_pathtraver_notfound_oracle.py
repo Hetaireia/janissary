@@ -354,3 +354,110 @@ def test_amendment_keeps_the_read_sink_pair():
         _call(B00001_EXISTS_RAW, B00001_NOEXIST_RAW), "No such file or directory"
     )
     assert "2 chars" in f["detail"]
+
+
+# --- ADR-038 Amendment 3: shell-utility diagnostics are not read sinks -------
+
+# BenchmarkTest00304 (cmdi-00), as recorded in run 20261130T055412Z-janissary-r1.
+B00304_TOKEN = "_janissary_noexist_1164d9cd8806"
+B00304_EXISTS_RAW = (
+    '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"'
+    ' "http://www.w3.org/TR/html4/loose.dtd">\n'
+    "<html>\n"
+    "<head>\n"
+    '<meta http-equiv="Content-Type" content="text/html; charset=UT'
+    'F-8">\n'
+    "</head>\n"
+    "<body>\n"
+    "<p>\n"
+    "Here is the standard output of the command:<br>..&#x2f;..&#x2f"
+    ";..&#x2f;etc&#x2f;passwd<br><br>Here is the std err of the com"
+    "mand (if any):<br>"
+)
+B00304_NOEXIST_RAW = (
+    '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"'
+    ' "http://www.w3.org/TR/html4/loose.dtd">\n'
+    "<html>\n"
+    "<head>\n"
+    '<meta http-equiv="Content-Type" content="text/html; charset=UT'
+    'F-8">\n'
+    "</head>\n"
+    "<body>\n"
+    "<p>\n"
+    "Here is the standard output of the command:<br><br>Here is the"
+    " std err of the command (if any):<br>ls&#x3a; cannot access &#"
+    "x27;..&#x2f;..&#x2f;..&#x2f;etc&#x2f;passwd_janissary_noexist_"
+    "1164d9cd8806&#x27;&#x3a; No such file or directory<br>"
+)
+B00304_NOEXIST_DECODED = (
+    '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"'
+    ' "http://www.w3.org/TR/html4/loose.dtd">\n'
+    "<html>\n"
+    "<head>\n"
+    '<meta http-equiv="Content-Type" content="text/html; charset=UT'
+    'F-8">\n'
+    "</head>\n"
+    "<body>\n"
+    "<p>\n"
+    "Here is the standard output of the command:<br><br>Here is the"
+    " std err of the command (if any):<br>ls: cannot access '../../"
+    "../etc/passwd_janissary_noexist_1164d9cd8806': No such file or"
+    " directory<br>"
+)
+B00304_EXISTS_DECODED = (
+    '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"'
+    ' "http://www.w3.org/TR/html4/loose.dtd">\n'
+    "<html>\n"
+    "<head>\n"
+    '<meta http-equiv="Content-Type" content="text/html; charset=UT'
+    'F-8">\n'
+    "</head>\n"
+    "<body>\n"
+    "<p>\n"
+    "Here is the standard output of the command:<br>../../../etc/pa"
+    "sswd<br><br>Here is the std err of the command (if any):<br>"
+)
+
+
+def test_silent_on_verbatim_benchmarktest00304_ls_diagnostic_encoded():
+    pn = PAYLOAD_EXISTS + B00304_TOKEN
+    assert _call(B00304_EXISTS_RAW, B00304_NOEXIST_RAW, pn=pn) == []
+
+
+def test_silent_on_verbatim_benchmarktest00304_ls_diagnostic_decoded():
+    pn = PAYLOAD_EXISTS + B00304_TOKEN
+    assert _call(B00304_EXISTS_DECODED, B00304_NOEXIST_DECODED, pn=pn) == []
+
+
+def test_silent_on_coreutils_cannot_stat():
+    noexist = (
+        "stat: cannot stat '../../../etc/passwd"
+        + TOKEN
+        + "': No such file or directory"
+    )
+    assert _call("../../../etc/passwd", noexist) == []
+
+
+def test_silent_on_ls_diagnostic_with_typographic_quotes():
+    noexist = (
+        "ls: cannot access \u2018../../../etc/passwd"
+        + TOKEN
+        + "\u2019: No such file or directory"
+    )
+    assert _call("../../../etc/passwd", noexist) == []
+
+
+def test_amendment3_keeps_the_read_sink_pair():
+    f = _fires(
+        _call(B00001_EXISTS_RAW, B00001_NOEXIST_RAW), "No such file or directory"
+    )
+    assert "2 chars" in f["detail"]
+
+
+def test_notfound_detail_carries_the_attribution_marker():
+    f = _fires(
+        _call(B00001_EXISTS_RAW, B00001_NOEXIST_RAW), "No such file or directory"
+    )
+    assert f["detail"].startswith(
+        "Path existence oracle: not-found error names the nonexistent probe"
+    )
