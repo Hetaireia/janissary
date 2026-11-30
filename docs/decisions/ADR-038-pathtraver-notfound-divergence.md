@@ -135,3 +135,68 @@ Gate additions, written first and failing:
 - still fires on the verbatim `BenchmarkTest00001` pair.
 
 The re-run at the amended commit must pass Gate 4 as before and also show `wrong_family` 0. Expected effect is unchanged from the original prediction (DAST-applicable TP 1,033, FP 0, F1 0.944). Run `20261129T224229Z-janissary-r1` is not the published run; Amendment 31 cites the run at the amended commit.
+
+## Amendment 2 (2026-11-30): attribution of unrelated depth-convergence false positives
+
+Context. The re-run at `4e76c0f` (`20261130T055412Z-janissary-r1`) scored `wrong_family` 18. Seventeen are command-injection cases where the not-found signal still fires (Amendment 3). One, `BenchmarkTest00401` (weakrand-00), is a `pathtraver_convergence_oracle` finding (mechanism `root_clamp_convergence`, detail "Response converged across depths N and N+1 while N-1 and the canary stayed distinct"), not a not-found finding. This amendment replaces Amendment 1's requirement that `wrong_family` be 0 overall.
+
+### Decision
+
+The ADR-038 re-run gate shall evaluate false-positive attribution separately from unrelated existing oracle behaviour.
+
+The ADR-038 not-found signal must introduce zero wrong-family findings. Any wrong-family finding attributable to the new not-found signal constitutes a failure of the ADR-038 gate.
+
+Wrong-family findings produced by existing, unrelated detection mechanisms must be individually attributed, recorded and reported. They must not be silently excluded from benchmark results or attributed to ADR-038.
+
+### Known unrelated finding: BenchmarkTest00401
+
+BenchmarkTest00401 is attributed to the existing path-traversal depth-convergence oracle, not the ADR-038 not-found signal.
+
+The finding appeared in one of three observed runs and is associated with a response containing a volatile random number. Its intermittent appearance indicates an existing convergence-oracle stability issue requiring independent investigation (register D-46).
+
+It is therefore outside the scope of ADR-038's implementation acceptance criteria.
+
+### Re-run acceptance requirements
+
+1. The ADR-038 not-found signal introduces zero wrong-family findings.
+2. All newly detected findings attributable to the not-found signal are individually checked against the ADR-038 evidence requirements.
+3. Every wrong-family finding is attributed to its producing oracle or detection mechanism wherever evidence permits.
+4. Unrelated wrong-family findings are reported in the benchmark results and are not represented as zero.
+5. BenchmarkTest00401 is separately identified as a depth-convergence oracle issue.
+6. The existing depth-convergence issue is recorded as a separate backlog/register item and investigated independently.
+7. Overall benchmark false-positive results remain transparently reported.
+
+### Scope boundary
+
+This amendment does not modify, suppress, weaken or otherwise change the existing depth-convergence oracle. Any correction to its handling of volatile response content, repeated measurements or convergence stability requires separate investigation, evidence and approval.
+
+### Acceptance principle
+
+ADR-038 is evaluated on the incremental false-positive contribution of its own not-found signal, while existing unrelated false-positive behaviour remains visible in the overall benchmark results.
+
+### Additional safeguard
+
+Before accepting the re-run, require evidence that the attribution mechanism can distinguish the new not-found signal from the existing convergence oracle. Do not rely solely on the finding's appearance or disappearance between runs. The mechanism is the finding itself: a not-found finding carries `finding_type` `pathtraver_existence_oracle` and a detail beginning "Path existence oracle: not-found error names the nonexistent probe"; a convergence finding carries `finding_type` `pathtraver_convergence_oracle` and `oracle_mechanism` `root_clamp_convergence`. A gate test pins the not-found detail; the re-run scoring attributes every `family_mismatch` finding by these fields and reports any it cannot attribute.
+
+## Amendment 3 (2026-11-30): shell-utility diagnostics excluded
+
+The 17 command-injection cases still firing at `4e76c0f` (cmdi-00 to cmdi-03, all vulnerable) run a shell utility with the payload as an argument. The utility starts and reports the missing file itself (`BenchmarkTest00304`, decoded):
+
+```
+exists  : Here is the standard output of the command:<br>../../../etc/passwd<br><br>Here is the std err of the command (if any):<br>
+noexist : ...Here is the std err of the command (if any):<br>ls: cannot access '../../../etc/passwd_janissary_noexist_<hex>': No such file or directory<br>
+```
+
+Amendment 1 covered only a program that fails to start. Here the input reached a command line, which is command-injection evidence; the existing command-injection checks already detect all 17.
+
+11. Shell-utility diagnostics are excluded. The second signal is also silent when either response, after HTML-entity decoding, carries a shell utility's own diagnostic of the form `<utility>: cannot access '<path>'` or `<utility>: cannot stat '<path>'` (GNU coreutils; straight, double or typographic opening quote). Limit: an application message that happens to take the same form (`Error: cannot access '<path>'`) from a read sink is also silenced. That costs recall only, never a false positive.
+
+Checked before any code change, in memory against the stored responses of the baseline, the `8ef205f` run and the `4e76c0f` run: with decisions 10 and 11 the rule fires on exactly the 11 predicted path-traversal cases in each, and the exclusion pattern matches bodies in command-injection cases only (96 cases, 45 vulnerable and 51 safe, in the `4e76c0f` run).
+
+Gate additions, written first and failing:
+- silent on the verbatim `BenchmarkTest00304` pair, entity-encoded as recorded and decoded;
+- silent on a `stat: cannot stat '<path>'` pair;
+- silent on an `ls: cannot access` pair with typographic quotes;
+- still fires on the verbatim `BenchmarkTest00001` pair, and its detail carries the attribution marker of Amendment 2.
+
+The re-run at the amended commit must pass Gate 4 and the acceptance requirements of Amendment 2. Expected effect is unchanged: DAST-applicable TP 1,033, FP 0, F1 0.944, and no wrong-family finding from the not-found signal. Run `20261130T055412Z-janissary-r1` is not the published run.
