@@ -18,6 +18,7 @@ import re
 import statistics
 from collections import Counter
 from dataclasses import dataclass, field
+from html import unescape as _html_unescape
 
 # ===================================================================
 # NORMALIZATION
@@ -767,6 +768,82 @@ class DifferentialAnalyzer:
 _PATHTRAVER_EXISTS = re.compile(r"file already exists", re.I)
 _PATHTRAVER_NOEXIST = re.compile(r"file (?:doesn't|does not) exist yet", re.I)
 
+# ADR-038 second signal: platform not-found errors, matched after HTML-entity
+# decoding. 'file doesn't exist yet' is deliberately absent: it is the phrase
+# signal's own noexist marker, it appears on both sides of the agree_clean
+# pairs so it would be inert here, and keeping it out keeps the signals apart.
+_PATHTRAVER_NOTFOUND = re.compile(
+    r"No such file or directory"
+    r"|FileNotFoundException"
+    r"|ENOENT"
+    r"|cannot find the (?:file|path) specified"
+    r"|failed to open stream: No such file",
+    re.I,
+)
+# Most characters allowed between the probe token and the not-found error.
+# Observed: 2 (Java '<path> (<reason>)'); Python and PHP put 2-3 between.
+NOTFOUND_TOKEN_WINDOW = 16
+_NOEXIST_TOKEN_RE = re.compile(r"_janissary_noexist_[0-9a-f]+", re.I)
+# ADR-038 Amendment 1: an execution failure is not a read sink. Platform text:
+# Java ProcessBuilder and Node child_process. Python subprocess has no marker.
+# Amendment 3: a shell utility's own diagnostic ("ls: cannot access '<path>'")
+# means the input reached a command line, not a file read.
+_PATHTRAVER_EXEC_FAILURE = re.compile(
+    r"Cannot run program"
+    r"|\bspawn\b[^\n]{0,300}?\bENOENT\b"
+    r"|\b[\w.+-]+: cannot (?:access|stat) [\x22\x27\u2018]",
+    re.I,
+)
+
+
+def _pathtraver_notfound_signal(
+    exists_body: str,
+    noexist_body: str,
+    payload_exists: str,
+    payload_noexist: str,
+):
+    """ADR-038: return (pattern, gap) when the not-found signal holds, else None.
+
+    Holds when the two bodies are not byte-identical, the existing-path body
+    carries no not-found error, and the nonexistent-path body carries one
+    within NOTFOUND_TOKEN_WINDOW characters of that probe's own token, on
+    either side. Silent if either payload contains a not-found pattern.
+    Silent when either response is an execution failure or a shell utility's
+    diagnostic (ADR-038 Amendments 1 and 3).
+    """
+    for pv in (payload_exists, payload_noexist):
+        if _PATHTRAVER_NOTFOUND.search(pv or ""):
+            return None
+    exists_raw = exists_body or ""
+    noexist_raw = noexist_body or ""
+    if exists_raw == noexist_raw:
+        return None
+    if _PATHTRAVER_EXEC_FAILURE.search(
+        _html_unescape(exists_raw)
+    ) or _PATHTRAVER_EXEC_FAILURE.search(_html_unescape(noexist_raw)):
+        return None
+    tokens = _NOEXIST_TOKEN_RE.findall(payload_noexist or "")
+    if not tokens:
+        return None
+    token = tokens[-1]
+    if _PATHTRAVER_NOTFOUND.search(_html_unescape(exists_raw)):
+        return None
+    decoded = _html_unescape(noexist_raw)
+    starts = [m.start() for m in re.finditer(re.escape(token), decoded)]
+    best = None
+    for m in _PATHTRAVER_NOTFOUND.finditer(decoded):
+        for t0 in starts:
+            t1 = t0 + len(token)
+            if m.start() >= t1:
+                gap = m.start() - t1
+            elif t0 >= m.end():
+                gap = t0 - m.end()
+            else:
+                gap = 0
+            if gap <= NOTFOUND_TOKEN_WINDOW and (best is None or gap < best[1]):
+                best = (m.group(0), gap)
+    return best
+
 
 def _pathtraver_signal(body: str):
     """Return 'exists', 'noexist', or None (absent or ambiguous)."""
@@ -792,6 +869,14 @@ def _pathtraver_signal(body: str):
 # The oracle is structurally capped at ~4/72 of the pathtraver
 # category on this target. Closing the remainder needs a
 # different evidence model, not a tuning of this one.
+#
+# ADR-038 (2026-11-30) adds a second, read-sink signal, evaluated only
+# when the phrase pair is not distinct: the nonexistent-path response
+# carries a platform not-found error within NOTFOUND_TOKEN_WINDOW
+# characters of the probe's own token, and the existing-path response
+# carries none. The dry run on the Stage 1 baseline fired on 11
+# vulnerable cases and no safe case. Write-sink responses only echo the
+# path and report no outcome, so they stay unobservable to this oracle.
 def check_pathtraver_oracle(
     baseline,
     snapshot_exists,
@@ -814,6 +899,31 @@ def check_pathtraver_oracle(
     sig_a = _pathtraver_signal(snapshot_exists.body)
     sig_b = _pathtraver_signal(snapshot_noexist.body)
     if sig_a is None or sig_b is None or sig_a == sig_b:
+        # ADR-038: the phrase pair is not distinct, so try the read-sink
+        # not-found signal. The phrase signal above keeps precedence.
+        notfound = _pathtraver_notfound_signal(
+            snapshot_exists.body,
+            snapshot_noexist.body,
+            payload_exists,
+            payload_noexist,
+        )
+        if notfound is not None:
+            pattern, gap = notfound
+            return [
+                {
+                    "type": "pathtraver_existence_oracle",
+                    "severity": "critical",
+                    "detail": (
+                        "Path existence oracle: not-found error names the "
+                        "nonexistent probe ('"
+                        + pattern
+                        + "', "
+                        + str(gap)
+                        + " chars from the probe token)"
+                    ),
+                    "evidence": "notfound|" + pattern,
+                }
+            ]
         # Signals do not form a clean, distinct pair. The EXISTS string
         # in baseline is poison: if a baseline snapshot already carries
         # the exists-signal, a stray match in a payload response cannot
