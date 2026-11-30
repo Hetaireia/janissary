@@ -786,8 +786,13 @@ NOTFOUND_TOKEN_WINDOW = 16
 _NOEXIST_TOKEN_RE = re.compile(r"_janissary_noexist_[0-9a-f]+", re.I)
 # ADR-038 Amendment 1: an execution failure is not a read sink. Platform text:
 # Java ProcessBuilder and Node child_process. Python subprocess has no marker.
+# Amendment 3: a shell utility's own diagnostic ("ls: cannot access '<path>'")
+# means the input reached a command line, not a file read.
 _PATHTRAVER_EXEC_FAILURE = re.compile(
-    r"Cannot run program|\bspawn\b[^\n]{0,300}?\bENOENT\b", re.I
+    r"Cannot run program"
+    r"|\bspawn\b[^\n]{0,300}?\bENOENT\b"
+    r"|\b[\w.+-]+: cannot (?:access|stat) [\x22\x27\u2018]",
+    re.I,
 )
 
 
@@ -803,7 +808,8 @@ def _pathtraver_notfound_signal(
     carries no not-found error, and the nonexistent-path body carries one
     within NOTFOUND_TOKEN_WINDOW characters of that probe's own token, on
     either side. Silent if either payload contains a not-found pattern.
-    Silent when either response is an execution failure (ADR-038 Amendment 1).
+    Silent when either response is an execution failure or a shell utility's
+    diagnostic (ADR-038 Amendments 1 and 3).
     """
     for pv in (payload_exists, payload_noexist):
         if _PATHTRAVER_NOTFOUND.search(pv or ""):
