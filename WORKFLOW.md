@@ -13,6 +13,7 @@
 (9) [DONE 2026-11-13] Environment: workflow-scope pushes land; ci.yml [dev,oob] pushed (4a68c7a, since b9937a5/b115b5d).
 
 ## RECENTLY SHIPPED (not queue):
+- Register minted D-45 + BL-25 (2026-11-30): cross-endpoint stateful reachability graph, Post-launch Tier 2 (verify first); design held privately in docs/internal/; live queue unchanged.
 - D-8 WAF-bypass parse evidence -- ADR-039 Accepted (006644b); BypassParseProofConfirmer first in the confirmer chain, CandidateFinding.parse_evidence internal-only, BYPASS_PAYLOAD_NAMES ships empty so scan output is unchanged (eb0c71d tests, 8f43bfd change, 0d43186 changelog, d83db3d ADR note); suite 1738 passed / 3 skipped; on main as d83db3d.
 - Release 7.11.4 (2026-11-25): own-repository entropy allowlist narrowed to the repository URL span, so a high-entropy token sharing a line with a github.com/Hetaireia link is no longer dropped and a real secret beside a repo link is reported; the exemption now covers only tokens wholly inside the URL (a8818ef + 2 tests); published to PyPI (run 45426854466) and Docker Hub.
 - D-5 evidence-grading schema P4->P1 -- ADR-033 Accepted (dcb1786, 699b98f, 02168c7); open remainder M89 delta 0.
@@ -43,7 +44,7 @@ Prior-3: pathtraver doc precision audit (NEXT item 1 closed). Verified docs/path
 Prior-4: scan --url ergonomics decision (NEXT item 1 closed). Evaluated three options; chose B: keep the existing runtime guard cluster ([!] + exit 64) rather than argparse required=True, because promoting --url would break `janissary scan --version` (short-circuited at cli.py:289 before the guard) and would be inconsistent with the sibling guards --sessions, --idor, --ws. Enriched the message with a concrete example: "[!] scan requires --url (e.g. -u http://localhost:8080)". Verified: hint prints, exit 64 preserved, scan --version still returns "janissary 7.11.1".
 Prior-5: --retry-zero (alias --second-pass) scripted into benchmark/track_a/runner.py, reproducing the Amendment 20 FN-retry protocol in a single invocation; unit-tested with a fake driver (fired-set extraction, zero-finding subset selection, findings merge, no-op path). End-to-end run against the Track A container still pending (Docker Desktop not running).
 Prior: Amendment 20. FN recovery run. 204 DAST-applicable FN re-scanned in isolation; 32 recovered; two identical runs agreed on 31/32 cases. DAST-applicable F1 0.903 -> 0.920. pathtraver recovered 0, confirming target-capped hypothesis. Batch-context effect quantified at ~16% of FN. See Amendment 20.
-Last updated: 2026-11-30 (D-8 resolved by ADR-039; queue 11 -> 10 items, head D-9; suite 1738; README repeatability wording). Previously 2026-11-30 (M83 promoted; out_of_scope 738; release and suite lines refreshed). Previously 2026-11-25 (ADR-037 baseline-provenance correction set: addendum installed, 0.323 superseded by 44/133 = 0.331 across ADR-037, README and BENCHMARK, G2 restated as per-family floors; D-31..D-44 minted to Post-launch Tier 1 only; CSPT Tier-3 non-goal narrowed to client-side execution; ADR-035 A/B/C amend still paused)
+Last updated: 2026-11-30 (D-45 / BL-25 minted to the Post-launch backlog, Tier 2; live queue unchanged). Previously 2026-11-30 (D-8 resolved by ADR-039; queue 11 -> 10 items, head D-9; suite 1738; README repeatability wording). Previously 2026-11-30 (M83 promoted; out_of_scope 738; release and suite lines refreshed). Previously 2026-11-25 (ADR-037 baseline-provenance correction set: addendum installed, 0.323 superseded by 44/133 = 0.331 across ADR-037, README and BENCHMARK, G2 restated as per-family floors; D-31..D-44 minted to Post-launch Tier 1 only; CSPT Tier-3 non-goal narrowed to client-side execution; ADR-035 A/B/C amend still paused)
 Project root: C:\Users\M5 E60\janissary-project\janissary
 
 ---
@@ -516,7 +517,7 @@ Not in the live 11-item queue. Promote only after D-7 contract and with ADR+M89 
 | D-39 | BL-19 | Method and endpoint/version mismatch (PUT/PATCH/DELETE vs GET authz; /api/v1 vs /v2) | extends idor + openapi dispatch; ADR; slice+floor |
 | D-40 | BL-20 | Multi-step chaining to raise severity (open redirect + SSRF; XSS in PDF generator + local file read) | composes existing oracles; ADR; slice+floor |
 | D-41 | BL-21 | Entity-vs-toUpperCase survival and WAF-vs-backend URI decode divergence | feeds D-8 directly; ADR; slice+floor |
-| D-42 | BL-22 | Second-order injection via stored profile fields and User-Agent / X-Forwarded-For / Referer | needs stored-payload replay; ADR; slice+floor |
+| D-42 | BL-22 | Second-order injection via stored profile fields and User-Agent / X-Forwarded-For / Referer | needs stored-payload replay, which is D-45 (BL-25); ADR; slice+floor |
 | D-43 | BL-23 | MIME-type and inline-viewer abuse (content sniffing renders HTML/JS past filters) | low novelty, cheap; ADR; slice+floor |
 | D-44 | BL-24 | Zip Slip and server-side extraction traversal | server-side only; Electron client-side stays out; ADR; slice+floor |
 
@@ -527,6 +528,18 @@ Not in the live 11-item queue. Promote only after D-7 contract and with ADR+M89 
 **Merged, not minted.** Source line 38 encodings (....//, ..././, ..\ mixed slashes, %252e%252e%252f) belong to D-29; add mixed-backslash and double-encoding as separate vectors there. Plain HPP folds into D-34. Hosted collab-style OAST is already covered by interactsh. Client-side Electron traversal is not HTTP-visible and stays out.
 
 **Explicit non-goals (Tier 3):** full CSPT detection in the HTTP-only CLI; client-side CSPT execution and the browser CSPT engine (enterprise later); the server-side postMessage-to-fetch hop is in scope via D-35 and D-37; CSRF→markdown XSS→GraphQL chains.
+
+### Tier 2 — verify first (minted 2026-11-30)
+
+Not promotable under queue rule 3: new architecture, not Tier 1. Live queue unchanged. The full design is held privately in docs/internal/ (gitignored); BL-25 in docs/DETECTION-BACKLOG.md is the public reference.
+
+| ID | BL | Summary | Depends |
+|----|----|---------|---------|
+| D-45 | BL-25 | Cross-endpoint stateful reachability graph: writer/reader relationships across requests, evidence-backed, candidates only | Phase 0 after ADR-038 closes; scanner integration after the BL-5 per-operation loop; measurement after a writer/reader fixture corpus; ADR; slice+floor |
+
+**Build order (D-45).** (0) Read-only architecture and evidence-gap assessment, after ADR-038 Amendment 31. (1) Typed graph and evidence schemas, offline. (2) State-observation recorder. (3) Offline correlation engine. (4) Scanner integration, opt-in, after BL-5's per-operation scan loop. (5) Verification bridge through its own confirmer, candidates only. (6) Measurement on a writer/reader fixture corpus. ADR before phase 1 (rule 4). D-42 (BL-22) uses this as its stored-payload replay.
+
+**Open conflict (BL-5).** docs/DETECTION-BACKLOG.md BL-5 says the per-operation live scan loop is implemented; `scan --help` at 289dba9 says `--openapi` requires `--dry-run` until the loop ships, and queue item (5) still lists it. Phase 0 establishes which is true before D-45 depends on it.
 
 Candidates for the first feature after M4/M6/M7 ship. Final pick
 should be driven by user feedback, not decided now.

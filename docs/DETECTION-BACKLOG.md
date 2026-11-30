@@ -163,6 +163,16 @@ Validation evidence: 39 targeted OpenAPI tests passed in the reported Windows ru
 
 Postman collection import remains separate and is not included in this implementation.
 
+### BL-25 — Cross-endpoint stateful reachability graph (D-45) — verify first
+
+Gap: each scan tests one request at a time, so a value stored through one endpoint and used unsafely by another (a second-order flow) is invisible.
+
+Needs: an evidence-backed graph of writer and reader endpoints, built from recorded observations with inert canaries. Candidates only: VerificationEngine stays the sole emitter, and graph evidence enters the confirmer chain through its own confirmer, which keeps it unproven. Prerequisites: an endpoint population (the BL-5 per-operation scan loop or a crawler); a fixture corpus with real writer/reader flows; an explicit consent and cleanup policy for writing state to a target, default off.
+
+Order: a read-only Phase 0 assessment first; an ADR before any code (rule 4); the offline graph and correlation before any network behaviour.
+
+Refs: D-45; D-42 / BL-22 depends on it; D-35, D-40, BL-5, D-9, ADR-033, ADR-039
+
 ## Tier 3 — considered, not pursued
 
 Each has a revisit trigger. Not scheduled unless the trigger fires.
