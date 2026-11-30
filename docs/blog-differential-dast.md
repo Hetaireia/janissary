@@ -5,6 +5,8 @@ description: "How differential gating killed false positives in JANISSARY at the
 tags: security, python, opensource, testing
 ---
 
+> **Dated figures.** The numbers in this text are BENCHMARK.md Amendment 20 (2026-10-12): DAST-applicable TP 984, FN 172, F1 0.920. Amendment 21 reproduced that protocol at TP 987, FN 169, F1 0.921 (`artifacts/7.5.0-baseline/summary/run-1-recovery-score.txt`), and the current measured figure is BENCHMARK.md Amendment 32. Update the numbers before reusing this text.
+
 Every DAST tool I've used has the same failure mode, and it isn't detection.
 It's trust.
 

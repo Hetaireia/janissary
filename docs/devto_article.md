@@ -1,5 +1,7 @@
 # Why I built a differential DAST scanner instead of using Nuclei or Burp
 
+> **Dated figures.** The numbers in this text are BENCHMARK.md Amendment 20 (2026-10-12): DAST-applicable TP 984, FN 172, F1 0.920. Amendment 21 reproduced that protocol at TP 987, FN 169, F1 0.921 (`artifacts/7.5.0-baseline/summary/run-1-recovery-score.txt`), and the current measured figure is BENCHMARK.md Amendment 32. Update the numbers before reusing this text.
+
 When I started building JANISSARY, I didn't want to build another directory fuzzer or a script that blindly throws payloads at a wall. I wanted to build something that respects the operator's time.
 
 Most automated DAST tools fall into two camps: they either generate massive amounts of noise (high false positives), or they get instantly IP-banned by WAFs the moment they start scanning.
