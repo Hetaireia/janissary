@@ -15,7 +15,7 @@ Thirteen oracle functions in `src/janissary/detection/`, each gated by a baselin
 | Command injection | Shell and argument forms | verified | shipped |
 | XPath injection | Bare-quote 5xx carrying an XPath parser error | verified | shipped |
 | LDAP injection | Paired wildcard probe | verified | shipped |
-| Path traversal | Four signals: existence divergence between an existing and a guaranteed-nonexistent path; traversal collapse; depth-invariant convergence; a self-referential normalisation probe. The last two sit behind a payload-reflection guard, so an echoed path is never read as evidence. | verified | partial, 0.331 recall |
+| Path traversal | Four signals: existence divergence between an existing and a guaranteed-nonexistent path, read from a pair of existence phrases or from a platform not-found error that names the probe path, but never from an execution failure or a shell utility's diagnostic (ADR-038); traversal collapse; depth-invariant convergence, only on a page whose baseline is stable (ADR-040); a self-referential normalisation probe. The last two sit behind a payload-reflection guard, so an echoed path is never read as evidence. | verified | partial, 0.414 recall |
 | Local file inclusion | Content-injection oracle | verified | shipped |
 | SSRF | Out-of-band collaborator with DNS-vs-HTTP discrimination, cloud-metadata markers, response-body oracle | P1 on an HTTP callback; DNS-only stays a candidate | shipped |
 | Weak randomness | Weak RNG class leaked into the response | verified | shipped |
