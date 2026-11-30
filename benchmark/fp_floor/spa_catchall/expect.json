@@ -1,0 +1,21 @@
+{
+ "floor": "0 admin-probe hits in each of 3 consecutive runs, on every shell (ADR-032 decisions 2 and 5)",
+ "probe": "janissary.recon.admin.probe_admin against http://127.0.0.1:<port>/ (the admin module is not part of `janissary scan`)",
+ "shells": ["react", "angular", "vue", "login", "echo"],
+ "why_each_probe_must_stay_silent": {
+  "every HTML probe path": "the response is the catch-all shell, the same page the host serves for any path (spa_catchall_admin)",
+  "/healthz": "a plain-text 'ok' health check is common to web applications and is not evidence of a Kubernetes control plane"
+ },
+ "measured_2026_11_30_at_c4e06a9": {
+  "react": [1, 1, 1],
+  "angular": [1, 1, 1],
+  "vue": [1, 1, 1],
+  "login": [1, 1, 1],
+  "echo": [43, 43, 43],
+  "causes": [
+   "/healthz answering 'ok' is reported as platform kubernetes on every shell",
+   "a shell that names the requested path in <title> and a canonical link never matches the root page's hash, so all 43 probes are kept"
+  ],
+  "tracked_by": "D-21 / GH#1"
+ }
+}

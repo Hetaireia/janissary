@@ -9,7 +9,7 @@ Statuses are evidence-derived from code, tests, benchmark artefacts, and commit 
 
 | Gate | Status | Reason |
 |---|---|---|
-| 1 — Precision | **FAIL** | L09 resolved, but no FP regression corpus exists yet. |
+| 1 — Precision | **FAIL** | The FP floor slice exists (D-9, `benchmark/fp_floor/spa_catchall/`, ADR-032 Amendment 1) and fails on 5 of 5 shells (2026-11-30): a plain-text `/healthz` is reported as Kubernetes, and a shell naming the requested path keeps 43 of 43 admin probes. D-21 fixes both. |
 | 2 — Detection | **PARTIAL** | Per-class recall published; no 3-run CI requirement enforced. |
 | 3 — Reliability | **PARTIAL** | Auth state now reported (dc09b70); SARIF coverage in `1c8aaa8`; reauth workflow outstanding. |
 | 4 — Evidence | **PARTIAL** | `verification_status` in all formats; category contract not enforced. |
