@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib as _hashlib
 from unittest.mock import MagicMock
+from urllib.parse import quote
 
 from janissary.detection import normalize_body as _normalize_body
 from janissary.engine.dom_hash import fingerprint as _fingerprint
@@ -332,3 +333,137 @@ def test_arming_field_in_to_dict():
     d = p.to_dict()
     assert "arming" in d
     assert d["arming"]["enabled"] is False
+
+
+# ---------------------------------------------------------------------------
+# ADR-042 (D-21): negative control and Kubernetes evidence
+# ---------------------------------------------------------------------------
+
+CONTROL = "/janissary-control-test/"
+
+
+def _echo_page(path):
+    # A catch-all shell that names the requested path, as the D-9 'echo' shell does.
+    return (
+        f"<html><head><title>Acme | {path}</title>"
+        f'<link rel="canonical" href="https://acme.example{path}"></head>'
+        '<body><div id="root"></div></body></html>'
+    )
+
+
+def _session_from_handler(handler):
+    s = MagicMock()
+    s.get.side_effect = lambda url, **kwargs: handler(url)
+    return s
+
+
+def _path_of(url):
+    return "/" + url.split("http://t/", 1)[1]
+
+
+def test_control_path_is_fresh_and_unmistakable():
+    first, second = a._control_path(), a._control_path()
+    assert first != second
+    assert first.startswith("/janissary-control-")
+    assert first.endswith("/")
+
+
+def test_control_discards_a_shell_that_names_the_requested_path(monkeypatch):
+    monkeypatch.setattr(a, "_control_path", lambda: CONTROL)
+
+    def handler(url):
+        if url == "http://t/":
+            return FakeResp(status=200, text=GENERIC_HTML)
+        page = _echo_page(_path_of(url))
+        return FakeResp(status=200, text=page, headers={"content-type": "text/html"})
+
+    profile = a.probe_admin("http://t/", session=_session_from_handler(handler))
+    assert profile.hits == []
+    total = sum(len(p) for p in a.ADMIN_PATHS.values())
+    assert profile.arming["discarded_by_reason"] == {"spa_catchall_control": total}
+
+
+def test_control_keeps_a_real_login_page_among_echo_pages(monkeypatch):
+    monkeypatch.setattr(a, "_control_path", lambda: CONTROL)
+
+    def handler(url):
+        if url == "http://t/wp-admin/":
+            return FakeResp(status=200, text=LOGIN_HTML)
+        return FakeResp(status=200, text=_echo_page(_path_of(url)))
+
+    profile = a.probe_admin("http://t/", session=_session_from_handler(handler))
+    assert [(h.platform, h.path) for h in profile.hits] == [("wordpress", "/wp-admin/")]
+
+
+def test_control_discards_a_host_that_redirects_every_path_to_login(monkeypatch):
+    monkeypatch.setattr(a, "_control_path", lambda: CONTROL)
+
+    def handler(url):
+        if url == "http://t/":
+            return FakeResp(status=200, text=GENERIC_HTML)
+        if url == "http://t/login":
+            return FakeResp(status=200, text=LOGIN_HTML)
+        nxt = quote(_path_of(url), safe="")
+        return FakeResp(status=302, headers={"Location": "/login?next=" + nxt})
+
+    profile = a.probe_admin("http://t/", session=_session_from_handler(handler))
+    # Only the real sign-in page at /login remains (listed for jenkins and grafana).
+    assert {h.path for h in profile.hits} == {"/login"}
+    assert all(h.status == 200 for h in profile.hits)
+
+
+def test_a_failed_control_request_leaves_the_other_gates(monkeypatch):
+    monkeypatch.setattr(a, "_control_path", lambda: CONTROL)
+    session = _session_from_map(
+        {
+            "http://t/": FakeResp(),
+            "http://t" + CONTROL: None,
+            "http://t/wp-admin/": FakeResp(status=200, text=LOGIN_HTML),
+        }
+    )
+    profile = a.probe_admin("http://t/", session=session)
+    assert profile.arming["control"] == "no_response"
+    assert [h.path for h in profile.hits] == ["/wp-admin/"]
+
+
+def test_arming_reports_the_control(monkeypatch):
+    monkeypatch.setattr(a, "_control_path", lambda: CONTROL)
+    session = _session_from_map({"http://t/": FakeResp()})
+    profile = a.probe_admin("http://t/", session=session)
+    assert profile.arming["control"] == "enabled"
+
+
+def test_kubernetes_healthz_plain_ok_is_not_a_hit():
+    session = _session_from_map(
+        {
+            "http://t/": FakeResp(),
+            "http://t/healthz": FakeResp(
+                status=200, text="ok\n", headers={"content-type": "text/plain"}
+            ),
+        }
+    )
+    profile = a.probe_admin("http://t/", session=session)
+    assert [h.path for h in profile.hits if h.platform == "kubernetes"] == []
+
+
+def test_kubernetes_api_object_is_a_hit():
+    body = '{"kind": "NamespaceList", "apiVersion": "v1", "items": []}'
+    session = _session_from_map(
+        {
+            "http://t/": FakeResp(),
+            "http://t/api/v1/namespaces": FakeResp(
+                status=200, text=body, headers={"content-type": "application/json"}
+            ),
+        }
+    )
+    profile = a.probe_admin("http://t/", session=session)
+    k8s = [h.path for h in profile.hits if h.platform == "kubernetes"]
+    assert k8s == ["/api/v1/namespaces"]
+
+
+def test_kubernetes_401_still_counts():
+    session = _session_from_map(
+        {"http://t/": FakeResp(), "http://t/healthz": FakeResp(status=401)}
+    )
+    profile = a.probe_admin("http://t/", session=session)
+    assert [h.path for h in profile.hits if h.platform == "kubernetes"] == ["/healthz"]

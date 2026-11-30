@@ -2,8 +2,8 @@
 
 A single-page application answers 200 with the same HTML shell for every path. The
 admin probe must report nothing on it: 0 hits in each of 3 consecutive runs, on every
-shell. Shells that still fail are expected failures in strict mode, naming D-21, so the
-fix turns this file red until the marker is removed.
+shell. All five failed when measured on 2026-11-30 (ADR-032 Amendment 1); ADR-042
+(D-21) fixes both causes, so every shell must now pass.
 """
 
 from __future__ import annotations
@@ -23,14 +23,6 @@ app = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(app)
 
 SEEDS = json.loads((SLICE / "seed.json").read_text(encoding="utf-8"))["paths"]
-D21 = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "D-21 / GH#1, measured 2026-11-30: a plain-text /healthz is reported as "
-        "kubernetes, and a shell naming the requested path keeps every probe"
-    ),
-)
-FLOOR_SHELLS = [pytest.param(shell, marks=D21) for shell in app.SHELL_NAMES]
 
 
 @pytest.fixture
@@ -74,7 +66,7 @@ def test_fixture_answers_every_seed_with_200_and_real_mime_types(serve, shell):
             assert ctype.startswith("text/html")
 
 
-@pytest.mark.parametrize("shell", FLOOR_SHELLS)
+@pytest.mark.parametrize("shell", app.SHELL_NAMES)
 def test_admin_probe_reports_nothing_on_a_catch_all_host(serve, shell):
     base = serve(shell)
     for run in range(3):
