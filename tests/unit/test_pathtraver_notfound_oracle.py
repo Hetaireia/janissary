@@ -307,3 +307,50 @@ def test_confirmed_by_oracle_confirmer_and_graded_p3():
     assert result.verification_status == "verified"
     assert result.verification_reason == "oracle:pathtraver_existence_oracle"
     assert result.evidence_grade == "P3"
+
+
+# --- ADR-038 Amendment 1: execution failures are not read sinks -------------
+
+# BenchmarkTest00017 (cmdi-00), as recorded in run 20261129T224229Z-janissary-r1.
+B00017_TOKEN = "_janissary_noexist_71123632a059"
+B00017_EXISTS_RAW = (
+    "Cannot run program &quot;..&#x2f;..&#x2f;..&#x2f;etc&#x2f;passwd&quot;&#x3a; "
+    "error&#x3d;13, Permission denied\n"
+)
+B00017_NOEXIST_RAW = (
+    "Cannot run program &quot;..&#x2f;..&#x2f;..&#x2f;etc&#x2f;passwd"
+    "_janissary_noexist_71123632a059&quot;&#x3a; error&#x3d;2, No such file or "
+    "directory\n"
+)
+B00017_NOEXIST_DECODED = (
+    'Cannot run program "../../../etc/passwd_janissary_noexist_71123632a059": '
+    "error=2, No such file or directory\n"
+)
+
+
+def test_silent_on_verbatim_benchmarktest00017_exec_failure_encoded():
+    pn = PAYLOAD_EXISTS + B00017_TOKEN
+    assert _call(B00017_EXISTS_RAW, B00017_NOEXIST_RAW, pn=pn) == []
+
+
+def test_silent_on_verbatim_benchmarktest00017_exec_failure_decoded():
+    pn = PAYLOAD_EXISTS + B00017_TOKEN
+    assert _call(B00017_EXISTS_RAW, B00017_NOEXIST_DECODED, pn=pn) == []
+
+
+def test_silent_on_node_spawn_enoent():
+    exists = "Error: spawn ../../../etc/passwd EACCES"
+    noexist = "Error: spawn ../../../etc/passwd" + TOKEN + " ENOENT"
+    assert _call(exists, noexist) == []
+
+
+def test_silent_when_only_the_exists_response_is_an_exec_failure():
+    exists = 'Cannot run program "../../../etc/passwd": error=13, Permission denied'
+    assert _call(exists, B00001_NOEXIST_DECODED) == []
+
+
+def test_amendment_keeps_the_read_sink_pair():
+    f = _fires(
+        _call(B00001_EXISTS_RAW, B00001_NOEXIST_RAW), "No such file or directory"
+    )
+    assert "2 chars" in f["detail"]
