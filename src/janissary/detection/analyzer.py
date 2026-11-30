@@ -784,6 +784,11 @@ _PATHTRAVER_NOTFOUND = re.compile(
 # Observed: 2 (Java '<path> (<reason>)'); Python and PHP put 2-3 between.
 NOTFOUND_TOKEN_WINDOW = 16
 _NOEXIST_TOKEN_RE = re.compile(r"_janissary_noexist_[0-9a-f]+", re.I)
+# ADR-038 Amendment 1: an execution failure is not a read sink. Platform text:
+# Java ProcessBuilder and Node child_process. Python subprocess has no marker.
+_PATHTRAVER_EXEC_FAILURE = re.compile(
+    r"Cannot run program|\bspawn\b[^\n]{0,300}?\bENOENT\b", re.I
+)
 
 
 def _pathtraver_notfound_signal(
@@ -798,6 +803,7 @@ def _pathtraver_notfound_signal(
     carries no not-found error, and the nonexistent-path body carries one
     within NOTFOUND_TOKEN_WINDOW characters of that probe's own token, on
     either side. Silent if either payload contains a not-found pattern.
+    Silent when either response is an execution failure (ADR-038 Amendment 1).
     """
     for pv in (payload_exists, payload_noexist):
         if _PATHTRAVER_NOTFOUND.search(pv or ""):
@@ -805,6 +811,10 @@ def _pathtraver_notfound_signal(
     exists_raw = exists_body or ""
     noexist_raw = noexist_body or ""
     if exists_raw == noexist_raw:
+        return None
+    if _PATHTRAVER_EXEC_FAILURE.search(
+        _html_unescape(exists_raw)
+    ) or _PATHTRAVER_EXEC_FAILURE.search(_html_unescape(noexist_raw)):
         return None
     tokens = _NOEXIST_TOKEN_RE.findall(payload_noexist or "")
     if not tokens:
