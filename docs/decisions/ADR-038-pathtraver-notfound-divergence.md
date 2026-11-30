@@ -114,3 +114,24 @@ On Track A the run is predicted to show the following. None of it is recorded as
 - Match `offset 0, count -1` as an exists marker. Rejected: it appears identically on both sides in 12 safe pairs.
 - Recognise `The beginning of file`. Rejected per decision 9.
 - A wider proximity window (200 characters, the first draft). Rejected: nothing observed or anticipated needs more than 3, and a wide window weakens the requirement that the error names this probe.
+
+## Amendment 1 (2026-11-30, after the measured run)
+
+The Track A run at `8ef205f` (`20261129T224229Z-janissary-r1`) reproduced the path-traversal prediction exactly: 11 new true positives, the same 11 cases, FP 0, every other category unchanged. It also showed what the dry run missed. The dry run was applied to the path-traversal cases only. Applied to the whole corpus, the rule fires on 45 cases: the 11 path-traversal cases and 34 command-injection cases (cmdi-00 to cmdi-03), all vulnerable, none safe. On the 34 the application does not open the path; it tries to execute it (`BenchmarkTest00017`, decoded):
+
+```
+exists  : Cannot run program "../../../etc/passwd": error=13, Permission denied
+noexist : Cannot run program "../../../etc/passwd_janissary_noexist_<hex>": error=2, No such file or directory
+```
+
+That is an execution sink, outside decision 8. The scorer counts the 34 as `wrong_family` (0 at baseline, 34 in that run), not as false positives, but each is a verified, critical path-traversal finding on a command-execution endpoint. The existing command-injection checks already detect all 34 as command injection. The 12-character distance between token and error is inside the window by coincidence, not by design.
+
+10. Execution failures are excluded. The second signal is silent when either response, after HTML-entity decoding, carries a platform execution-failure message: `Cannot run program` (Java `ProcessBuilder`) or `spawn <path> ENOENT` (Node `child_process`). This is platform error text, as decision 9 requires. Limit: Python's `subprocess` raises the same `No such file or directory` text as a file open, with no execution marker, so a Python execution sink is not excluded by this rule.
+
+Gate additions, written first and failing:
+- silent on the verbatim `BenchmarkTest00017` pair, entity-encoded as recorded and decoded;
+- silent on a Node `spawn ... ENOENT` pair;
+- silent when only the existing-path response carries an execution failure;
+- still fires on the verbatim `BenchmarkTest00001` pair.
+
+The re-run at the amended commit must pass Gate 4 as before and also show `wrong_family` 0. Expected effect is unchanged from the original prediction (DAST-applicable TP 1,033, FP 0, F1 0.944). Run `20261129T224229Z-janissary-r1` is not the published run; Amendment 31 cites the run at the amended commit.
