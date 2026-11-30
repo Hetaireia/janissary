@@ -16,10 +16,12 @@ it, and does it disclose anything useful.
 
 from __future__ import annotations
 
+import html
 import logging
 import re
+import secrets
 from dataclasses import dataclass, field
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 import requests
 
@@ -127,6 +129,18 @@ PROTECTED_IS_HIT = frozenset(
     {"tomcat", "jenkins", "kubernetes", "phpmyadmin", "grafana"}
 )
 
+# ADR-042 (D-21): a host that answers a random nonexistent path the same way
+# it answers an admin path, once both paths are masked in both responses, is
+# a catch-all, and the hit is discarded.
+CONTROL_REASON = "spa_catchall_control"
+K8S_REASON = "kubernetes_without_api_object"
+_PATH_MASK = "\x00PATH\x00"
+
+# Kubernetes answers its API paths with JSON objects carrying apiVersion and
+# kind. A 200 without them (a plain "ok" on /healthz) is not evidence of it.
+_K8S_API_VERSION_RE = re.compile(r'"apiVersion"\s*:')
+_K8S_KIND_RE = re.compile(r'"kind"\s*:')
+
 # ---------------------------------------------------------------------------
 # Detection regexes
 # ---------------------------------------------------------------------------
@@ -201,6 +215,52 @@ class AdminProfile:
 # ---------------------------------------------------------------------------
 
 
+def _control_path() -> str:
+    """A path no real application serves, fresh for each probe run (ADR-042)."""
+    return "/janissary-control-" + secrets.token_hex(8) + "/"
+
+
+def _mask_paths(text: str, paths: tuple[str, ...]) -> str:
+    """Replace every form in which a response can echo any of these paths.
+
+    The fragment is dropped (it never reaches the server), and each path is
+    masked as sent, HTML-escaped and percent-encoded, with and without its
+    trailing slash. Both responses of a comparison are masked with the same
+    paths, so a path that also occurs in ordinary markup (/script in
+    </script>) is masked on both sides alike.
+    """
+    forms = set()
+    for path in paths:
+        for p in {path, path.split("#", 1)[0]}:
+            for q in {p, p.rstrip("/") if len(p) > 1 else p}:
+                forms.update({q, html.escape(q, quote=True), quote(q, safe="/")})
+                forms.add(quote(q, safe=""))
+    for form in sorted((f for f in forms if f), key=len, reverse=True):
+        text = text.replace(form, _PATH_MASK)
+    return text
+
+
+def _same_response(a: requests.Response, b: requests.Response, paths) -> bool:
+    """Status, Location and body equal once both paths are masked in both."""
+    if a.status_code != b.status_code:
+        return False
+    for x, y in (
+        (a.headers.get("Location", "") or "", b.headers.get("Location", "") or ""),
+        (a.text or "", b.text or ""),
+    ):
+        if _mask_paths(x, paths) != _mask_paths(y, paths):
+            return False
+    return True
+
+
+def _kubernetes_evidence(platform: str, r: requests.Response) -> bool:
+    """False for a Kubernetes 200 whose body is not a Kubernetes API object."""
+    if platform != "kubernetes" or r.status_code not in (200, 201):
+        return True
+    body = r.text or ""
+    return bool(_K8S_API_VERSION_RE.search(body) and _K8S_KIND_RE.search(body))
+
+
 class AdminProbe:
     def __init__(
         self,
@@ -249,9 +309,14 @@ class AdminProbe:
         profile.reachable = True
 
         root_fp, root_sig, arming_reason = compute_root_state(home)
+        # ADR-042: one random nonexistent path, answered the way the host
+        # answers any path it does not serve.
+        control_path = _control_path()
+        control = self._get(urljoin(self.target, control_path))
         profile.arming = {
             "enabled": root_fp is not None,
             "reason": arming_reason,
+            "control": "enabled" if control is not None else "no_response",
             "discarded_count": 0,
             "discarded_by_reason": {},
         }
@@ -264,28 +329,40 @@ class AdminProbe:
                 if r is None:
                     continue
                 hit = self._classify(platform, path, r)
-                if hit is not None:
-                    if profile.arming["enabled"]:
-                        ct = (r.headers.get("content-type") or "").lower()
-                        verdict = should_discard_admin_hit(
-                            response_text=r.text or "",
-                            response_content_type=ct,
-                            root_fingerprint=root_fp,
-                            root_signature_hex=root_sig,
+                if hit is None:
+                    continue
+                reason = None
+                if profile.arming["enabled"]:
+                    ct = (r.headers.get("content-type") or "").lower()
+                    verdict = should_discard_admin_hit(
+                        response_text=r.text or "",
+                        response_content_type=ct,
+                        root_fingerprint=root_fp,
+                        root_signature_hex=root_sig,
+                    )
+                    if verdict.discard:
+                        reason = SPA_CATCHALL_REASON
+                        log.debug(
+                            "discarded admin hit platform=%s path=%s hamming=%s sig_match=%s",
+                            platform,
+                            path,
+                            verdict.hamming,
+                            verdict.root_signature_match,
                         )
-                        if verdict.discard:
-                            profile.arming["discarded_count"] += 1
-                            by = profile.arming["discarded_by_reason"]
-                            by[SPA_CATCHALL_REASON] = by.get(SPA_CATCHALL_REASON, 0) + 1
-                            log.debug(
-                                "discarded admin hit platform=%s path=%s hamming=%s sig_match=%s",
-                                platform,
-                                path,
-                                verdict.hamming,
-                                verdict.root_signature_match,
-                            )
-                            continue
-                    profile.hits.append(hit)
+                if (
+                    reason is None
+                    and control is not None
+                    and _same_response(r, control, (path, control_path))
+                ):
+                    reason = CONTROL_REASON
+                if reason is None and not _kubernetes_evidence(platform, r):
+                    reason = K8S_REASON
+                if reason is not None:
+                    profile.arming["discarded_count"] += 1
+                    by = profile.arming["discarded_by_reason"]
+                    by[reason] = by.get(reason, 0) + 1
+                    continue
+                profile.hits.append(hit)
 
         return profile
 
