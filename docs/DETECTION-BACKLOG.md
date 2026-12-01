@@ -91,7 +91,7 @@ Refs: D-26, ADR-034, _ssrf_phase, check_ssrf_response_oracle
 
 ### BL-8 — Redirect-chain / final-host SSRF grading residual (D-27)
 
-Status: Open. BL-1 SHIPPED redirector+metadata path; this is evidence grading residual.
+Status: In queue (item 11, ADR-046), 2026-12-01. BL-1 SHIPPED redirector+metadata path; ADR-046 grades what a collaborator can observe (delivery path and protocol seen). Residual: in-band attacker body markers on the metadata redirect payloads.
 
 Gap: followed 3xx count, final host class, attacker body markers not fully first-class on the finding after ADR-034 DNS-vs-HTTP split.
 
