@@ -400,6 +400,14 @@ _SHAPE_SNAPSHOT_MARKER = "snapshot+marker"
 _SHAPE_RESPONSE_MARKER = "response+marker"
 _SHAPE_SNAPSHOT_ONLY = "snapshot"
 
+# ADR-035 amendment (tier B and tier C): the paired-snapshot and the deferred-
+# snapshot oracles are called by keyword and take no marker.
+# check_sqli_quote_oracle and check_xpath_error_oracle take
+# (baseline, quote_snapshot, or_snapshot); check_ldap_injection_oracle takes
+# (baseline, wildcard_snapshot).
+_SHAPE_PAIRED_SNAPSHOTS = "baseline+quote+or"
+_SHAPE_DEFERRED_SNAPSHOT = "baseline+wildcard"
+
 
 @dataclass
 class _OracleSeenGuard:
@@ -431,8 +439,15 @@ def _emit_oracle_findings(
     summary,
     quiet,
     seen_guard=None,
+    or_snapshot=None,
+    announce=True,
 ):
-    """Construct, verify and route one tier-A oracle hit-set (ADR-035).
+    """Construct, verify and route one oracle hit-set (ADR-035).
+
+    Returns the number of hits that verified and were recorded. The ldap site
+    uses it to clear its deferred wildcard snapshot after the first verified
+    hit, which is the latch it carried before migration. announce=False keeps
+    the sqli and xpath sites silent, as they were before migration.
 
     This owns the construction-and-routing steps the three tier-A sites used
     to restate verbatim: build the CandidateFinding from the oracle raw dict,
@@ -447,20 +462,31 @@ def _emit_oracle_findings(
     weakrand flag carried before migration.
     """
     if seen_guard is not None and seen_guard.fired:
-        return
+        return 0
     if shape not in (
         _SHAPE_RESPONSE_MARKER,
         _SHAPE_SNAPSHOT_MARKER,
         _SHAPE_SNAPSHOT_ONLY,
+        _SHAPE_PAIRED_SNAPSHOTS,
+        _SHAPE_DEFERRED_SNAPSHOT,
     ):
         raise ValueError(f"Unsupported oracle shape: {shape!r}")
+    if shape == _SHAPE_PAIRED_SNAPSHOTS and or_snapshot is None:
+        raise ValueError("The paired-snapshot shape needs or_snapshot")
 
     if shape == _SHAPE_RESPONSE_MARKER:
         raw = detect(baseline, response, payload_value)
     elif shape == _SHAPE_SNAPSHOT_MARKER:
         raw = detect(baseline, snapshot, payload_value)
+    elif shape == _SHAPE_PAIRED_SNAPSHOTS:
+        raw = detect(
+            baseline=baseline, quote_snapshot=snapshot, or_snapshot=or_snapshot
+        )
+    elif shape == _SHAPE_DEFERRED_SNAPSHOT:
+        raw = detect(baseline=baseline, wildcard_snapshot=snapshot)
     else:
         raw = detect(baseline, snapshot)
+    emitted = 0
     for f in raw:
         req = getattr(response, "request", None)
         candidate = CandidateFinding(
@@ -485,7 +511,8 @@ def _emit_oracle_findings(
             continue
         finding = _to_scan_finding(result)
         summary.record(finding)
-        if not quiet:
+        emitted += 1
+        if announce and not quiet:
             _say(
                 f"  [{param}] {finding.payload_name} -> "
                 f"{finding.severity.upper()}: "
@@ -494,6 +521,7 @@ def _emit_oracle_findings(
             )
     if seen_guard is not None and raw:
         seen_guard.fired = True
+    return emitted
 
 
 def _ws_url_from_target(target: str) -> str:
@@ -2495,35 +2523,25 @@ class Scanner:
 
             # Paired-probe: sqli quote oracle.
             if sqli_quote_snap is not None and sqli_or_snap is not None:
-                oracle = check_sqli_quote_oracle(
-                    baseline=baseline,
-                    quote_snapshot=sqli_quote_snap,
+                _emit_oracle_findings(
+                    check_sqli_quote_oracle,
+                    param=param,
+                    payload_value="'",
+                    response=sqli_quote_resp,
+                    snapshot=sqli_quote_snap,
                     or_snapshot=sqli_or_snap,
+                    baseline=baseline,
+                    shape=_SHAPE_PAIRED_SNAPSHOTS,
+                    payload_name="sql_quote_oracle",
+                    category="sqli",
+                    finding_type="sqli_quote_oracle",
+                    severity="critical",
+                    target=self.target,
+                    method=self.method,
+                    summary=summary,
+                    quiet=quiet,
+                    announce=False,
                 )
-                for f in oracle:
-                    req_obj = getattr(sqli_quote_resp, "request", None)
-                    candidate = CandidateFinding(
-                        param=param,
-                        payload_name="sql_quote_oracle",
-                        payload_value="'",
-                        category="sqli",
-                        severity=f.get("severity", "critical"),
-                        finding_type=f.get("type", "sqli_quote_oracle"),
-                        detail=f.get("detail", ""),
-                        response_status=sqli_quote_resp.status_code,
-                        response_length=len(sqli_quote_resp.text or ""),
-                        response_time=sqli_quote_snap.elapsed,
-                        response_content_type=sqli_quote_snap.content_type,
-                        url=getattr(req_obj, "url", None) or self.target,
-                        method=self.method,
-                        raw_request=serialize_request(req_obj),
-                        raw_response=serialize_response(sqli_quote_resp),
-                    )
-                    result = _ENGINE.verify(candidate)
-                    if not isinstance(result, VerifiedFinding):
-                        continue
-                    finding = _to_scan_finding(result)
-                    summary.record(finding)
 
             # Paired-probe: xpathi error oracle. Reuses the bare-quote
             # and balanced snapshots captured for the sqli quote oracle.
@@ -2531,55 +2549,63 @@ class Scanner:
             # SQL error), so the sqli oracle stays silent and this one
             # fires. See Amendment 18.
             if sqli_quote_snap is not None and sqli_or_snap is not None:
-                try:
-                    xo = check_xpath_error_oracle(
-                        baseline=baseline,
-                        quote_snapshot=sqli_quote_snap,
-                        or_snapshot=sqli_or_snap,
-                    )
-                except Exception as exc:
+                # The evaluation record is written inside the detect function,
+                # so it lands before any candidate is built, as it did when the
+                # oracle call sat inline. The event ids are bound as defaults
+                # because this def sits inside the parameter loop.
+                def _xpath_detect(
+                    *,
+                    baseline,
+                    quote_snapshot,
+                    or_snapshot,
+                    _param=param,
+                    _event_ids=xpath_probe_event_ids,
+                ):
+                    try:
+                        xo = check_xpath_error_oracle(
+                            baseline=baseline,
+                            quote_snapshot=quote_snapshot,
+                            or_snapshot=or_snapshot,
+                        )
+                    except Exception as exc:
+                        self._record_xpath_oracle_evaluation(
+                            param=_param,
+                            prerequisite_event_ids=_event_ids,
+                            oracle_evaluated=False,
+                            oracle_result="indeterminate",
+                            indeterminate_reason=(
+                                f"oracle_exception:{type(exc).__name__}: {exc}"[:500]
+                            ),
+                        )
+                        raise
                     self._record_xpath_oracle_evaluation(
-                        param=param,
-                        prerequisite_event_ids=xpath_probe_event_ids,
-                        oracle_evaluated=False,
-                        oracle_result="indeterminate",
-                        indeterminate_reason=(
-                            f"oracle_exception:{type(exc).__name__}: {exc}"[:500]
-                        ),
+                        param=_param,
+                        prerequisite_event_ids=_event_ids,
+                        oracle_evaluated=True,
+                        oracle_result="finding" if xo else "no_finding",
+                        finding_count=len(xo),
                     )
-                    raise
+                    return xo
 
-                self._record_xpath_oracle_evaluation(
+                _emit_oracle_findings(
+                    _xpath_detect,
                     param=param,
-                    prerequisite_event_ids=xpath_probe_event_ids,
-                    oracle_evaluated=True,
-                    oracle_result="finding" if xo else "no_finding",
-                    finding_count=len(xo),
+                    payload_value="'",
+                    response=sqli_quote_resp,
+                    snapshot=sqli_quote_snap,
+                    or_snapshot=sqli_or_snap,
+                    baseline=baseline,
+                    shape=_SHAPE_PAIRED_SNAPSHOTS,
+                    payload_name="xpath_error_oracle",
+                    category="xpathi",
+                    finding_type="xpathi_error_oracle",
+                    severity="critical",
+                    target=self.target,
+                    method=self.method,
+                    summary=summary,
+                    quiet=quiet,
+                    announce=False,
                 )
-                for f in xo:
-                    req_obj = getattr(sqli_quote_resp, "request", None)
-                    candidate = CandidateFinding(
-                        param=param,
-                        payload_name="xpath_error_oracle",
-                        payload_value="'",
-                        category="xpathi",
-                        severity=f.get("severity", "critical"),
-                        finding_type=f.get("type", "xpathi_error_oracle"),
-                        detail=f.get("detail", ""),
-                        response_status=sqli_quote_resp.status_code,
-                        response_length=len(sqli_quote_resp.text or ""),
-                        response_time=sqli_quote_snap.elapsed,
-                        response_content_type=sqli_quote_snap.content_type,
-                        url=getattr(req_obj, "url", None) or self.target,
-                        method=self.method,
-                        raw_request=serialize_request(req_obj),
-                        raw_response=serialize_response(sqli_quote_resp),
-                    )
-                    result = _ENGINE.verify(candidate)
-                    if not isinstance(result, VerifiedFinding):
-                        continue
-                    finding = _to_scan_finding(result)
-                    summary.record(finding)
             else:
                 missing = []
                 if sqli_quote_snap is None:
@@ -2595,53 +2621,28 @@ class Scanner:
                 )
 
             # Paired-probe: LDAP injection oracle.
-            if ldap_wild_snap is not None:
-                oracle = check_ldap_injection_oracle(
-                    baseline=baseline,
-                    wildcard_snapshot=ldap_wild_snap,
-                )
-                for f in oracle:
-                    req_obj = getattr(ldap_wild_resp, "request", None)
-                    candidate = CandidateFinding(
-                        param=param,
-                        payload_name="ldap_wildcard",
-                        payload_value="*",
-                        category="ldapi",
-                        severity=f.get("severity", "critical"),
-                        finding_type=f.get("type", "ldap_injection"),
-                        detail=f.get("detail", ""),
-                        response_status=ldap_wild_resp.status_code,
-                        response_length=len(ldap_wild_resp.text or ""),
-                        response_time=ldap_wild_snap.elapsed,
-                        response_content_type=ldap_wild_snap.content_type,
-                        url=getattr(req_obj, "url", None) or self.target,
-                        method=self.method,
-                        raw_request=serialize_request(req_obj),
-                        raw_response=serialize_response(ldap_wild_resp),
-                    )
-                    result = _ENGINE.verify(candidate)
-                    if not isinstance(result, VerifiedFinding):
-                        continue
-                    finding = _to_scan_finding(result)
-                    summary.record(finding)
-                    if not quiet:
-                        _say(
-                            f"  [{param}] ldap_wildcard -> "
-                            f"{finding.severity.upper()}: {finding.finding_type} "
-                            f"| {finding.detail[:80]}"
-                        )
-                    # Fire once: the wildcard snapshot is captured once,
-                    # but the oracle call site sits inside the payload
-                    # loop. Clear after first hit to avoid re-emitting
-                    # on every subsequent payload iteration.
-                    ldap_wild_snap = None
-                    if not quiet:
-                        _say(
-                            f"  [{param}] {finding.payload_name} -> "
-                            f"{finding.severity.upper()}: "
-                            f"{finding.finding_type} "
-                            f"| {finding.detail[:80]}"
-                        )
+            # Fire once: the wildcard snapshot is captured once, but the oracle
+            # call site sits inside the payload loop. The driver reports how
+            # many hits verified, and the snapshot is cleared after the first
+            # verified hit, as before migration.
+            if ldap_wild_snap is not None and _emit_oracle_findings(
+                check_ldap_injection_oracle,
+                param=param,
+                payload_value="*",
+                response=ldap_wild_resp,
+                snapshot=ldap_wild_snap,
+                baseline=baseline,
+                shape=_SHAPE_DEFERRED_SNAPSHOT,
+                payload_name="ldap_wildcard",
+                category="ldapi",
+                finding_type="ldap_injection",
+                severity="critical",
+                target=self.target,
+                method=self.method,
+                summary=summary,
+                quiet=quiet,
+            ):
+                ldap_wild_snap = None
 
             # Paired-probe: pathtraver existence oracle.
             if traversal_snap is not None and traversal_snap_payload is not None:

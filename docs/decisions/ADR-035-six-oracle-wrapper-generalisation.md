@@ -1,7 +1,7 @@
 # ADR-035 — Generalise the six oracle wrappers in engine/scanner.py (tiered migration)
 
-**Status:** Proposed
-**Date:** 2026-11-23 (amended 2026-11-24)
+**Status:** Accepted (tier A implemented; tier B and tier C accepted by the amendment of 2026-12-01)
+**Date:** 2026-11-23 (amended 2026-11-24 and 2026-12-01)
 **Defects:** D-23 (GH#4 — six-oracle duplication is how findings get attributed to the wrong family)
 **Related:** ADR-033 (evidence grading), ADR-034 (OOB DNS-vs-HTTP discrimination), D-7, M83, M89
 
@@ -65,9 +65,20 @@ Ten corrections apply against the previous version:
 3. Each tier A site becomes a single driver call, passing the `check_*_oracle` function, its `shape`, and the four literals (`payload_name`, `category`, `finding_type`, `severity` default).
 4. `seen_guard` is an `_OracleSeenGuard` instance owned by `scan()`, not a bool: the driver would only rebind a bool, so the latch could never travel back out. The guard trips when the oracle returns hits, not when a hit verifies — which is what the `weakrand_seen` flag meant before migration.
 5. Migration is per-site, tier A only. Reference migration: **securecookie at L2177**.
-6. **Tier B and Tier C are deferred** to a follow-up ADR or an explicit Accept of amended scope. This ADR does not commit to their migration.
-7. The L2499 double-`_say` bug at 2532–2538 is noted. Fixing it is out of scope. Recommend a new defect entry (D-31).
+6. **Tier B and Tier C are accepted** by the amendment of 2026-12-01 below. They were deferred from the first implementation scope and are migrated in the second.
+7. (Withdrawn by the amendment below.) The L2499 double-`_say` bug at 2532–2538 is noted. Fixing it is out of scope. Recommend a new defect entry (D-31).
 8. `CandidateFinding`, `_ENGINE`, `summary.record()`, `summary.candidates`, `_say()`, `_to_scan_finding()`, and both stream guards remain unchanged.
+
+## Amendment 2026-12-01: tier B and tier C accepted
+
+Authority: the project owner's standing delegation of design decisions. The deferral in Decision 6 is lifted and the three remaining oracle sites move onto the driver.
+
+1. Two keyword-call shapes join the three tier A shapes: baseline+quote+or (`check_sqli_quote_oracle` and `check_xpath_error_oracle`) and baseline+wildcard (`check_ldap_injection_oracle`). The driver gains an or_snapshot argument and an announce switch, and returns the number of hits that verified.
+2. announce=False keeps the sqli and xpath sites silent, as they were before migration.
+3. The xpath site keeps its evaluation record. The oracle call and its indeterminate handling sit in a local detect function that the driver calls, so the record is written before any candidate is built, exactly as before.
+4. The ldap site keeps its latch without `_OracleSeenGuard`. The old code cleared the wildcard snapshot after the first verified hit, and the guard trips on any hit. The caller clears the snapshot when the driver reports a verified hit.
+5. The ldap site printed one identical finding line twice. The driver prints it once, so console output loses one line and findings, fingerprints and SARIF do not change. The defect needs no new number: D-31 is already BL-11 in WORKFLOW.md, so the recommendation in Decision 7 is withdrawn.
+6. Gate: per-site parity tests against frozen copies of the old bodies in `tests/unit/test_oracle_driver_tier_bc.py`, full suite green, ruff clean, both stream guards enforced, and Track A counts unchanged through the Benchmark Gate. M89 delta 0 cannot be measured while the M89 corpus does not exist (ADR-038), so the Track A gate stands in for that arm.
 
 ## Gate
 
@@ -80,7 +91,7 @@ Ten corrections apply against the previous version:
 - Zero new false positives on M89.
 - Full suite green, ruff clean, both stream guards enforced.
 - Reference migration (securecookie) M89-verified before the second tier A site is touched.
-- **Tier B and Tier C migrations require a separate ADR or an explicit Accept of an expanded scope. They are not gated by this ADR.**
+- Tier B and Tier C migrations are gated by the amendment below.
 
 ## Consequences
 
