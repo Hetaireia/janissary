@@ -865,6 +865,7 @@ class Scanner:
         collaborator: object | None = None,
         ssrf_timeout: float = 10.0,
         ssrf_redirector: str | None = None,
+        ssrf_headers: bool = False,
         json_template: dict | None = None,
         baseline_value: str = "",
         normalizer: BaselineNormalizer | None = None,
@@ -887,6 +888,7 @@ class Scanner:
         self.ssrf_timeout = ssrf_timeout
         self.ssrf_redirector = ssrf_redirector
         self.ssrf_redirector = ssrf_redirector
+        self.ssrf_headers = ssrf_headers
         self.json_template = json_template
         self.normalizer = normalizer if normalizer is not None else HTTPNormalizer()
         self.baseline_value = baseline_value
@@ -1124,6 +1126,78 @@ class Scanner:
 
         return self._send(build_url(url, param, value), **common)
 
+    # ADR-045 D1: request headers that carry a collaborator host, with the
+    # template for each value. The Host header itself is never modified.
+    _SSRF_HEADER_SINKS: tuple[tuple[str, str], ...] = (
+        ("X-Forwarded-Host", "{uniq}.{collab}"),
+        ("X-Forwarded-Server", "{uniq}.{collab}"),
+        ("X-Forwarded-For", "{uniq}.{collab}"),
+        ("X-Real-IP", "{uniq}.{collab}"),
+        ("True-Client-IP", "{uniq}.{collab}"),
+        ("Forwarded", "host={uniq}.{collab}"),
+        ("Referer", "http://{uniq}.{collab}/"),
+        ("Origin", "http://{uniq}.{collab}/"),
+        ("X-Original-URL", "http://{uniq}.{collab}/"),
+        ("X-Rewrite-URL", "http://{uniq}.{collab}/"),
+    )
+
+    def _header_sink_request(self, name: str, value: str) -> requests.Response | None:
+        """One request carrying value in header name, through the adaptive pacer."""
+        if self._pacer is not None:
+            self._pacer.wait()
+        start = time.perf_counter()
+        common = {
+            "headers": {**self._headers(), name: value},
+            "timeout": self.timeout,
+            "allow_redirects": False,
+            "proxies": self.proxies,
+        }
+        try:
+            r = self._send(self.target, **common)
+        except requests.RequestException:
+            if self._pacer is not None:
+                self._pacer.record(None, time.perf_counter() - start)
+            raise
+        if self._pacer is not None and r is not None:
+            self._pacer.record(r.status_code, time.perf_counter() - start)
+        return r
+
+    def _ssrf_header_phase(self, summary: ScanSummary, quiet: bool = False) -> None:
+        """ADR-045: carry a collaborator host in each fixed header sink, once per scan.
+
+        Needs a collaborator and ssrf_headers; skipped on a halted scan. All ten
+        unique ids are polled together, so the extra latency is one poll cycle.
+        """
+        if self.collaborator is None or not self.ssrf_headers or summary.halted:
+            return
+
+        from janissary.integrations.collaborator import SsrfPayload
+
+        issued: list[tuple[str, str, str, object]] = []
+        sink_of: dict[str, str] = {}
+        for name, template in self._SSRF_HEADER_SINKS:
+            payload = SsrfPayload(
+                "ssrf_header_" + name.lower().replace("-", "_"), template
+            )
+            uniq = self.collaborator.new_unique_id(payload.name)
+            value = self.collaborator.payload_for(payload, uniq)
+            try:
+                r = self._header_sink_request(name, value)
+            except requests.RequestException:
+                r = None
+            # D-7 audit: MEASURED -- one per header sink request sent
+            summary.requests_measured += 1
+            issued.append((uniq, payload.name, value, r))
+            sink_of[uniq] = "header:" + name
+        self._ssrf_poll_and_emit(
+            issued,
+            "header",
+            summary,
+            quiet,
+            sink_of=sink_of,
+            delivered_in="a request header",
+        )
+
     def _paced_request(
         self, url: str, param: str, value: str
     ) -> requests.Response | None:
@@ -1237,10 +1311,7 @@ class Scanner:
         if self.collaborator is None:
             return
 
-        from janissary.integrations.collaborator import (
-            SSRF_PAYLOADS,
-            CollaboratorError,
-        )
+        from janissary.integrations.collaborator import SSRF_PAYLOADS
 
         issued: list[tuple[str, str, str, object]] = []
         for payload in SSRF_PAYLOADS:
@@ -1279,6 +1350,28 @@ class Scanner:
                 summary.requests_measured += 1
                 issued.append((uniq, payload.name, url, r))
 
+        self._ssrf_poll_and_emit(issued, param, summary, quiet)
+
+    def _ssrf_poll_and_emit(
+        self,
+        issued: list[tuple[str, str, str, object]],
+        default_param: str,
+        summary: ScanSummary,
+        quiet: bool = False,
+        *,
+        sink_of: dict[str, str] | None = None,
+        delivered_in: str = "",
+    ) -> None:
+        """Poll the collaborator for issued ids and emit findings (ADR-034, ADR-045).
+
+        Shared by the parameter phase and the header phase. sink_of maps a
+        unique id to its sink label; an id without an entry belongs to
+        default_param. The strongest-observation and one-DNS-finding rules of
+        ADR-034 apply per sink.
+        """
+        from janissary.integrations.collaborator import CollaboratorError
+
+        sink_of = sink_of or {}
         if not issued:
             return
 
@@ -1314,14 +1407,18 @@ class Scanner:
         # ADR-034 D2/D3: an HTTP fetch outranks DNS on the same param, so a
         # DNS record alongside a fetch is not emitted. DNS-only emits one
         # finding per param.
-        http_uniqs = [u for u, (kind, _h) in best.items() if kind == "http"]
-        selected = (
-            http_uniqs or [u for u, (kind, _h) in best.items() if kind == "dns"][:1]
-        )
+        selected: list[str] = []
+        for sink in dict.fromkeys(sink_of.get(u, default_param) for u in best):
+            in_sink = [u for u in best if sink_of.get(u, default_param) == sink]
+            http_uniqs = [u for u in in_sink if best[u][0] == "http"]
+            selected.extend(
+                http_uniqs or [u for u in in_sink if best[u][0] == "dns"][:1]
+            )
 
         for uniq in selected:
             kind, hit = best[uniq]
             payload_name, url, r = sent[uniq]
+            param = sink_of.get(uniq, default_param)
             if kind == "http":
                 sev = "critical"
                 ftype = "collaborator_hit"
@@ -1339,6 +1436,9 @@ class Scanner:
                     f"{hit.source_ip or '?'} via {payload_name} "
                     f"on param {param}"
                 )
+
+            if delivered_in:
+                detail = f"{detail} (payload delivered in {delivered_in})"
 
             # ADR-033: HTTP/S OOB = P1; DNS-only = P4 (ceiling without in-band marker).
             grade = "P1" if kind == "http" else "P4"
@@ -2865,6 +2965,8 @@ class Scanner:
 
             if self.collaborator is not None:
                 self._ssrf_phase(param, summary, quiet=quiet)
+        if self.collaborator is not None and self.ssrf_headers and not summary.halted:
+            self._ssrf_header_phase(summary, quiet=quiet)
         from janissary.engine.grouping import group_findings
 
         summary.groups = group_findings(summary.findings)

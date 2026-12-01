@@ -401,6 +401,7 @@ def _build_scanner(
         collaborator=collaborator,
         ssrf_timeout=getattr(args, "ssrf_timeout", 10.0),
         ssrf_redirector=getattr(args, "ssrf_redirector", None),
+        ssrf_headers=getattr(args, "ssrf_headers", False),
         json_template=json_template,
         baseline_value=args.baseline_value or "",
         collect_observations=getattr(args, "heuristic", False)
@@ -521,6 +522,12 @@ def _resolve_scan_deps(args: argparse.Namespace) -> ScanDeps | None:
     if _collab_url and _use_interactsh:
         print(
             "[!] --collaborator and --interactsh are mutually exclusive",
+            file=sys.stderr,
+        )
+        return None
+    if getattr(args, "ssrf_headers", False) and not (_collab_url or _use_interactsh):
+        print(
+            "[!] --ssrf-headers requires --collaborator or --interactsh",
             file=sys.stderr,
         )
         return None
@@ -2201,6 +2208,15 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="URL",
         help="User-supplied HTTP redirector for redirect-chain SSRF (ADR-028).",
+    )
+    scan.add_argument(
+        "--ssrf-headers",
+        action="store_true",
+        help=(
+            "Also carry a collaborator host in ten request headers "
+            "(X-Forwarded-Host, Referer, ...), once per scan (ADR-045). "
+            "Needs --collaborator or --interactsh."
+        ),
     )
     scan.add_argument(
         "--json-template",
