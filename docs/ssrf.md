@@ -45,6 +45,17 @@ Some servers build a URL or run a lookup from a request header the application n
 
 Results are graded as above, per header. A fetch is a verified critical finding whose parameter is shown as `header:<Name>`; a DNS-only hit is an unproven P4 candidate. A fetch can come from an intermediary such as a proxy or log shipper rather than the application, so the finding says the payload was delivered in a request header. The flag needs `--collaborator` or `--interactsh` and exits 64 without one. It is off by default (ADR-045).
 
+### Delivery record
+
+Each out-of-band finding's detail ends with `[ssrf path=<direct|redirect|header>; seen=<http|https|dns|unknown>]` (ADR-046).
+
+- `path=direct`: the payload URL was sent in the scanned parameter.
+- `path=redirect`: the parameter carried a `--ssrf-redirector` URL that answers with a redirect to the collaborator host. An HTTP or HTTPS hit shows the target followed a redirect to a host the attacker chose.
+- `path=header`: the payload was delivered in a request header (`--ssrf-headers`).
+- `seen` is the protocol of the collaborator hit that decided the class. A `seen=dns` result is an unproven candidate (grade P4).
+
+The record does not say how many redirects the target followed, because a collaborator cannot observe that. Severity, grade and stream are unchanged.
+
 ### Opt-in, zero cost when off
 
 SSRF is opt-in: with no `--collaborator`, the SSRF phase is a no-op and adds zero requests. Three additional payloads that cannot be observed via OOB - `metadata_http`, `metadata_v6`, `file` - require response-body inspection and are deferred to a future response-body detection path.

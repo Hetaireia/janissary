@@ -351,6 +351,22 @@ class ScanFinding:
             )
 
 
+def _ssrf_delivery_record(
+    payload_name: str, hit_protocol: str | None, delivered_in: str = ""
+) -> str:
+    """ADR-046 D1: how an out-of-band payload was delivered and what was seen."""
+    if delivered_in:
+        path = "header"
+    elif (payload_name or "").startswith("ssrf_redirect_"):
+        path = "redirect"
+    else:
+        path = "direct"
+    seen = (hit_protocol or "").strip().lower()
+    if seen not in ("http", "https", "dns"):
+        seen = "unknown"
+    return f"[ssrf path={path}; seen={seen}]"
+
+
 def _to_scan_finding(verified: VerifiedFinding) -> ScanFinding:
     """Convert a VerifiedFinding to ScanFinding for emission.
 
@@ -1438,6 +1454,10 @@ class Scanner:
 
             if delivered_in:
                 detail = f"{detail} (payload delivered in {delivered_in})"
+
+            # ADR-046 D1: how it was delivered and what the collaborator saw.
+            record = _ssrf_delivery_record(payload_name, hit.protocol, delivered_in)
+            detail = f"{detail} {record}"
 
             # ADR-033: HTTP/S OOB = P1; DNS-only = P4 (ceiling without in-band marker).
             grade = "P1" if kind == "http" else "P4"
