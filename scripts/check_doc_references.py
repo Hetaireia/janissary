@@ -3,8 +3,9 @@
 Records and registers have asserted repository state that was not true:
 a source document that did not exist, a directory that did not exist, ticks the
 code did not support. This check makes every such reference probe-able: a cited
-path must exist, a cited line must be inside the file, and a cited commit must be
-an object in this repository.
+path must be tracked by git, a cited line must be inside the file, and a cited
+commit must be an object in this repository. A file that exists only on one
+machine does not count, so a local run and a CI checkout agree.
 
 Usage: python scripts/check_doc_references.py [--report] [paths...]
 Exit 0 when every reference in scope resolves, 1 otherwise.
@@ -40,6 +41,17 @@ PATH_RE = re.compile(
     r"(?![\w/-])"
 )
 KINDS = ("missing file", "past the end", "unknown commit")
+# Documents deliberately kept out of the public repository (removed from public
+# history on 2026-11-10, WORKFLOW.md "Prior-1"; the collated register is local by
+# design). A reference to one of these is accepted as named; it cannot be probed.
+PRIVATE = frozenset(
+    {
+        "docs/FUTURE-STATE-PLAN.md",
+        "docs/ROADMAP.md",
+        "docs/launch-plan.md",
+        "docs/MILESTONE-REGISTER-COLLATED.md",
+    }
+)
 BASELINE = ROOT / "scripts" / "doc_reference_baseline.txt"
 HEADER = (
     "# D-12: references that did not resolve when the check was introduced.\n"
@@ -66,6 +78,22 @@ def _commit_exists(sha: str, cache: dict[str, bool]) -> bool:
         )
         cache[sha] = r.returncode == 0
     return cache[sha]
+
+
+def _tracked(cache: dict[str, bool]) -> set[str]:
+    """Paths git tracks, so a local run and a CI checkout agree."""
+    key = "\0tracked"
+    if key not in cache:
+        r = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, text=True
+        )
+        cache[key] = True
+        _TRACKED.clear()
+        _TRACKED.update(p for p in r.stdout.split("\0") if p)
+    return _TRACKED
+
+
+_TRACKED: set[str] = set()
 
 
 def _is_shallow() -> bool:
@@ -99,8 +127,10 @@ def check_file(
     for n, line in enumerate(lines, 1):
         for m in PATH_RE.finditer(line):
             target, lo, hi = m.group(1), m.group(2), m.group(3)
+            if target in PRIVATE:
+                continue
             f = ROOT / target
-            if not f.is_file():
+            if target not in _tracked(cache) or not f.is_file():
                 problems.append((rel, n, "missing file", target))
                 continue
             if lo:

@@ -80,6 +80,7 @@ def test_baseline_allows_a_recorded_failure_and_fails_once_it_resolves(repo, cap
     assert _run(root, note, "--write-baseline") == 0
     assert _run(root, note) == 0
     (root / "src" / "gone.py").write_text("x\n", encoding="utf-8")
+    _git(root, "add", "src/gone.py")
     assert _run(root, note) == 1
     assert "stale baseline entry" in capsys.readouterr().out
 
@@ -92,3 +93,16 @@ def test_shallow_clone_checks_files_but_not_commits(repo, capsys, monkeypatch):
     assert _run(root, note) == 0
     assert _run(root, note + "Also src/other.py.\n") == 1
     assert "missing file src/other.py" in capsys.readouterr().out
+
+
+def test_a_file_on_disk_that_git_does_not_track_is_missing(repo, capsys):
+    root, _ = repo
+    (root / "docs" / "local-only.md").write_text("x\n", encoding="utf-8")
+    assert _run(root, "See docs/local-only.md.\n") == 1
+    assert "missing file docs/local-only.md" in capsys.readouterr().out
+
+
+def test_a_declared_private_document_is_accepted(repo, monkeypatch):
+    root, _ = repo
+    monkeypatch.setattr(check, "PRIVATE", frozenset({"docs/private-plan.md"}))
+    assert _run(root, "See `docs/private-plan.md:40`.\n") == 0
