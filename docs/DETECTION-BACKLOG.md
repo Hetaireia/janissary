@@ -151,6 +151,18 @@ Needs: one random nonexistent control path per run; a CMS path counts only when 
 
 Refs: D-48; ADR-048; ADR-042; src/janissary/recon/fingerprint.py; benchmark/fp_floor/spa_catchall/app.py
 
+### BL-29 -- Trustbound oracle tail tolerance (D-49)
+
+Status: In queue (item 14, ADR-049), code in 2026-12-01; closes on a Track A run.
+
+Gap: the 12 silent trustbound false negatives of the Amendment 33 run belong to servlets that remove or replace the last character of the input before they store it, so the full per-scan marker never appears in the response and the oracle stays silent.
+
+Needs: the oracle searches for the marker minus its last character (body and baseline), sink-phrase gate unchanged; a Track A run to measure it.
+
+Residual: 4 securecookie cases take a constant input (their only defect is the missing Secure flag, visible to a passive Set-Cookie audit, which is a different capability); 5 cmdi cases are not yet explained.
+
+Refs: D-49; ADR-049; ADR-047; src/janissary/detection/analyzer.py; tests/unit/test_trustbound_tail.py
+
 ## Tier 3 addendum — 2026-11-23 (never queued)
 
 - **CSPT-as-CLI-class:** out of scope without browser/CDP. Encoding theory may inform BL-6/D-30 only.

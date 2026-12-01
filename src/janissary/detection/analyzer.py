@@ -1108,26 +1108,41 @@ def check_weakrand_oracle(baseline, snapshot):
 
 _TRUSTBOUND_SINK = re.compile(r"saved in session", re.I)
 
+# ADR-049 (D-49): the benchmark's vulnerable trust-boundary servlets strip or
+# replace the last character of the input before they store it, so the echoed
+# value is the marker minus its tail. The match keeps every character but the
+# last. A short marker is matched whole.
+_TRUSTBOUND_MIN_MARKER = 9
+
+
+def _trustbound_needle(marker):
+    """Return the text the trustbound oracle searches for."""
+    if len(marker) < _TRUSTBOUND_MIN_MARKER:
+        return marker
+    return marker[:-1]
+
 
 def check_trustbound_oracle(baseline, snapshot, marker):
     """Body-signature oracle: injected marker echoed into session sink.
 
-    Fires when the response body contains the injected marker AND the
-    session-sink phrase. Silent if the marker appears in the baseline
+    Fires when the response body contains the injected marker (or the
+    marker minus its last character, ADR-049) AND the session-sink
+    phrase. Silent if that text appears in the baseline
     (unconditional echo) or if the phrase is absent.
     """
     if not marker:
         return []
+    needle = _trustbound_needle(marker)
     body = snapshot.body or ""
-    if marker not in body:
+    if needle not in body:
         return []
     if not _TRUSTBOUND_SINK.search(body):
         return []
     for s in baseline.snapshots:
-        if marker in (s.body or ""):
+        if needle in (s.body or ""):
             return []
-    idx = body.find(marker)
-    ctx = body[max(0, idx - 60) : idx + len(marker) + 30]
+    idx = body.find(needle)
+    ctx = body[max(0, idx - 60) : idx + len(needle) + 30]
     ctx = ctx.replace("\r", " ").replace("\n", " ")
     return [
         {
