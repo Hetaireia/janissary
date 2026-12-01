@@ -1503,6 +1503,20 @@ def cmd_attack_nuclei(args: argparse.Namespace) -> int:
     return 1 if result.findings else 0
 
 
+def _agent_exit_code(result) -> int:
+    """Exit code for ``janissary agent``, ranked as for ``scan`` (ADR-044).
+
+    Aborted 2, authentication lost 77, new findings 1, clean 0. auth_state is
+    compared directly: the result may be a test double, where a property would
+    be a truthy mock.
+    """
+    if result.aborted:
+        return 2
+    if getattr(result, "auth_state", "") == "expired":
+        return EXIT_AUTH_INCOMPLETE
+    return 1 if result.new_findings else 0
+
+
 def cmd_agent(args: argparse.Namespace) -> int:
     from janissary.agent import Agent, FindingStore
     from janissary.agent.adapters import default_adapters
@@ -1574,6 +1588,7 @@ def cmd_agent(args: argparse.Namespace) -> int:
         adapters=default_adapters(),
         fingerprinter=_fp,
         session=auth_session,
+        auth_configured=not auth_cfg.is_empty,
     )
 
     if not args.quiet:
@@ -1604,6 +1619,8 @@ def cmd_agent(args: argparse.Namespace) -> int:
         print(f"[*] Total findings:  {result.total_findings}")
         if result.aborted:
             print(f"[!] ABORTED: {result.abort_reason}")
+        elif getattr(result, "auth_state", "") == "expired":
+            print(f"[!] AUTH LOST: {result.abort_reason}")
         summary = store.summary()
         if summary["by_severity"]:
             print()
@@ -1614,6 +1631,8 @@ def cmd_agent(args: argparse.Namespace) -> int:
     store.save()
     if result.aborted:
         _emit_abort_reason(result.abort_reason)
+    elif getattr(result, "auth_state", "") == "expired":
+        _emit_auth_lost(result.abort_reason)
     if not args.quiet:
         print(f"[*] Findings written to {args.store}")
 
@@ -1643,9 +1662,7 @@ def cmd_agent(args: argparse.Namespace) -> int:
             store.all(), meta
         )
 
-    if result.aborted:
-        return 2
-    return 1 if result.new_findings else 0
+    return _agent_exit_code(result)
 
 
 class _SarifRunInput:

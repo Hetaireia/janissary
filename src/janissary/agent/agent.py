@@ -42,6 +42,8 @@ class AgentRun:
     total_findings: int = 0
     aborted: bool = False
     abort_reason: str = ""
+    scan_incomplete: bool = False
+    auth_state: str = "unknown"
 
     def to_dict(self) -> dict:
         return {
@@ -55,6 +57,8 @@ class AgentRun:
             "total_findings": self.total_findings,
             "aborted": self.aborted,
             "abort_reason": self.abort_reason,
+            "scan_incomplete": self.scan_incomplete,
+            "auth_state": self.auth_state,
         }
 
 
@@ -168,6 +172,9 @@ class Agent:
 
     def run(self, target: str, extra_platforms: list[str] | None = None) -> AgentRun:
         result = AgentRun(target=target)
+        result.auth_state = (
+            "authenticated" if self.auth_configured else "unauthenticated"
+        )
         # Reset abort state from any prior run (ADR-011 D2).
         self._consecutive_401s = 0
         self._aborted = False
@@ -221,8 +228,9 @@ class Agent:
             added = self.store.extend(findings)
             result.new_findings += added
             result.modules_run.append(module)
-            if self._aborted:  # ADR-011 D5: break after current module
-                result.aborted = True
+            if self._aborted:  # ADR-011 D5, amended by ADR-044: stop after this module
+                result.scan_incomplete = True
+                result.auth_state = "expired"
                 result.abort_reason = self._abort_reason
                 break
 

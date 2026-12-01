@@ -370,7 +370,9 @@ def test_agent_aborts_on_consecutive_401s_when_auth_configured():
         auth_configured=True,
     )
     result = a.run("http://t/")
-    assert result.aborted is True
+    assert result.aborted is False
+    assert result.scan_incomplete is True
+    assert result.auth_state == "expired"
     assert "401" in result.abort_reason
 
 
@@ -415,5 +417,7 @@ def test_agent_preserves_findings_before_401_abort():
         auth_configured=True,
     )
     result = a.run("http://t/")
-    assert result.aborted is True
+    assert result.aborted is False
+    assert result.scan_incomplete is True
+    assert result.auth_state == "expired"
     assert store.count() == 1

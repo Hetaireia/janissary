@@ -3,6 +3,7 @@
 **Status:** Accepted (2026-10-27). Session 0.3.11. Design lock only;
 implementation deferred to 0.3.12.
 **Supersedes:** None.
+**Amended by:** ADR-044 (D4 and D5: authentication loss now ends the run as incomplete with exit 77 instead of aborted with exit 2, and `cmd_agent` now arms the detector).
 **Related:** ADR-010 (scanner-path auth expiry detection). ADR-011
 does not extend ADR-010; the two paths have different request shapes
 and the scanner payload-loop pattern does not transfer.

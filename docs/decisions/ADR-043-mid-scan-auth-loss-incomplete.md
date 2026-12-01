@@ -43,7 +43,7 @@ The human summary prints an `AUTH LOST` line with the reason and no longer retur
 
 ### D7. Agent path
 
-Unchanged. `janissary agent` still aborts with exit 2 on auth loss under ADR-011. Aligning it is a separate item (D-22b).
+Superseded by ADR-044 (D-22b): `janissary agent` now reports authentication loss as an incomplete run with exit 77, as the scanner does, and the agent detector is armed from the command line.
 
 ### D8. Benchmark neutrality
 
