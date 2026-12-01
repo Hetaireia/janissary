@@ -887,7 +887,6 @@ class Scanner:
         self.collaborator = collaborator
         self.ssrf_timeout = ssrf_timeout
         self.ssrf_redirector = ssrf_redirector
-        self.ssrf_redirector = ssrf_redirector
         self.ssrf_headers = ssrf_headers
         self.json_template = json_template
         self.normalizer = normalizer if normalizer is not None else HTTPNormalizer()
