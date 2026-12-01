@@ -141,6 +141,16 @@ Needs: read a fixed set of missing-parameter messages from the baseline, carry t
 
 Refs: D-47; ADR-047; ADR-040; ADR-045; BENCHMARK.md Amendment 33; benchmark/track_a/extract_vectors.py
 
+### BL-28 -- CMS path probe negative control: a host that answers every path is not a CMS (D-48)
+
+Status: Done (queue item 13, ADR-048), 2026-12-01.
+
+Gap: the platform fingerprinter counted a 200, 3xx, 401 or 403 on a CMS path as a hit with no control, so a host that serves one shell for every path scored every CMS and was reported as wordpress at confidence 1.00. Measured on all five shells of the D-9 floor (react, angular, vue, login, echo).
+
+Needs: one random nonexistent control path per run; a CMS path counts only when its response differs from the control once both paths are masked (the ADR-042 helpers); a floor on the five shells. No scan or Track A effect: the scan path does not use the fingerprinter.
+
+Refs: D-48; ADR-048; ADR-042; src/janissary/recon/fingerprint.py; benchmark/fp_floor/spa_catchall/app.py
+
 ## Tier 3 addendum — 2026-11-23 (never queued)
 
 - **CSPT-as-CLI-class:** out of scope without browser/CDP. Encoding theory may inform BL-6/D-30 only.

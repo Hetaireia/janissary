@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from janissary.recon.admin import probe_admin
+from janissary.recon.fingerprint import fingerprint
 
 SLICE = Path(__file__).resolve().parents[2] / "benchmark" / "fp_floor" / "spa_catchall"
 _spec = importlib.util.spec_from_file_location("spa_catchall_app", SLICE / "app.py")
@@ -74,3 +75,14 @@ def test_admin_probe_reports_nothing_on_a_catch_all_host(serve, shell):
         assert profile.reachable
         hits = [(h.platform, h.path) for h in profile.hits]
         assert hits == [], f"run {run + 1}: {len(hits)} hits, first {hits[:5]}"
+
+
+@pytest.mark.parametrize("shell", app.SHELL_NAMES)
+def test_fingerprint_reports_no_cms_on_a_catch_all_host(serve, shell):
+    """ADR-048 (D-48): every CMS path answers 200 with the shell, so none is evidence."""
+    base = serve(shell)
+    for run in range(3):
+        fp = fingerprint(base, timeout=5.0, probe_favicon=False)
+        assert fp.reachable
+        assert fp.cms is None, f"run {run + 1}: cms {fp.cms} at {fp.cms_confidence}"
+        assert fp.cms_confidence == 0.0

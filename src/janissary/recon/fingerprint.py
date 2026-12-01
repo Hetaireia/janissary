@@ -19,6 +19,8 @@ from urllib.parse import urljoin
 
 import requests
 
+from janissary.recon.admin import _control_path, _same_response
+
 DEFAULT_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -152,6 +154,7 @@ class Fingerprint:
     favicon_hash: str | None = None
     title: str | None = None
     notes: list[str] = field(default_factory=list)
+    path_control: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -169,6 +172,7 @@ class Fingerprint:
             "favicon_hash": self.favicon_hash,
             "title": self.title,
             "notes": list(self.notes),
+            "path_control": dict(self.path_control),
         }
 
 
@@ -327,6 +331,12 @@ class Fingerprinter:
     # ---------------------------------------------------------------
 
     def _probe_cms_paths(self, fp: Fingerprint, cms_votes: dict[str, int]) -> None:
+        # ADR-048 (D-48): one random nonexistent path, answered the way the host
+        # answers any path it does not serve. A CMS path that gets the same answer,
+        # once both paths are masked in both responses, is not evidence.
+        control_path = _control_path()
+        control = self._get(urljoin(self.target, control_path))
+        discarded = 0
         for cms, paths in CMS_PATHS.items():
             hits = 0
             for path in paths:
@@ -336,10 +346,25 @@ class Fingerprinter:
                     continue
                 fp.paths_found[path] = r.status_code
                 # 200 = present, 401/403 = present but protected.
-                if r.status_code in (200, 201, 301, 302, 401, 403):
-                    hits += 1
+                if r.status_code not in (200, 201, 301, 302, 401, 403):
+                    continue
+                if control is not None and _same_response(
+                    r, control, (path, control_path)
+                ):
+                    discarded += 1
+                    continue
+                hits += 1
             if hits >= 2:
                 cms_votes[cms] = cms_votes.get(cms, 0) + hits
+        fp.path_control = {
+            "control": "enabled" if control is not None else "no_response",
+            "discarded_count": discarded,
+        }
+        if discarded:
+            fp.notes.append(
+                f"{discarded} CMS path probes answered the way a random "
+                "nonexistent path does and were not counted"
+            )
 
     def _probe_favicon(self, fp: Fingerprint) -> None:
         url = urljoin(self.target, "/favicon.ico")
