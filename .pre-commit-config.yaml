@@ -72,3 +72,11 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
+
+      - id: doc-references
+        name: record references resolve (D-12)
+        entry: python scripts/check_doc_references.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]

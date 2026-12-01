@@ -1,0 +1,195 @@
+"""Check that file, line and commit references in project records resolve (D-12).
+
+Records and registers have asserted repository state that was not true:
+a source document that did not exist, a directory that did not exist, ticks the
+code did not support. This check makes every such reference probe-able: a cited
+path must exist, a cited line must be inside the file, and a cited commit must be
+an object in this repository.
+
+Usage: python scripts/check_doc_references.py [--report] [paths...]
+Exit 0 when every reference in scope resolves, 1 otherwise.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_SCOPE = (
+    "WORKFLOW.md",
+    "docs/WORKFLOW.md",
+    "docs/MILESTONE-REGISTER.md",
+    "docs/quality/REMEDIATION-REGISTER.md",
+    "docs/DETECTION-BACKLOG.md",
+    "internal notes",
+    "docs/decisions",
+)
+EXTS = r"py|md|txt|json|jsonl|csv|yml|yaml|ps1|toml|html|sh|cfg|ini"
+PATH_RE = re.compile(
+    r"(?<![\w/.\\-])"
+    r"((?:src|tests|benchmark|docs|scripts|artifacts|\.github|tools)/[\w./-]+\.(?:"
+    + EXTS
+    + r")"
+    r"|(?:README|BENCHMARK|WORKFLOW|CHANGELOG|LEGAL|LIMITATIONS|SECURITY|CONTRIBUTING)\.md"
+    r"|pyproject\.toml)"
+    r"(?::(\d+)(?:-(\d+))?)?"
+    r"(?![\w/-])"
+)
+KINDS = ("missing file", "past the end", "unknown commit")
+BASELINE = ROOT / "scripts" / "doc_reference_baseline.txt"
+HEADER = (
+    "# D-12: references that did not resolve when the check was introduced.\n"
+    "# Most are commits from before the 2026-11-10 history rewrite, or files later\n"
+    "# moved or kept local-only. Entries may only be removed, never added; the\n"
+    "# check fails on any new unresolved reference and on any entry here that\n"
+    "# now resolves. Format: file<TAB>kind<TAB>reference.\n"
+)
+SHA_RE = re.compile(
+    r"(?:(?<=`)|(?<=\bcommit )|(?<=\bcommits )|(?<=\bSHA )|(?<=\bat )|(?<=\()|(?<=, ))"
+    r"([0-9a-f]{7,40})(?=[`),;.\s]|$)"
+)
+
+
+def _is_sha(token: str) -> bool:
+    return any(c.isdigit() for c in token) and any(c.isalpha() for c in token)
+
+
+def _commit_exists(sha: str, cache: dict[str, bool]) -> bool:
+    if sha not in cache:
+        r = subprocess.run(
+            ["git", "-C", str(ROOT), "cat-file", "-e", sha + "^{commit}"],
+            capture_output=True,
+        )
+        cache[sha] = r.returncode == 0
+    return cache[sha]
+
+
+def _is_shallow() -> bool:
+    r = subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "--is-shallow-repository"],
+        capture_output=True,
+        text=True,
+    )
+    return r.stdout.strip() == "true"
+
+
+def files_in_scope(paths: list[str]) -> list[Path]:
+    out: list[Path] = []
+    for p in paths or DEFAULT_SCOPE:
+        q = ROOT / p
+        if q.is_dir():
+            out += sorted(f for f in q.rglob("*") if f.suffix in (".md", ".txt"))
+        elif q.is_file():
+            out.append(q)
+    return out
+
+
+def check_file(
+    path: Path, cache: dict[str, bool], commits: bool = True
+) -> list[tuple[str, int, str, str]]:
+    """Return (file, line, kind, target) for every reference that does not resolve."""
+    problems: list[tuple[str, int, str, str]] = []
+    rel = path.relative_to(ROOT).as_posix()
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    sizes: dict[str, int] = {}
+    for n, line in enumerate(lines, 1):
+        for m in PATH_RE.finditer(line):
+            target, lo, hi = m.group(1), m.group(2), m.group(3)
+            f = ROOT / target
+            if not f.is_file():
+                problems.append((rel, n, "missing file", target))
+                continue
+            if lo:
+                if target not in sizes:
+                    sizes[target] = len(
+                        f.read_text(encoding="utf-8", errors="replace").splitlines()
+                    )
+                last = int(hi or lo)
+                if int(lo) < 1 or last > sizes[target]:
+                    span = f"{target}:{lo}" + (f"-{hi}" if hi else "")
+                    problems.append((rel, n, "past the end", span))
+        for m in SHA_RE.finditer(line) if commits else ():
+            sha = m.group(1)
+            if _is_sha(sha) and not _commit_exists(sha, cache):
+                problems.append((rel, n, "unknown commit", sha))
+    return problems
+
+
+def _key(p: tuple[str, int, str, str]) -> str:
+    return "\t".join((p[0], p[2], p[3]))
+
+
+def load_baseline() -> set[str]:
+    if not BASELINE.is_file():
+        return set()
+    lines = BASELINE.read_text(encoding="utf-8").splitlines()
+    return {ln for ln in lines if ln and not ln.startswith("#")}
+
+
+def main(argv: list[str] | None = None) -> int:
+    global ROOT, BASELINE
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("paths", nargs="*", help="files or directories (default: records)")
+    ap.add_argument("--report", action="store_true", help="per-file counts, exit 0")
+    ap.add_argument("--root", default=None, help="repository root (default: this repo)")
+    ap.add_argument(
+        "--write-baseline", action="store_true", help="record today's failures"
+    )
+    args = ap.parse_args(argv)
+    if args.root:
+        ROOT = Path(args.root).resolve()
+        BASELINE = ROOT / "scripts" / "doc_reference_baseline.txt"
+    cache: dict[str, bool] = {}
+    shallow = _is_shallow()
+    if shallow:
+        print("shallow clone: commit references not checked, files and lines are")
+    problems: list[tuple[str, int, str, str]] = []
+    for f in files_in_scope(args.paths):
+        problems += check_file(f, cache, commits=not shallow)
+    if args.write_baseline and shallow:
+        print("refusing to write a baseline from a shallow clone")
+        return 1
+    if args.write_baseline:
+        keys = sorted({_key(p) for p in problems})
+        BASELINE.write_text(HEADER + "\n".join(keys) + "\n", encoding="utf-8")
+        print(f"{len(keys)} baseline entries written to {BASELINE.name}")
+        return 0
+    if args.report:
+        for f in sorted({p[0] for p in problems}):
+            mine = [p for p in problems if p[0] == f]
+            kinds = {k: sum(1 for p in mine if p[2] == k) for k in KINDS}
+            print(f"{f}: {kinds}")
+            for p in mine[:4]:
+                print(f"    {p[0]}:{p[1]}: {p[2]} {p[3]}")
+        print(f"{len(problems)} unresolved reference(s)")
+        return 0
+    baseline = load_baseline()
+    new = [p for p in problems if _key(p) not in baseline]
+    for p in new:
+        print(f"{p[0]}:{p[1]}: {p[2]} {p[3]}")
+    stale = []
+    if not args.paths:
+        seen = {_key(p) for p in problems}
+        stale = sorted(
+            k
+            for k in baseline - seen
+            if not (shallow and k.split("\t")[1] == "unknown commit")
+        )
+        for k in stale:
+            print(
+                "stale baseline entry (now resolves; remove it): "
+                + k.replace("\t", " | ")
+            )
+    print(
+        f"{len(new)} new unresolved reference(s), {len(stale)} stale baseline "
+        f"entr{'y' if len(stale) == 1 else 'ies'}, {len(baseline)} baselined"
+    )
+    return 1 if new or stale else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

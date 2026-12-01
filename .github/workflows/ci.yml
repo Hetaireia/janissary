@@ -53,6 +53,9 @@ jobs:
       - name: Changelog section length
         run: python scripts/check_changelog_sections.py
 
+      - name: Record references resolve (D-12)
+        run: python scripts/check_doc_references.py
+
       - name: Pytest
         run: pytest -q --junitxml=pytest-junit.xml
 

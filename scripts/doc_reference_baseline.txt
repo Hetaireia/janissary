@@ -1,0 +1,52 @@
+# D-12: references that did not resolve when the check was introduced.
+# Most are commits from before the 2026-11-10 history rewrite, or files later
+# moved or kept local-only. Entries may only be removed, never added; the
+# check fails on any new unresolved reference and on any entry here that
+# now resolves. Format: file<TAB>kind<TAB>reference.
+WORKFLOW.md	missing file	scripts/check-ascension.ps1
+WORKFLOW.md	missing file	src/janissary/legal.py
+WORKFLOW.md	missing file	tests/unit/test_legal.py
+WORKFLOW.md	missing file	tools/ascension.py
+docs/DETECTION-BACKLOG.md	missing file	src/janissary/detection/csti_oracle.py
+docs/DETECTION-BACKLOG.md	unknown commit	408098d
+docs/MILESTONE-REGISTER.md	missing file	tools/ascension.py
+docs/MILESTONE-REGISTER.md	missing file	tools/ascension_state.json
+docs/WORKFLOW.md	unknown commit	3f39ae6
+docs/WORKFLOW.md	unknown commit	7023cf0
+docs/WORKFLOW.md	unknown commit	86c3116
+docs/decisions/ADR-013-ws-echo-reflection-policy.md	unknown commit	02c6a05
+docs/decisions/ADR-013-ws-echo-reflection-policy.md	unknown commit	186c7a8
+docs/decisions/ADR-013-ws-echo-reflection-policy.md	unknown commit	8f821ad
+docs/decisions/ADR-013-ws-echo-reflection-policy.md	unknown commit	c9f2035
+docs/decisions/ADR-014-grpc-protobuf-dependency.md	missing file	src/janissary/integrations/grpc.py
+docs/decisions/ADR-014-grpc-protobuf-dependency.md	missing file	tests/unit/test_grpc.py
+docs/decisions/ADR-014-grpc-protobuf-dependency.md	unknown commit	b7a83d2
+docs/decisions/ADR-014-grpc-protobuf-dependency.md	unknown commit	f28b10e
+docs/decisions/ADR-021-crawler-placement.md	missing file	tools/ascension_state.json
+docs/decisions/ADR-027-addendum-2026-11-18.md	unknown commit	7ab8083
+docs/decisions/ADR-027-addendum-2026-11-18.md	unknown commit	ecec4fa
+docs/decisions/ADR-028-pathtraver-signatures-and-verbose.md	past the end	README.md:412
+docs/decisions/ADR-028-pathtraver-signatures-and-verbose.md	unknown commit	d564cc7
+docs/decisions/ADR-029-ssrf-redirect-chain.md	unknown commit	408098d
+docs/decisions/ADR-037-traversal-normalization-probe-convergence-oracle.md	unknown commit	20cbf3d
+internal notes (not retained)	unknown commit	c03e2d1
+internal notes (not retained)	missing file	docs/adr/ADR-012-ssrf-via-collaborator.md
+internal notes (not retained)	missing file	internal notes (not retained)
+internal notes (not retained)	unknown commit	2451abe0
+internal notes (not retained)	missing file	internal notes (not retained)
+internal notes (not retained)	missing file	tools/render_ascension.py
+internal notes (not retained)	missing file	src/janissary/detection/fingerprint.py
+internal notes (not retained)	missing file	src/janissary/engine/finding_store.py
+internal notes (not retained)	missing file	tests/conftest.py
+internal notes (not retained)	unknown commit	0ecd78b
+internal notes (not retained)	unknown commit	eee1225
+internal notes (not retained)	unknown commit	fa5dfeb
+internal notes (not retained)	unknown commit	77f0576
+internal notes (not retained)	unknown commit	d479b27
+internal notes (not retained)	missing file	tools/ascension.py
+internal notes (not retained)	missing file	tools/ascension_state.json
+internal notes (not retained)	missing file	docs/l03_sqli_measurement_protocol.md
+internal notes (not retained)	missing file	tools/ascension.py
+internal notes (not retained)	missing file	docs/B8-STACK-FINGERPRINTING.md
+internal notes (not retained)	missing file	docs/branding/janissary-architecture.html
+docs/quality/REMEDIATION-REGISTER.md	past the end	docs/pathtraver.md:143
