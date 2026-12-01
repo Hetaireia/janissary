@@ -133,7 +133,7 @@ Refs: D-46; ADR-040; ADR-036 Phase 4 and ADR-037 (convergence oracle); ADR-038 A
 
 ### BL-27 -- Required-parameter carry: a baseline error that names a missing parameter (D-47)
 
-Status: In queue (item 12, ADR-047), 2026-12-01.
+Status: Done (item 12, ADR-047), 2026-12-01. Measured in Track A run 20261201T102730Z-janissary-r1: +16 weakrand true positives, FP 0, wrong_family 0 (BENCHMARK.md Amendment 33).
 
 Gap: no code reads a missing-parameter message. A target that answers "parameter X is missing" with an error page is scanned as that error page, so no oracle sees the real page. Measured in the committed Track A run 20261130T102610Z-janissary-r1: 16 weakrand misses (weakrand-01 3, weakrand-03 8, weakrand-05 5) return the same "couldn't find expected parameter" page. Their committed vector is cookie while the servlet reads the query string.
 

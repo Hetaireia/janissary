@@ -32,17 +32,21 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness e8de129, janissary 7.11.8, Amendment 32,
-> 2026-11-30):** DAST-applicable F1 **0.944** (TP 1033, FP 0, FN 123,
-> TN 1102; P 1.000, R 0.894); full-corpus F1 **0.844** (TP 1033, FP 0,
-> FN 382, TN 1325); supported-classes F1 **0.978**. Single complete
-> corpus run, baseline-only, under WSL. wrong_family 0: the
-> depth-convergence false alarm disclosed in Amendment 31
-> (BenchmarkTest00184) is fixed by ADR-040. Not a statistically
-> distinguishable improvement over Amendment 30. Source run:
-> `benchmark/track_a/runs/20261130T102610Z-janissary-r1` (committed).
+> **Current headline (harness fcf8492, janissary 7.11.8, Amendment 33,
+> 2026-12-01):** DAST-applicable F1 **0.951** (TP 1049, FP 0, FN 107,
+> TN 1102; P 1.000, R 0.907); full-corpus F1 **0.851** (TP 1049, FP 0,
+> FN 366, TN 1325); supported-classes F1 **0.986**. Single complete
+> corpus run, baseline-only, native Windows. wrong_family 0. The +16
+> true positives over Amendment 32 are weakrand cases recovered by the
+> required-parameter carry (ADR-047); every other category is
+> unchanged. One run on a new host: the gain is traced case by case in
+> Amendment 33, not inferred from the totals. Source run:
+> `benchmark/track_a/runs/20261201T102730Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 32 (harness e8de129, v7.11.8, 2026-11-30): DAST-applicable
+> F1 0.944 (TP 1033, FP 0, FN 123), wrong_family 0; source run
+> `benchmark/track_a/runs/20261130T102610Z-janissary-r1` (committed).
 > Amendment 31 (harness 1128682, v7.11.8, 2026-11-30): the same figures,
 > with one wrong_family finding (BenchmarkTest00184); source run
 > `benchmark/track_a/runs/20261130T065522Z-janissary-r1` (committed).
@@ -54,8 +58,8 @@
 > `benchmark/track_a/runs/20261112T180530Z-janissary-r1` (committed).
 >
 > **Gate status.** The pre-registration gate is `--min-f1 0.92`. The
-> current headline clears it (F1 0.944), as did Amendments 30 (0.938)
-> and 29 (0.922). The v7.11.0
+> current headline clears it (F1 0.951), as did Amendments 32 (0.944),
+> 30 (0.938) and 29 (0.922). The v7.11.0
 > baseline (0.913) and the historical v7.3.0 baseline (0.903 mean, three
 > runs) did not; both versions required the recovery protocol to clear
 > the gate (v7.3.0 recovered 0.921). `.github/workflows/ci.yml` runs no
@@ -2471,6 +2475,62 @@ Files referenced:
   - benchmark/track_a/runs/20261130T102610Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendments 30 and 31.
   - docs/decisions/ADR-040-convergence-baseline-stability.md - the decision, its baseline measurement and its prediction.
   - benchmark/track_a/runs/20261130T065522Z-janissary-r1/ - Amendment 31 run, unchanged.
+
+### Amendment 33 -- 2026-12-01 -- Required-parameter carry (ADR-047); DAST-applicable F1 0.951
+
+One Track A run at harness commit fcf8492, which carries ADR-047 (code 89dd2e1) and its false-positive floor. Supersedes Amendment 32 as the current benchmark headline; Amendment 32's measurement stands as the historical record at e8de129.
+
+Environment:
+  - Host: native Windows on a new machine, Python 3.14.7. Amendments 30 to 32 were measured under WSL Ubuntu because the previous machine crashed spawned processes; this host did not (spawn crashes 0). This is the first run on this host, so host and commit changed together.
+  - Tool: janissary 7.11.8 from the repository checkout at fcf8492, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, a fresh container started for the run. The readiness check was HTTP 200 on the ldapi probe and port 10389 open; the six-point state gate used for Amendment 32 was not run.
+  - Harness commit: fcf8492
+  - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 32
+
+Launch command, from the repository root:
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv --tools-env benchmark/track_a/tools.env
+
+Result on benchmark/track_a/runs/20261201T102730Z-janissary-r1 (48 minutes, started 21:27:30 and last result file written 22:15:39 local time):
+
+  DAST-APPLICABLE   TP 1049  FP 0  FN 107  TN 1102  P 1.000  R 0.907  F1 0.951
+  FULL CORPUS       TP 1049  FP 0  FN 366  TN 1325  P 1.000  R 0.741  F1 0.851
+  SUPPORTED-CLASSES TP  994  FP 0  FN  29  TN  967  P 1.000  R 0.972  F1 0.986
+
+  Findings 2,148 (2,133 in Amendment 32). out_of_scope 738. wrong_family 0. orphan 0. accounting_valid true. Spawn crashes 0 (access violation 0, illegal instruction 0, unknown 0). timeouts.jsonl empty.
+
+Manifest: it has no finished_at and no exit_code. The launch wrapper treated a line the runner writes to stderr ("28 safe-case aborts (rc=2; expected, not failures)") as fatal and stopped the pipeline after the last case, before the runner wrote its closing fields. Every case had run and recording_summary.json was complete. The manifest is committed as written and was not edited. It records cases_csv with Windows path separators.
+
+Disposition accounting (recording_summary.json): has_observations 2619, zero_observations 28, missing 93 (not_reached 93). Amendment 32 had 2621, 26 and 93. Two cases moved from has_observations to zero_observations. They were not examined; no category's TP, FP or FN changed except the three below.
+
+Against Amendment 32:
+  - weakrand-01 TP 27 to 30, weakrand-03 24 to 32, weakrand-05 31 to 36. Each is now 1.000. Total +16 TP, FN 123 to 107.
+  - Every other DAST-applicable category is identical in TP, FP and FN. No weakrand case lost a finding.
+  - The 16 gained cases are BenchmarkTest00817 to 00819, 01648, 01675 to 01681 and 02602 to 02606. For each, the first finding's request line carries ?<testname>=1 in the query string ("POST /benchmark/weakrand-01/BenchmarkTest00817?BenchmarkTest00817=1"); no finding of the Amendment 32 run for these cases does. The findings are the weak-RNG class reference leaks.
+  - ADR-047 predicted exactly these 16 (weakrand-01 3, weakrand-03 8, weakrand-05 5) before the code existed.
+  - The case records do not hold the baseline summary, so carried_params appears in none of them in either run; the evidence is the recorded requests.
+
+What ADR-047 changed: when a baseline response (status 200 to 499, body at most 2000 characters) names a missing parameter in one of three fixed messages, the scanner carries that parameter as <name>=1 on every later request, takes the baseline again once, drops the name if the same message returns, and carries at most three names. Oracles, payloads, grades and confirmers are unchanged. The loopback floor benchmark/fp_floor/param_carry/ (four backends, three runs each) reported no finding and no candidate.
+
+Reported as: recovery from a mislabelled delivery mode, not a new detection class. The committed vector for the 16 cases is cookie while the servlet reads the query string; the harness labelling is unchanged and its audit is open work.
+
+Does not claim:
+  - A new detection class or a general capability gain. The change is +16 in three weakrand categories.
+  - Repeatability. One run at fcf8492; no run at this commit has been repeated.
+  - That the host change is neutral. No run at e8de129 exists on this host, and two cases moved between disposition classes without being examined.
+  - A false-positive rate outside this corpus. The floor covers four shapes of target.
+  - That a real application that names a missing parameter behaves like the benchmark servlet.
+  - The 0.001 margin over the gate threshold as headroom: the gate is a regression catch, not a target.
+
+Supersedes:
+  - Amendment 32 as the current headline. Amendment 32 remains the historical record at e8de129.
+  - The README figures (1,033 TP, 123 FN, F1 0.944, WSL run description).
+
+Files referenced:
+  - benchmark/track_a/runs/20261201T102730Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendments 30 to 32.
+  - docs/decisions/ADR-047-required-parameter-carry.md - the decision, its prediction and its measurement.
+  - benchmark/fp_floor/param_carry/ - the false-positive floor.
+  - benchmark/track_a/runs/20261130T102610Z-janissary-r1/ - Amendment 32 run, unchanged.
 
 
 ## Repeatability (Stage 1)

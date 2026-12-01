@@ -1,0 +1,12 @@
+{
+  "case_count": 2740,
+  "cases_csv": "benchmark\\track_a\\case_vectors.csv",
+  "harness_commit": "fcf849282c81661d5e20bb9a4c833cdebbda39a4",
+  "run_number": 1,
+  "started_at": "2026-12-01T10:27:30Z",
+  "target_base": "http://127.0.0.1:8080/benchmark",
+  "target_version": "20cbf3d",
+  "tool": "janissary",
+  "tool_version": "7.11.8",
+  "track": "track_a"
+}

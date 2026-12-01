@@ -7,7 +7,7 @@
 <p align="center">
 <a href="https://pypi.org/project/janissary/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/janissary?style=flat-square&label=PyPI&color=4B5057&labelColor=0B0B0F"></a>
 <a href="https://github.com/Hetaireia/janissary/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Hetaireia/janissary/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0B0B0F"></a>
-<img alt="OWASP F1 0.944" src="https://img.shields.io/badge/OWASP_F1-0.944-D4AF37?style=flat-square&labelColor=0B0B0F">
+<img alt="OWASP F1 0.951" src="https://img.shields.io/badge/OWASP_F1-0.951-D4AF37?style=flat-square&labelColor=0B0B0F">
 <img alt="Precision 1.000" src="https://img.shields.io/badge/precision-1.000-12141A?style=flat-square&labelColor=0B0B0F">
 <img alt="Licence Apache-2.0 core" src="https://img.shields.io/badge/licence-Apache--2.0_core-12141A?style=flat-square&labelColor=0B0B0F">
 </p>
@@ -25,7 +25,7 @@
 
 - **Baseline-gated detection.** Thirteen oracle functions, each compared against a baseline or a paired control probe. Nothing emits from a single response.
 - **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream, never dropped and never promoted. Both carry an evidence grade from P1 to P4.
-- **Measured, with the limits stated.** Precision 1.000 and F1 0.944 on the OWASP Benchmark, alongside what those figures do not show.
+- **Measured, with the limits stated.** Precision 1.000 and F1 0.951 on the OWASP Benchmark, alongside what those figures do not show.
 
 <a id="quickstart"></a>
 
@@ -77,30 +77,30 @@ The full record carries the exact request and response, so the finding can be re
 
 ## Benchmark
 
-OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One clean-exit run at harness commit `e8de129`: 2,740 cases, 33 minutes, WSL Ubuntu under Python 3.14.4, runner exit 0.
+OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `fcf8492`: 2,740 cases, 48 minutes, native Windows under Python 3.14.7. All cases ran and the recording accounting is valid; the manifest has no closing `finished_at` or `exit_code` because the launch script cut the runner off at its last step (BENCHMARK.md, Amendment 33).
 
 <table align="center" width="100%">
 <tr>
-<td align="center" width="25%"><h2><b>0.944</b></h2><sub>F1 · DAST-APPLICABLE</sub></td>
+<td align="center" width="25%"><h2><b>0.951</b></h2><sub>F1 · DAST-APPLICABLE</sub></td>
 <td align="center" width="25%"><h2><b>1.000</b></h2><sub>PRECISION</sub></td>
-<td align="center" width="25%"><h2><b>0.894</b></h2><sub>RECALL</sub></td>
-<td align="center" width="25%"><h2><b>1,033 / 0</b></h2><sub>TP / FP</sub></td>
+<td align="center" width="25%"><h2><b>0.907</b></h2><sub>RECALL</sub></td>
+<td align="center" width="25%"><h2><b>1,049 / 0</b></h2><sub>TP / FP</sub></td>
 </tr>
 </table>
 
 | Scope | TP | FP | FN | TN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| DAST-applicable | 1,033 | 0 | 123 | | 1.000 | 0.894 | **0.944** |
-| Full corpus | 1,033 | 0 | 382 | 1,325 | 1.000 | 0.730 | 0.844 |
-| Supported classes (excludes path traversal) | 978 | 0 | 45 | 967 | 1.000 | 0.956 | 0.978 |
-| Previous run, `8ecb302` (Amendment 30), DAST-applicable | 1,022 | 0 | 134 | | 1.000 | 0.884 | 0.938 |
+| DAST-applicable | 1,049 | 0 | 107 | | 1.000 | 0.907 | **0.951** |
+| Full corpus | 1,049 | 0 | 366 | 1,325 | 1.000 | 0.741 | 0.851 |
+| Supported classes (excludes path traversal) | 994 | 0 | 29 | 967 | 1.000 | 0.972 | 0.986 |
+| Previous run, `e8de129` (Amendment 32), DAST-applicable | 1,033 | 0 | 123 | | 1.000 | 0.894 | 0.944 |
 
 > [!NOTE]
-> **Attribution.** The +11 true positives over the previous run (`8ecb302`, F1 0.938) are all path traversal: the 11 cases ADR-038 predicted before the change. Every other category is unchanged; this is not a general capability jump.<br>
-> **Repeatability.** On 2026-11-30 three complete runs at `8ecb302` gave identical TP / FP / FN (1,022 / 0 / 134). The `1128682` and `e8de129` runs gave the same TP / FP / FN; that is two runs at different commits, not a repeatability measurement.<br>
+> **Attribution.** The +16 true positives over the previous run (`e8de129`, F1 0.944) are all weakrand: weakrand-01 +3, weakrand-03 +8, weakrand-05 +5, the 16 cases ADR-047 predicted before the change. Each returned a missing-parameter page because the harness delivers the payload as a cookie while the servlet reads the query string; the scanner now carries the parameter the page asks for. This is recovery from a mislabelled delivery mode, not a new detection class. Every other category is unchanged.<br>
+> **Repeatability.** On 2026-11-30 three complete runs at `8ecb302` gave identical TP / FP / FN (1,022 / 0 / 134). The `1128682` and `e8de129` runs gave the same TP / FP / FN; that is two runs at different commits, not a repeatability measurement. The `fcf8492` run is one run on a different host, so no run since `8ecb302` repeats another.<br>
 > **Scope.** Precision 1.000 holds on this corpus, with no wrong-family findings. The depth-convergence false alarm disclosed in Amendment 31 (BenchmarkTest00184) is fixed by ADR-040 (Amendment 32). None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
 
-Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 32.
+Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 33.
 
 <a id="architecture"></a>
 
