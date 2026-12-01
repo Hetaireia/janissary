@@ -84,3 +84,14 @@ The effect on Track A will be reported as recovery from a mislabelled delivery m
 ## Amendment 1 (2026-12-01, before any code)
 
 D2 as first written excluded a name equal to the scanned parameter. That would have blocked the case this ADR exists for: the 16 weakrand cases scan a parameter named like the test in a cookie, while the servlet wants the same name in the query string. D2 now skips a name equal to the scanned parameter only when that parameter is itself delivered in the query string (inject_in auto or body). In cookie, header, path, param-name and json-body modes the same name is carried.
+
+## Measurement (2026-12-01)
+
+A fresh Track A run at fcf8492 (code 89dd2e1, floor fcf8492), `benchmark/track_a/runs/20261201T102730Z-janissary-r1`, scored with the same `score_dast_aware.py` as the previous headline run. Full record: BENCHMARK.md Amendment 33.
+
+- DAST-applicable: TP 1049 (from 1033), FP 0, FN 107 (from 123), F1 0.951 (from 0.944). Supported classes F1 0.986 (from 0.978). wrong_family 0.
+- Predicted and observed: the 16 cases named in Context were all recovered (weakrand-01 +3, weakrand-03 +8, weakrand-05 +5). No other category changed and no case lost a finding.
+- Cause confirmed on the requests: the first finding of each of the 16 carries `?<testname>=1` in its request line; no finding of the previous run for those cases does.
+- The false-positive floor `benchmark/fp_floor/param_carry/` reported no finding and no candidate on its four backends, three runs each.
+- Disclosed in Amendment 33: the host changed (native Windows on a new machine), the run's manifest has no closing fields, and two cases moved from has_observations to zero_observations without being examined.
+- Reported as recovery from a mislabelled delivery mode, not a new detection class. The audit of the vector labelling stays separate work and needs the target container.

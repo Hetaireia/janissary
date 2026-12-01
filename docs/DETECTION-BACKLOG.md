@@ -139,7 +139,7 @@ Gap: no code reads a missing-parameter message. A target that answers "parameter
 
 Needs: read a fixed set of missing-parameter messages from the baseline, carry the named parameter as a fixed benign value, take the baseline again once; no oracle changes; a loopback false-positive floor; a fresh Track A run scored per category. The Track A effect is reported as recovery from a mislabelled delivery mode. A separate audit of the vector labelling needs the target container and is not part of this item.
 
-Refs: D-47; ADR-047; ADR-040; ADR-045; BENCHMARK.md Amendment 32; benchmark/track_a/extract_vectors.py
+Refs: D-47; ADR-047; ADR-040; ADR-045; BENCHMARK.md Amendment 33; benchmark/track_a/extract_vectors.py
 
 ## Tier 3 addendum — 2026-11-23 (never queued)
 
