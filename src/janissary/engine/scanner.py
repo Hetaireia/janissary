@@ -710,6 +710,24 @@ class ScanSummary:
     # contract (pure-function, no new outbound requests).
     stack_profile: dict | None = None
 
+    # Shared with cli.py, which tests auth_state against it directly because its
+    # summary printers also receive test doubles, where a property would be a mock.
+    AUTH_LOST_STATES = ("expired", "recovery_failed")
+
+    @property
+    def auth_lost(self) -> bool:
+        """True when credentials stopped working mid-scan (ADR-043).
+
+        The scan is incomplete, not aborted: partial findings stand, and the
+        exit status is distinct from a network or preflight failure.
+        """
+        return self.auth_state in self.AUTH_LOST_STATES
+
+    @property
+    def halted(self) -> bool:
+        """True when the scan stopped early: aborted, or authentication lost."""
+        return self.aborted or self.auth_lost
+
     @staticmethod
     def is_signal_carrying(profile: dict | None) -> bool:
         """True when at least one classifier field produced a value.
@@ -2021,7 +2039,8 @@ class Scanner:
                 else:
                     self._consecutive_401s = 0
                 if self.auth_configured and self._consecutive_401s >= 2:
-                    summary.aborted = True
+                    # ADR-043: auth loss is incomplete, not aborted. The auth_state
+                    # set below (expired / recovery_failed) is what callers key on.
                     summary.scan_incomplete = True
                     if self._session_rotator is not None:
                         summary.auth_state = "recovery_failed"
@@ -2464,7 +2483,7 @@ class Scanner:
                             f"| {finding.detail[:80]}"
                         )
 
-            if summary.aborted:
+            if summary.halted:
                 self._record_xpath_oracle_evaluation(
                     param=param,
                     prerequisite_event_ids=xpath_probe_event_ids,

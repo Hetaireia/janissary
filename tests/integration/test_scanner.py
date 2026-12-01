@@ -212,7 +212,8 @@ def test_scanner_aborts_on_consecutive_401s_when_auth_configured():
         auth_configured=True,
     )
     summary = scanner.scan(quiet=True)
-    assert summary.aborted is True
+    assert summary.aborted is False
+    assert summary.auth_lost is True
     assert "auth expired" in summary.abort_reason
     assert "401" in summary.abort_reason
 
@@ -275,7 +276,8 @@ def test_scanner_aborts_on_second_consecutive_401_not_first():
         auth_configured=True,
     )
     summary = scanner.scan(quiet=True)
-    assert summary.aborted is True
+    assert summary.aborted is False
+    assert summary.auth_lost is True
     # preflight (1) + baseline (3) + two 401 payload requests = 6
     assert summary.total_requests == 6
 
@@ -311,7 +313,8 @@ def test_scanner_preserves_findings_before_401_abort():
         auth_configured=True,
     )
     summary = scanner.scan(quiet=True)
-    assert summary.aborted is True
+    assert summary.aborted is False
+    assert summary.auth_lost is True
     db_errors = [f for f in summary.findings if f.finding_type == "db_error"]
     assert len(db_errors) >= 1, (
         f"expected at least one db_error preserved through abort; "

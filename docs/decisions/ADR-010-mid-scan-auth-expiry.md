@@ -2,6 +2,7 @@
 
 **Status:** Accepted (2026-10-27). Session 0.3.9.
 **Supersedes:** None.
+**Amended by:** ADR-043 (D4 and D8: auth loss is reported as incomplete, not aborted; exit code 77).
 **Blocks:** Nothing. Unblocks enterprise parity on authenticated scans.
 
 ## Context

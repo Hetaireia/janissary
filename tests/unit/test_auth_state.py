@@ -89,7 +89,8 @@ def test_two_401s_without_rotator_yields_expired():
         patch.object(scanner, "_paced_request", return_value=_resp_401()),
     ):
         summary = scanner.scan(quiet=True)
-    assert summary.aborted is True
+    assert summary.aborted is False
+    assert summary.auth_lost is True
     assert summary.auth_state == "expired"
     assert summary.scan_incomplete is True
     assert "auth expired" in (summary.abort_reason or "")
@@ -113,7 +114,8 @@ def test_two_401s_with_exhausted_rotator_yields_recovery_failed():
         patch.object(scanner, "_paced_request", return_value=_resp_401()),
     ):
         summary = scanner.scan(quiet=True)
-    assert summary.aborted is True
+    assert summary.aborted is False
+    assert summary.auth_lost is True
     assert summary.auth_state == "recovery_failed"
     assert "sessions attempted" in (summary.abort_reason or "")
 

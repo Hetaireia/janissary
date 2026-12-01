@@ -5,6 +5,7 @@ Exit codes follow the sysexits.h convention:
     1   scan completed, findings present
     2   scan aborted (network error, preflight failure)
     64  usage error (missing or invalid arguments)
+    77  scan incomplete: authentication lost mid-scan (partial results)
 """
 
 from __future__ import annotations
@@ -43,6 +44,9 @@ from janissary.scope import (
 
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
+# Exit status when authentication is lost mid-scan (ADR-043); sysexits EX_NOPERM.
+EXIT_AUTH_INCOMPLETE = 77
+
 
 def _scan_completeness(summary: ScanSummary) -> dict:
     """Derive whether a scan ran to completion, and why not if it didn't.
@@ -61,7 +65,7 @@ def _scan_completeness(summary: ScanSummary) -> dict:
         reasons.append("aborted")
     if summary.scan_incomplete:
         reasons.append("scan_incomplete")
-    if summary.auth_state in ("expired", "recovery_failed"):
+    if summary.auth_state in ScanSummary.AUTH_LOST_STATES:
         reasons.append("auth_" + summary.auth_state)
     if len(summary.baselines) < len(summary.params):
         reasons.append("params_unbaselined")
@@ -111,6 +115,11 @@ def _emit_abort_reason(reason: str | None) -> None:
         print(f"[!] aborted: {reason}", file=sys.stderr)
 
 
+def _emit_auth_lost(reason: str | None) -> None:
+    """Auth loss reaches stderr even under --quiet (ADR-043)."""
+    print(f"[!] scan incomplete: {reason or 'authentication lost'}", file=sys.stderr)
+
+
 def _print_banner() -> None:
     print("JANISSARY — differential DAST")
     print("SIGNAL OVER NOISE.")
@@ -151,8 +160,10 @@ def _print_summary(summary: ScanSummary) -> None:
         else:
             print(f"  No verified findings; {n_candidates} candidate(s) need triage.")
 
-    if summary.auth_state in ("expired", "recovery_failed"):
+    if summary.auth_state in ScanSummary.AUTH_LOST_STATES:
         print(f"  Auth state:      {summary.auth_state}")
+        if summary.abort_reason:
+            print(f"  AUTH LOST:       {summary.abort_reason}")
 
     _comp = _scan_completeness(summary)
     if not _comp["scan_complete"]:
@@ -164,7 +175,6 @@ def _print_summary(summary: ScanSummary) -> None:
         print(
             "  INCOMPLETE:      partial results — scan did not complete all parameters/payloads"
         )
-        return
 
     if summary.waf is not None:
         print()
@@ -618,6 +628,8 @@ def _emit_scan_result(
 
     if summary.aborted:
         return 2
+    if summary.auth_lost:
+        return EXIT_AUTH_INCOMPLETE
     if summary.findings:
         return 1
     return 0
@@ -935,8 +947,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
     summary = scanner.scan(quiet=args.quiet)
     if summary.aborted:
         _emit_abort_reason(summary.abort_reason)
+    elif summary.auth_lost:
+        _emit_auth_lost(summary.abort_reason)
 
-    if getattr(args, "graphql", False) and not summary.aborted:
+    if getattr(args, "graphql", False) and not summary.halted:
         if not args.quiet:
             print("[*] GraphQL discovery...")
         gql_summary = scanner.scan_graphql(include_probes=True, include_fuzz=False)
@@ -947,7 +961,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 f"(see --json / --jsonl / --export for detail)"
             )
 
-    if getattr(args, "ws", False) and not summary.aborted:
+    if getattr(args, "ws", False) and not summary.halted:
         if not args.quiet:
             print("[*] WebSocket discovery...")
         ws_summary = scanner.scan_ws(payloads=ws_payloads)
@@ -958,7 +972,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 f"(see --json / --jsonl / --export for detail)"
             )
 
-    if getattr(args, "host_bypass", False) and not summary.aborted:
+    if getattr(args, "host_bypass", False) and not summary.halted:
         if not args.quiet:
             print("[*] Host-header ACL bypass probe...")
         hb_summary = scanner.scan_host_bypass(baseline_host=args.baseline_host)
@@ -969,7 +983,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 f"(unproven; see --json / --jsonl / --export for detail)"
             )
 
-    if getattr(args, "heuristic", False) and not summary.aborted:
+    if getattr(args, "heuristic", False) and not summary.halted:
         if not args.quiet:
             print("[*] Heuristic discovery...")
         heuristic_findings = scanner.run_heuristic()
@@ -987,7 +1001,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
     if (
         getattr(args, "idor", False)
-        and not summary.aborted
+        and not summary.halted
         and idor_alt_spec is not None
     ):
         if not args.quiet:
@@ -1735,7 +1749,7 @@ def _from_scan_summary(
         )
 
     invocation: dict = {
-        "executionSuccessful": not summary.aborted,
+        "executionSuccessful": not summary.halted,
         "properties": {
             "target": summary.target,
             "params": list(summary.params),
@@ -1747,10 +1761,10 @@ def _from_scan_summary(
             "findingCount": len(findings),
         },
     }
-    if summary.aborted:
+    if summary.halted:
         invocation["toolExecutionNotifications"] = [
             {
-                "level": "error",
+                "level": "error" if summary.aborted else "warning",
                 "message": {"text": summary.abort_reason or "scan aborted"},
             }
         ]

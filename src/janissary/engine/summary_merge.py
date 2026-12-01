@@ -12,6 +12,8 @@ Merge semantics, chosen deliberately:
   candidates                 summed; never enter findings (mandate Rule 1)
   params                     union, order preserved
   aborted, scan_incomplete   OR; first abort_reason wins
+  auth_state                 worst wins: recovery_failed > expired > authenticated
+                             > unauthenticated > unknown (ADR-043)
   baselines                  dict.update (param names are unique per location)
   waf, pacer                 first non-None (same host, one detection is
                              representative; summing delay stats would
@@ -30,6 +32,16 @@ are left as they are; changing them is not Stage 6's business.
 from __future__ import annotations
 
 from janissary.engine.scanner import ScanSummary
+
+# ADR-043: the merged auth_state is the worst of the parts, so one target that
+# lost its credentials stays visible in the merged summary.
+_AUTH_STATE_RANK = {
+    "unknown": 0,
+    "unauthenticated": 1,
+    "authenticated": 2,
+    "expired": 3,
+    "recovery_failed": 4,
+}
 
 
 def merge_scan_summaries(summaries: list[ScanSummary]) -> ScanSummary:
@@ -77,6 +89,10 @@ def merge_scan_summaries(summaries: list[ScanSummary]) -> ScanSummary:
             merged.aborted = True
             merged.abort_reason = s.abort_reason or merged.abort_reason
 
+    merged.auth_state = max(
+        (s.auth_state for s in summaries),
+        key=lambda state: _AUTH_STATE_RANK.get(state, 0),
+    )
     merged.params = list(seen_params.keys())
     merged.finding_count = len(merged.findings)
 
