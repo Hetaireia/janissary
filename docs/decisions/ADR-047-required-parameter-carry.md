@@ -29,7 +29,7 @@ Matching is case-insensitive. A name must match `[A-Za-z0-9_.-]{1,64}`.
 
 ### D2. Carry
 
-A name that qualifies is carried when it is not the parameter being scanned and is not already in the target URL's query. A carried parameter is added to the query string of every later request of the scan as `<name>=1`, through the single request primitive. It is a fixed benign value. It is never an injection target and never receives a payload. At most three names are carried in one scan.
+A name that qualifies is carried when it is not the scanned parameter delivered in the query string, and is not already in the target URL's query. A carried parameter is added to the query string of every later request of the scan as `<name>=1`, through the single request primitive. It is a fixed benign value. It is never an injection target and never receives a payload. At most three names are carried in one scan.
 
 ### D3. Re-baseline once per name
 
@@ -53,7 +53,7 @@ The effect on Track A will be reported as recovery from a mislabelled delivery m
 
 ## Gate
 
-- Unit tests: each message in the set yields its name; near misses yield nothing (a name with a space, an over-long name, a body over 2000 characters, a status of 500, a name equal to the scanned parameter, a name already in the URL); at most three names; matching is case-insensitive.
+- Unit tests: each message in the set yields its name; near misses yield nothing (a name with a space, an over-long name, a body over 2000 characters, a status of 500, a name equal to the scanned parameter while it is delivered in the query string, a name already in the URL); at most three names; matching is case-insensitive.
 - Scanner tests with a fake session: a target that wants one parameter returns the error page until it is sent, so the second baseline differs, every later request carries the pair exactly once, and the payload loop runs against the real page; a target that keeps answering with the error page after the pair is sent drops the name after one re-baseline and makes no further attempts; `carry_required_params=False` sends no extra request.
 - A false-positive floor under `benchmark/fp_floor/`, in the style of ADR-032 and ADR-045: a loopback app with four backends (needs a parameter and shows weak-randomness text once it has it; needs a parameter and shows an inert page; always answers with the missing-parameter text; documents a required parameter inside a long help page), and an integration test that requires one finding, no finding, no finding with at most one extra baseline, and no extra request, in that order, three runs each.
 - Track A: a fresh full run is scored with `benchmark/track_a/score_dast_aware.py`. Required: FP stays 0, wrong_family stays 0, no class loses a true positive, and the change in TP is reported per category with its run directory, whatever its sign. The 16 cases are the expected gain and are not a target.
@@ -80,3 +80,7 @@ The effect on Track A will be reported as recovery from a mislabelled delivery m
 - `benchmark/track_a/extract_vectors.py` (`classify`)
 - `benchmark/track_a/runs/20261130T102610Z-janissary-r1`
 - `docs/decisions/ADR-045-ssrf-header-sinks.md` (the floor pattern)
+
+## Amendment 1 (2026-12-01, before any code)
+
+D2 as first written excluded a name equal to the scanned parameter. That would have blocked the case this ADR exists for: the 16 weakrand cases scan a parameter named like the test in a cookie, while the servlet wants the same name in the query string. D2 now skips a name equal to the scanned parameter only when that parameter is itself delivered in the query string (inject_in auto or body). In cookie, header, path, param-name and json-body modes the same name is carried.

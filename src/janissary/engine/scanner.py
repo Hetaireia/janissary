@@ -45,6 +45,7 @@ from janissary.detection.pathtraver_normalization_probe import (
 )
 from janissary.detection.ssrf_response_oracle import check_ssrf_response_oracle
 from janissary.engine.baseline_struct import compute_arming_state
+from janissary.engine.param_carry import MAX_CARRIED, missing_param_names
 from janissary.finding_identity import compute_fingerprint
 from janissary.heuristic.provider import (
     ObservationProvider,
@@ -882,6 +883,7 @@ class Scanner:
         ssrf_timeout: float = 10.0,
         ssrf_redirector: str | None = None,
         ssrf_headers: bool = False,
+        carry_required_params: bool = True,
         json_template: dict | None = None,
         baseline_value: str = "",
         normalizer: BaselineNormalizer | None = None,
@@ -904,6 +906,9 @@ class Scanner:
         self.ssrf_timeout = ssrf_timeout
         self.ssrf_redirector = ssrf_redirector
         self.ssrf_headers = ssrf_headers
+        self.carry_required_params = carry_required_params
+        self._carried: dict[str, str] = {}
+        self._carry_dropped: set[str] = set()
         self.json_template = json_template
         self.normalizer = normalizer if normalizer is not None else HTTPNormalizer()
         self.baseline_value = baseline_value
@@ -1047,6 +1052,54 @@ class Scanner:
                 findings.append(_to_scan_finding(result))
         return findings
 
+    def _with_carried(self, url: str) -> str:
+        """ADR-047 D2: append the carried parameters the URL does not hold."""
+        if not self._carried:
+            return url
+        parsed = urlparse(url)
+        held = parse_qs(parsed.query, keep_blank_values=True)
+        extra = [(n, v) for n, v in self._carried.items() if n not in held]
+        if not extra:
+            return url
+        query = parsed.query + ("&" if parsed.query else "") + urlencode(extra)
+        return urlunparse(parsed._replace(query=query))
+
+    def _carry_allowed(self, name: str, param: str) -> bool:
+        """ADR-047 D2 and Amendment 1: may this named parameter be carried."""
+        if name in self._carried or name in self._carry_dropped:
+            return False
+        if name in parse_qs(urlparse(self.target).query, keep_blank_values=True):
+            return False
+        # The scanned parameter is already in the query string in these modes.
+        return not (name == param and self.inject_in in ("auto", "body"))
+
+    def _carry_required_params(
+        self, param: str, baseline: Baseline, summary: ScanSummary, quiet: bool
+    ) -> Baseline:
+        """ADR-047 D1 to D3: carry parameters the baseline says are missing."""
+        if not self.carry_required_params:
+            return baseline
+        while len(self._carried) < MAX_CARRIED:
+            names = [
+                n
+                for n in missing_param_names(baseline.snapshots)
+                if self._carry_allowed(n, param)
+            ]
+            if not names:
+                break
+            name = names[0]
+            self._carried[name] = "1"
+            retaken = self.collect_baseline(param)
+            summary.record_estimate("baseline", self.baseline_count)
+            if name in missing_param_names(retaken.snapshots):
+                del self._carried[name]
+                self._carry_dropped.add(name)
+                continue
+            baseline = retaken
+            if not quiet:
+                _say(f"  [{param}] carrying required parameter '{name}'")
+        return baseline
+
     def _headers(self) -> dict:
         headers = {
             "User-Agent": self._ua,
@@ -1068,6 +1121,7 @@ class Scanner:
         injection location preserves the caller's HTTP method rather
         than falling through to GET for anything other than POST.
         """
+        url = self._with_carried(url)
         v = verb or self.method
         if v == "GET":
             return self.session.get(url, **kwargs)
@@ -2096,6 +2150,7 @@ class Scanner:
 
         for param in self.params:
             baseline = self.collect_baseline(param)
+            baseline = self._carry_required_params(param, baseline, summary, quiet)
             if summary.stack_profile is None and baseline.headers:
                 from janissary.fingerprint import identify as _identify_stack
 
@@ -2120,6 +2175,8 @@ class Scanner:
                 "stable_body": baseline.is_stable_body,
                 "has_oracle": baseline.has_oracle,
             }
+            if self._carried:
+                summary.baselines[param]["carried_params"] = sorted(self._carried)
 
             arming = compute_arming_state(baseline)
             summary.baselines[param]["arming"] = {
