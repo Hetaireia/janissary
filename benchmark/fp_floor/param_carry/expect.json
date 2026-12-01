@@ -1,0 +1,6 @@
+{
+  "needs_inert": {"findings": 0, "candidates": 0, "carried": ["tok"]},
+  "always_error": {"findings": 0, "candidates": 0, "carried": []},
+  "long_doc": {"findings": 0, "candidates": 0, "carried": []},
+  "chain": {"findings": 0, "candidates": 0, "carried": ["aa", "bb", "cc"]}
+}
