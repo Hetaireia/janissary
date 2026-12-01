@@ -305,5 +305,6 @@ Smaller commits = better review, smaller failure surface.
 - `tests/unit/test_lfi_oracle.py` -- existing 5 tests, extends to 13
 - `benchmark/track_a/runs/20261024T130735Z-janissary-r1+rec/findings.jsonl`
   -- 300-sample source for FP measurement
-- `README.md:412` -- previously corrected by commit d564cc7; D1 signatures
-  do not re-introduce the claim d564cc7 removed.
+- `README.md` -- previously corrected by commit d564cc7 (cited here as line
+  412; the README was restructured in 289dba9 and no longer reaches that
+  line); D1 signatures do not re-introduce the claim d564cc7 removed.

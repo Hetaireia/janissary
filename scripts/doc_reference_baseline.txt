@@ -4,8 +4,6 @@
 # check fails on any new unresolved reference and on any entry here that
 # now resolves. Format: file<TAB>kind<TAB>reference.
 WORKFLOW.md	missing file	scripts/check-ascension.ps1
-WORKFLOW.md	missing file	src/janissary/legal.py
-WORKFLOW.md	missing file	tests/unit/test_legal.py
 WORKFLOW.md	missing file	tools/ascension.py
 docs/DETECTION-BACKLOG.md	missing file	src/janissary/detection/csti_oracle.py
 docs/DETECTION-BACKLOG.md	unknown commit	408098d
@@ -25,7 +23,6 @@ docs/decisions/ADR-014-grpc-protobuf-dependency.md	unknown commit	f28b10e
 docs/decisions/ADR-021-crawler-placement.md	missing file	tools/ascension_state.json
 docs/decisions/ADR-027-addendum-2026-11-18.md	unknown commit	7ab8083
 docs/decisions/ADR-027-addendum-2026-11-18.md	unknown commit	ecec4fa
-docs/decisions/ADR-028-pathtraver-signatures-and-verbose.md	past the end	README.md:412
 docs/decisions/ADR-028-pathtraver-signatures-and-verbose.md	unknown commit	d564cc7
 docs/decisions/ADR-029-ssrf-redirect-chain.md	unknown commit	408098d
 docs/decisions/ADR-037-traversal-normalization-probe-convergence-oracle.md	unknown commit	20cbf3d
@@ -49,4 +46,3 @@ internal notes (not retained)	missing file	docs/l03_sqli_measurement_protocol.md
 internal notes (not retained)	missing file	tools/ascension.py
 internal notes (not retained)	missing file	docs/B8-STACK-FINGERPRINTING.md
 internal notes (not retained)	missing file	docs/branding/janissary-architecture.html
-docs/quality/REMEDIATION-REGISTER.md	past the end	docs/pathtraver.md:143
