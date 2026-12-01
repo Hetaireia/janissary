@@ -163,6 +163,18 @@ Residual: 4 securecookie cases take a constant input (their only defect is the m
 
 Refs: D-49; ADR-049; ADR-047; src/janissary/detection/analyzer.py; tests/unit/test_trustbound_tail.py
 
+### BL-30 -- Computed-echo command-injection payload (D-50)
+
+Status: In queue (item 15, ADR-050), code in 2026-12-02; closes on a Track A run.
+
+Gap: five command-injection cases of the Benchmark (00303, 01286, 01441, 02251, 02429) run `sh -c "ping -c1 <input>"` on a container without `ping`. Injection works (`; echo X` prints X on 01286) but none of the scanner's cmdi payloads prints anything, so the output-region oracle sees no new content.
+
+Needs: a per-scan payload whose output can only come from a shell evaluating it (`; echo JNSRY_$((A*B))`), accepted only when the output region holds the product; a Track A run to measure it.
+
+Open: why `; cat /etc/passwd` printed nothing on the same servlet is not explained; the 4 securecookie cases (BL-29 residual) remain.
+
+Refs: D-50; ADR-050; ADR-049; src/janissary/detection/analyzer.py; src/janissary/engine/scanner.py; tests/unit/test_cmdi_echo_arith.py
+
 ## Tier 3 addendum — 2026-11-23 (never queued)
 
 - **CSPT-as-CLI-class:** out of scope without browser/CDP. Encoding theory may inform BL-6/D-30 only.

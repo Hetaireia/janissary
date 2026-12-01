@@ -194,6 +194,19 @@ _CMD_OUTPUT_HEADER = re.compile(
 )
 _CMD_STDERR_HEADER = re.compile(r"Here is the std err of the command", re.I)
 
+# ADR-050 (D-50): the computed-echo payload "; echo JNSRY_$((A*B))" is proven
+# only by its product, which the payload text does not contain.
+_CMD_ARITH_PAYLOAD = re.compile(r"JNSRY_\$\(\((\d+)\*(\d+)\)\)")
+
+
+def _cmd_arith_token(payload_value):
+    """Return the text a shell prints for the computed-echo payload, or None."""
+    m = _CMD_ARITH_PAYLOAD.search(payload_value or "")
+    if not m:
+        return None
+    return "JNSRY_" + str(int(m.group(1)) * int(m.group(2)))
+
+
 _SQL_RESULTS_HEADER = re.compile(r"Your results are:\s*<br\s*/?>", re.I)
 _XPATH_RESULTS_HEADER = re.compile(r"Your query results are:", re.I)
 _XPATH_ERROR_PATTERNS = (
@@ -511,6 +524,10 @@ class DifferentialAnalyzer:
                 continue
             if _norm_region(stripped) in baseline_regions:
                 continue
+            if ftype == "command_output":
+                token = _cmd_arith_token(self.payload_value)
+                if token is not None and token not in stripped:
+                    continue
             return [
                 {
                     "type": ftype,

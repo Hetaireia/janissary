@@ -972,9 +972,20 @@ class Scanner:
 
         self._traversal_nonce = secrets.token_hex(6)
         self._trustbound_nonce = "JNSRY_TB_" + secrets.token_hex(10)
+        # ADR-050 (D-50): a per-scan computed-echo command-injection payload.
+        # The output-region oracle accepts it only when the shell printed the
+        # product, which the payload text itself does not contain.
+        _cmdi_a = 1000 + secrets.randbelow(9000)
+        _cmdi_b = 1000 + secrets.randbelow(9000)
         self._payloads = [
             *DEFAULT_PAYLOADS,
             ("trustbound_marker", self._trustbound_nonce, "trustbound", "high"),
+            (
+                "cmdi_echo_arith",
+                f"; echo JNSRY_$(({_cmdi_a}*{_cmdi_b}))",
+                "cmdi",
+                "critical",
+            ),
         ]
         if ssrf_redirector:
             _red = ssrf_redirector.rstrip("?&")
