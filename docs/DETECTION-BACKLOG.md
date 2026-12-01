@@ -131,6 +131,16 @@ Fixed 2026-11-30 by ADR-040: the oracle fires only on a baseline that is stable 
 
 Refs: D-46; ADR-040; ADR-036 Phase 4 and ADR-037 (convergence oracle); ADR-038 Amendment 2; BENCHMARK.md Amendment 31; D-9
 
+### BL-27 -- Required-parameter carry: a baseline error that names a missing parameter (D-47)
+
+Status: In queue (item 12, ADR-047), 2026-12-01.
+
+Gap: no code reads a missing-parameter message. A target that answers "parameter X is missing" with an error page is scanned as that error page, so no oracle sees the real page. Measured in the committed Track A run 20261130T102610Z-janissary-r1: 16 weakrand misses (weakrand-01 3, weakrand-03 8, weakrand-05 5) return the same "couldn't find expected parameter" page. Their committed vector is cookie while the servlet reads the query string.
+
+Needs: read a fixed set of missing-parameter messages from the baseline, carry the named parameter as a fixed benign value, take the baseline again once; no oracle changes; a loopback false-positive floor; a fresh Track A run scored per category. The Track A effect is reported as recovery from a mislabelled delivery mode. A separate audit of the vector labelling needs the target container and is not part of this item.
+
+Refs: D-47; ADR-047; ADR-040; ADR-045; BENCHMARK.md Amendment 32; benchmark/track_a/extract_vectors.py
+
 ## Tier 3 addendum — 2026-11-23 (never queued)
 
 - **CSPT-as-CLI-class:** out of scope without browser/CDP. Encoding theory may inform BL-6/D-30 only.
