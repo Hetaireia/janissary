@@ -1,0 +1,6 @@
+{
+  "fetcher": {"findings": 1, "candidates": 0, "detail_contains": "header:X-Forwarded-Host"},
+  "resolver": {"findings": 0, "candidates": 1, "detail_contains": "header:True-Client-IP"},
+  "reflector": {"findings": 0, "candidates": 0},
+  "inert": {"findings": 0, "candidates": 0}
+}
