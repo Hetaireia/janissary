@@ -34,11 +34,11 @@ jobs:
             --min-f1 0.92 \
             --max-fp 0
 
-      - name: Score the current headline run (BENCHMARK.md Amendment 33)
+      - name: Score the current headline run (BENCHMARK.md Amendment 34)
         run: |
           python benchmark/track_a/score_dast_aware.py \
-            "benchmark/track_a/runs/20261201T102730Z-janissary-r1" \
-            --min-f1 0.95 \
+            "benchmark/track_a/runs/20261201T121855Z-janissary-r1" \
+            --min-f1 0.956 \
             --max-fp 0
 
       # Phase 0.1b (deferred): end-to-end nightly gate.

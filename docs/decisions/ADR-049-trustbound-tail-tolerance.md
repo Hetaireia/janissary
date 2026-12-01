@@ -1,6 +1,6 @@
 # ADR-049 -- The trustbound oracle tolerates a stripped last character (D-49)
 
-**Status:** Accepted (2026-12-01); measurement pending (Track A run recorded in a later amendment)
+**Status:** Accepted (2026-12-01); measured 2026-12-02 (BENCHMARK.md Amendment 34)
 **Defects:** D-49 / BL-29 (the trustbound oracle misses every servlet that strips or replaces the last character of its input before storing it)
 **Related:** ADR-035 (shared oracle driver), ADR-047 (Amendment 33 left 21 silent false negatives), ADR-040 (baseline stability)
 
@@ -60,3 +60,7 @@ D5. No change for the 4 securecookie cases and the 5 cmdi cases.
 - `tests/unit/test_trustbound_oracle.py`
 - `tests/unit/test_trustbound_tail.py`
 - `docs/decisions/ADR-035-six-oracle-wrapper-generalisation.md`
+
+## Measurement (2026-12-02)
+
+One Track A run at a8b26be, recorded in BENCHMARK.md Amendment 34: DAST-applicable TP 1,061, FP 0, FN 95, F1 0.957 (from 1,049, 0, 107, 0.951); supported classes 0.992; wrong_family 0. All 12 predicted cases were gained (trustbound-00 +8, trustbound-01 +4), none stayed silent, none lost a finding, and no other (case, finding type) pair changed. No trustbound finding landed on a non-vulnerable case. The prediction was made from the servlet source before the code and held exactly. Not claimed: repeatability (one run), or any effect outside the benchmark's servlet shape.

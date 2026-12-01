@@ -153,7 +153,7 @@ Refs: D-48; ADR-048; ADR-042; src/janissary/recon/fingerprint.py; benchmark/fp_f
 
 ### BL-29 -- Trustbound oracle tail tolerance (D-49)
 
-Status: In queue (item 14, ADR-049), code in 2026-12-01; closes on a Track A run.
+Status: Done (item 14, ADR-049), 2026-12-02. Measured in Track A run 20261201T121855Z-janissary-r1: +12 trustbound true positives, FP 0, wrong_family 0 (BENCHMARK.md Amendment 34).
 
 Gap: the 12 silent trustbound false negatives of the Amendment 33 run belong to servlets that remove or replace the last character of the input before they store it, so the full per-scan marker never appears in the response and the oracle stays silent.
 

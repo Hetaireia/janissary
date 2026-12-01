@@ -32,18 +32,21 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness fcf8492, janissary 7.11.8, Amendment 33,
-> 2026-12-01):** DAST-applicable F1 **0.951** (TP 1049, FP 0, FN 107,
-> TN 1102; P 1.000, R 0.907); full-corpus F1 **0.851** (TP 1049, FP 0,
-> FN 366, TN 1325); supported-classes F1 **0.986**. Single complete
-> corpus run, baseline-only, native Windows. wrong_family 0. The +16
-> true positives over Amendment 32 are weakrand cases recovered by the
-> required-parameter carry (ADR-047); every other category is
-> unchanged. One run on a new host: the gain is traced case by case in
-> Amendment 33, not inferred from the totals. Source run:
-> `benchmark/track_a/runs/20261201T102730Z-janissary-r1` (committed).
+> **Current headline (harness a8b26be, janissary 7.11.8, Amendment 34,
+> 2026-12-02):** DAST-applicable F1 **0.957** (TP 1061, FP 0, FN 95,
+> TN 1102; P 1.000, R 0.918); full-corpus F1 **0.857** (TP 1061, FP 0,
+> FN 354, TN 1325); supported-classes F1 **0.992**. Single complete
+> corpus run, baseline-only, native Windows, runner exit 0.
+> wrong_family 0. The +12 true positives over Amendment 33 are
+> trustbound cases recovered by the stripped-last-character tolerance
+> (ADR-049); every other category is unchanged and no case lost a
+> finding. The gain is traced case by case in Amendment 34. Source run:
+> `benchmark/track_a/runs/20261201T121855Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 33 (harness fcf8492, v7.11.8, 2026-12-01): DAST-applicable
+> F1 0.951 (TP 1049, FP 0, FN 107), wrong_family 0; source run
+> `benchmark/track_a/runs/20261201T102730Z-janissary-r1` (committed).
 > Amendment 32 (harness e8de129, v7.11.8, 2026-11-30): DAST-applicable
 > F1 0.944 (TP 1033, FP 0, FN 123), wrong_family 0; source run
 > `benchmark/track_a/runs/20261130T102610Z-janissary-r1` (committed).
@@ -58,7 +61,7 @@
 > `benchmark/track_a/runs/20261112T180530Z-janissary-r1` (committed).
 >
 > **Gate status.** The pre-registration gate is `--min-f1 0.92`. The
-> current headline clears it (F1 0.951), as did Amendments 32 (0.944),
+> current headline clears it (F1 0.957), as did Amendments 33 (0.951), 32 (0.944),
 > 30 (0.938) and 29 (0.922). The v7.11.0
 > baseline (0.913) and the historical v7.3.0 baseline (0.903 mean, three
 > runs) did not; both versions required the recovery protocol to clear
@@ -66,9 +69,10 @@
 > benchmark command. A separate workflow,
 > `.github/workflows/benchmark-gate.yml`, re-scores one committed run
 > (`20261024T130735Z-janissary-r1+rec`) with `--min-f1 0.92 --max-fp 0`
-> on every push and pull request to main. It does not run the scanner
-> or score the current headline run, so the current headline is checked
-> in documentation and by review, not by CI.
+> on every push and pull request to main, and re-scores the current
+> headline run with `--min-f1 0.956 --max-fp 0` (a regression catch, not
+> a target). It does not run the scanner, so a new run is checked by
+> committing it and by review.
 >
 > **Supplemental supported-classes (v7.3.0, Amendment 27):** F1
 > **0.977** (TP 977, FP 0, FN 46), filtered projection of the 0.921
@@ -2531,6 +2535,64 @@ Files referenced:
   - docs/decisions/ADR-047-required-parameter-carry.md - the decision, its prediction and its measurement.
   - benchmark/fp_floor/param_carry/ - the false-positive floor.
   - benchmark/track_a/runs/20261130T102610Z-janissary-r1/ - Amendment 32 run, unchanged.
+
+
+### Amendment 34 -- 2026-12-02 -- Trustbound tail tolerance (ADR-049); DAST-applicable F1 0.957
+
+One Track A run at harness commit a8b26be, which carries ADR-049 (the trustbound oracle tolerates a stripped last character). Supersedes Amendment 33 as the current benchmark headline; Amendment 33's measurement stands as the historical record at fcf8492.
+
+Environment:
+  - Host: the same native Windows machine as Amendment 33, Python 3.14.7. Host and Python are unchanged between the two runs; the commit is the only change.
+  - Tool: janissary 7.11.8 from the repository checkout at a8b26be, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, a fresh container started for the run (the previous container was removed first). The readiness check was HTTP 200 on the ldapi probe and port 10389 open; the six-point state gate used for Amendment 32 was not run.
+  - Harness commit: a8b26be
+  - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 33
+
+Launch command, from the repository root (the default tools.env next to the runner):
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv
+
+Result on benchmark/track_a/runs/20261201T121855Z-janissary-r1 (48 minutes, started 12:18:55 UTC, finished 13:06:28 UTC, runner exit code 0):
+
+  DAST-APPLICABLE   TP 1061  FP 0  FN  95  TN 1102  P 1.000  R 0.918  F1 0.957
+  FULL CORPUS       TP 1061  FP 0  FN 354  TN 1325  P 1.000  R 0.750  F1 0.857
+  SUPPORTED-CLASSES TP 1006  FP 0  FN  17  TN  967  P 1.000  R 0.983  F1 0.992
+
+  Findings 2,160 (2,148 in Amendment 33). out_of_scope 738. wrong_family 0. orphan 0. accounting_valid true. Spawn crashes 0 (access violation 0, illegal instruction 0, unknown 0). timeouts.jsonl empty.
+
+Manifest: it carries finished_at and exit_code 0, so the closing fields Amendment 33 lacked are present for this run. It records cases_csv with Windows path separators.
+
+Disposition accounting (recording_summary.json): has_observations 2619, zero_observations 28, missing 93 (not_reached 93); identical to Amendment 33.
+
+Against Amendment 33:
+  - trustbound-00 TP 43 to 51 (FN 10 to 2), trustbound-01 TP 24 to 28 (FN 6 to 2). Total +12 TP, FN 107 to 95.
+  - Every other DAST-applicable category is identical in TP, FP and FN. No case lost a finding.
+  - A comparison of the (case, finding type) pairs of the two runs: 2,148 in Amendment 33, 2,160 now; 12 gained, all trustbound_session_oracle on vulnerable cases; 0 lost; no other pair changed.
+  - The 12 gained cases are BenchmarkTest00588, 00670, 00759, 01082, 01206, 01455, 01615, 01617 (trustbound-00) and 01708, 01876, 01958, 01960 (trustbound-01). They are exactly the 12 silent trustbound cases ADR-049 named from the servlet source before the code existed; none of the 12 stayed silent.
+  - No trustbound finding landed on a non-vulnerable case.
+
+What ADR-049 changed: check_trustbound_oracle searches for the per-scan marker minus its last character, in the response body and in every baseline snapshot, instead of the whole marker. The sink-phrase gate ("saved in session"), the baseline check, the marker, the scanner and the securecookie oracle are unchanged. The 12 servlets remove or replace the last character of the input before they store it as a session key or value, so the page echoed the marker minus its tail and the full-marker match never fired.
+
+Reported as: a precision-neutral oracle correction for one servlet shape, not a new detection class. The shape was read from the public benchmark source (current main branch), and this run is the measurement.
+
+Remaining DAST-applicable false negatives, 95: 78 path traversal (unchanged, low ceiling); 8 skipped by the harness by design (7 header_any, 1 out_of_scope_uri); 9 silent, of which 4 are securecookie cases whose input helper returns the constant "bar" (a passive Set-Cookie audit would be a separate capability) and 5 are cmdi cases whose cause is not yet established.
+
+Does not claim:
+  - A general capability gain. The change is +12 in two trustbound categories, all one servlet shape.
+  - Repeatability. One run at a8b26be. The two runs on this host (fcf8492 and a8b26be) agree on every finding except the 12 added, which is a consistency check between two commits, not a repeatability measurement.
+  - A false-positive rate outside this corpus. The non-vulnerable trustbound shape prints a hardcoded value, which neither the marker nor the shortened marker matches; no real application was scanned.
+  - That a real application that stores a mutated copy of its input behaves like the benchmark servlets.
+  - The 0.001 margin over the gate threshold as headroom: the gate is a regression catch, not a target.
+
+Supersedes:
+  - Amendment 33 as the current headline. Amendment 33 remains the historical record at fcf8492.
+  - The README figures (1,049 TP, 107 FN, F1 0.951, and the fcf8492 run description).
+
+Files referenced:
+  - benchmark/track_a/runs/20261201T121855Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendments 30 to 33.
+  - docs/decisions/ADR-049-trustbound-tail-tolerance.md - the decision, its prediction and its measurement.
+  - tests/unit/test_trustbound_tail.py - the unit tests of the change.
+  - benchmark/track_a/runs/20261201T102730Z-janissary-r1/ - Amendment 33 run, unchanged.
 
 
 ## Repeatability (Stage 1)
