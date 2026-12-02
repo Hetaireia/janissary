@@ -79,7 +79,7 @@ a detector would have nowhere clean to hook into.
    `result.aborted`. L942 returns exit code 2. All the downstream
    handling already works.
 
-6. **Recon modules accept `session=`.** From prior sessions'
+6. **Recon modules accept `session=`.** From earlier work,
    `tests/unit/test_admin.py` and `tests/unit/test_fingerprint.py`
    recon, `probe_admin(..., session=session)` and
    `fingerprint(..., session=session)` both accept the kwarg. Threading
@@ -177,7 +177,7 @@ scoring-path file is touched.
 
 ### D9. Three commits
 
-- **Commit 1 (this session, 0.3.11):** ADR-011 (this document). Design
+- **Commit 1 (0.3.11):** ADR-011 (this document). Design
   lock for review before code.
 - **Commit 2 (session 0.3.12):** session threading — remove monkey-
   patch, thread session through `context`, update adapters. No new
@@ -296,7 +296,7 @@ debugging it later when it matters.
   recon modules accept `session=` kwarg.
 - ADR-010 — scanner-path auth expiry detection. Threshold contract
   shared with D3 above.
-- Session 0.3.10 notes — `session-0.3.10.txt` — the sweep that
+- Internal notes 0.3.10 (not retained) — the sweep that
   promoted "agent-path 401 detection" as next-scope item 1.
 - Session 0.3.11 recon — the agent-module structure and monkey-patch
   discovery that re-characterized the item.

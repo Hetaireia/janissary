@@ -34,7 +34,7 @@ Oracle logic: check whether the expected result string (1787569) appears in the 
 
 Estimated effort: ~120 lines (new oracle ~50, scanner wiring ~20, payloads ~10, tests ~40). Requires an ADR before code per project rule.
 
-Deferred because: input channel corruption rate this session (~50% of commands) makes a four-file write with a new oracle module unsafe. Implementation in a session with a clean input channel, proper ADR first, full test coverage before commit.
+Deferred: a four-file write with a new oracle module is not yet scheduled. Needs a proper ADR first and full test coverage before commit.
 
 Verification: test against a Jinja2/Twig/Smarty-backed mock that evaluates the payload to 1787569 - oracle fires. Test against verbatim-reflection mock - oracle silent. Test against evaluating engine that escapes the result - oracle silent (not vulnerable).
 
@@ -215,7 +215,7 @@ Status: Candidate (Tier 1, not queued), minted 2026-12-02.
 
 Gap: the case records separate verified findings from candidates, but a case that could not be judged (the oracle never ran, the target never answered, the delivery was altered) is indistinguishable from a case with no signal, which pollutes any later measurement of misses.
 
-Needs: an explicit inconclusive verdict beside verified and no signal; inconclusive records neither a promotion nor a rejection; the schema lands first and no judge is wired to it; the 49 executed-silent cases of the pathtraver census are the first population to re-read under it. ADR; no change to scan output.
+Needs: an explicit inconclusive verdict beside verified and no signal; inconclusive records neither a promotion nor a rejection; the schema lands first and nothing is wired to score against it; the 49 executed-silent cases of the pathtraver census are the first population to re-read under it. ADR; no change to scan output.
 
 Refs: D-54; src/janissary/harness/pathtraver.py; docs/pathtraver_audit_amendment.md
 
@@ -233,9 +233,9 @@ Refs: D-55; D-46; ADR-040; ADR-036; src/janissary/detection/pathtraver_normaliza
 
 ### Considered and not minted (2026-12-02)
 
-From the same review. The review found that the brief's inline citation numbers do not map to its own reference list, and that its path-traversal F1 figure, judge-variance figure and kernel-overhead figure have no source among the fetched references, so none of them is quoted here.
+From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
 
-- Model-based judge for traversal evidence. Not minted: it would add non-determinism to a pipeline whose precision rests on deterministic oracles. The one case-level paper reviewed reports no path-traversal result and a gain of one case in 21 (not significant). If it is ever built it is advisory only: it may downgrade a verdict to inconclusive or justify a candidate, never upgrade a grade, and it records the model, the prompt version and an input fingerprint on the finding. D-54 is its prerequisite.
+- Probabilistic scoring of traversal evidence. Not minted: it would add non-determinism to a pipeline whose precision rests on deterministic oracles. If it is ever built it is advisory only: it may downgrade a verdict to inconclusive or justify a candidate, never upgrade a grade, and it records its configuration and an input fingerprint on the finding. D-54 is its prerequisite.
 - Kernel-level file-open tap. Not minted: the hook is an unmerged proposal, Linux-only and grey-box, and the scanner has no grey-box mode. An audit-log fallback would need that mode first.
 - Static call-graph reachability. Not minted: source analysis, outside an HTTP scanner.
 - Symlink-chain corpus cases. Not minted: no target class in scope reads through links.

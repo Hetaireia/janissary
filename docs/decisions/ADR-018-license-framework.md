@@ -90,7 +90,7 @@ of that future license-decision ADR. Until then, standard Apache-2.0 inbound con
 terms apply.
 
 Rationale: A CLA is infrastructure with real friction. It requires
-an automated bot (CLA-signing check or similar), legal review, and
+an automated CLA-signing check, legal review, and
 onboarding overhead for every contributor. Introducing it before
 there are contributors signals "we are not ready for you" more than
 "we are enterprise-ready." Wait for the contributors, then decide.

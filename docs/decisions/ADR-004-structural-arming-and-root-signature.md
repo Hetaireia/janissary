@@ -116,7 +116,7 @@ mistake the guard for dead code.
   Test count: 458 → 473.
 - **1.3c** wires `compute_arming_state` into `scan()` (one call per parameter
   after `collect_baseline`), adds an `arming` field to `ScanSummary`, and adds
-  the mandatory 3-run F1 rerun per notes §7.
+  the mandatory 3-run F1 rerun per the plan §7.
 - **1.3d** consumes `fingerprints` and `root_signature` for the `>20` collapse
   path.
 - **1.3e** writes regression tests including the `armed=False` pass-through

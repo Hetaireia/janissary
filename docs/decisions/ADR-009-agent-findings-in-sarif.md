@@ -37,7 +37,7 @@ accept `list[agent.Finding]` without disturbing the scan path.
 ### D1. Single `_write_sarif` with union type
 
 `_write_sarif(source: ScanSummary | list[agent.Finding], path: str)`
-— one entry point, runtime dispatch. Rationale: the notes's
+— one entry point, runtime dispatch. Rationale: the earlier notes'
 Option 3 specifies this shape. Sibling functions
 (`_write_sarif_summary` / `_write_sarif_findings`) would push
 bookkeeping onto callers who already know which form they hold.
@@ -218,7 +218,7 @@ independently. Split would be artificial.
 ## Alternatives considered and rejected
 
 - **Sibling `_write_sarif_summary` / `_write_sarif_findings`** —
-  rejected: the notes names the union signature as the
+  rejected: the earlier notes name the union signature as the
   requirement. Pushes dispatch to callers who already know.
 - **Separate `sarif_agent.py` module** — rejected:
   shared rendering logic (taxonomies, invocation emission, file
@@ -246,4 +246,4 @@ independently. Split would be artificial.
 - `src/janissary/agent/finding_store.py:Finding` — input shape.
 - `src/janissary/engine/scanner.py:ScanSummary` — existing shape.
 - `tests/integration/test_sarif_schema.py` — extended.
-- notes session-0.3.5 NEXT-SCOPE MENU item 2 — Option 3 scope.
+- internal notes 0.3.5 (not retained) NEXT-SCOPE MENU item 2 — Option 3 scope.

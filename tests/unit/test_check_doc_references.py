@@ -24,7 +24,7 @@ def repo(tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "a.py").write_text("one\ntwo\n", encoding="utf-8")
     (tmp_path / "scripts").mkdir()
-    (tmp_path / "docs" / "notes").mkdir(parents=True)
+    (tmp_path / "docs" / "decisions").mkdir(parents=True)
     _git(tmp_path, "add", "-A")
     _git(
         tmp_path,
@@ -46,7 +46,7 @@ def repo(tmp_path):
 
 
 def _run(root, note, *extra):
-    (root / "docs" / "notes" / "note.md").write_text(note, encoding="utf-8")
+    (root / "docs" / "decisions" / "note.md").write_text(note, encoding="utf-8")
     return check.main(["--root", str(root), *extra])
 
 

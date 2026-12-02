@@ -208,7 +208,7 @@ reuse those fixtures. No new test infrastructure.
 ### D10. Corpus verification deferred to fresh-boot session
 
 Same constraint as ADR-027 D7: Docker + OWASP Benchmark + >2500 MB memory.
-This session has ~1040 MB free. Estimated 20-30 min on fresh hardware,
+The host had ~1040 MB free. Estimated 20-30 min on fresh hardware,
 deferred.
 
 The verification task: after D1 + D5 ship, run benchmark, measure
@@ -258,7 +258,7 @@ If D10 shows no improvement:
   non-file-read response, D2's pattern would need refinement.
 
 **Neutral:**
-- F1=0.921 unchanged this session (no benchmark re-run)
+- F1=0.921 unchanged in this change (no benchmark re-run)
 - ADR-027 D5/D6 status: D5 refined (this ADR), D6 becomes implementable
   (this ADR makes --verbose exist so D6 as ADR-027 wrote it can now happen)
 - M43.5-3 and D10 verification remain deferred pending memory

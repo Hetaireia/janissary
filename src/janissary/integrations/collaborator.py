@@ -10,7 +10,7 @@ ProjectDiscovery interact.sh):
 Session 0.3.15 ships 5 OOB-detectable payloads. ADR-012 D2 lists 8;
 the three deferred (metadata_http, metadata_v6, file) cannot be
 detected via collaborator OOB; they require response-body inspection
-and are planned for a follow-up. notes records the scope delta.
+and are planned for a follow-up. The scope delta is recorded in the project notes.
 """
 
 from __future__ import annotations

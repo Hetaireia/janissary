@@ -65,9 +65,8 @@ WORKFLOW.html
 
 .pre-commit-cache/
 
-# session notes (working documents, not published)
-JANISSARY-Session-notes-*.txt
-JANISSARY-Session-notes.txt
+# local working notes (not published)
+JANISSARY-Session-*.txt
 
 # local benchmark scratch
 bench-*.json
@@ -144,7 +143,7 @@ janissary_findings.json
 # Ascension backups (transient)
 tools/*.bak-*
 
-# Evidence dir logs are tracked (notes-grade artifacts)
+# Evidence dir logs are tracked (retained artifacts)
 !benchmark/track_c/runs/**/agent.log
 
 # Ascension (hyphenated + inputs — untracked 2026-11-01)

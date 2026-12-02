@@ -319,8 +319,8 @@ Tested by:
 - `cli.py:_write_sarif` — SARIF output site, gains `partialFingerprints`.
 - `output/emitter.py:_REQUIRED_FINDING_KEYS` — output schema contract.
 - SARIF 2.1.0 §3.27.17 — `partialFingerprints` specification.
-- notes session-1.3e §11 — scope discovery questions.
-- notes session-1.3e §9 — read-order list (three path errors
+- internal notes 1.3e (not retained) §11 — scope discovery questions.
+- internal notes 1.3e (not retained) §9 — read-order list (three path errors
   corrected during discovery: `detection/fingerprint.py` ->
   `recon/fingerprint.py`; `engine/finding_store.py` ->
   `agent/finding_store.py`; `tests/unit/test_fingerprint.py` is the

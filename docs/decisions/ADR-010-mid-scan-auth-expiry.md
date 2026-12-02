@@ -231,7 +231,7 @@ adding `auth_configured` kwarg.** Rejected. Fragile (see D2).
   281-282).
 - `tests/integration/test_scanner.py` — `FakeSession` (line 36),
   handler-pattern tests (lines 86, 108, 124, 140, 154).
-- Session 0.3.8 notes — `session-0.3.8.txt` — the 401-label rectification
+- Internal notes 0.3.8 (not retained) — the 401-label rectification
   and the 0.3.9 scope decision.
 - ADR-007 (finding identity), ADR-009 (SARIF enterprise parity) — the
   enterprise-first framing this ADR extends.

@@ -126,7 +126,7 @@ Each entry records existing infrastructure that a future scope would need to rec
 | M97 | XSS Parser Differential & Context-Aware Payload Assessment | `src/janissary/detection/analyzer.py:570-632` — reflected XSS detection with `_is_inert_context` helper; `sarif_rules.py:141` reflected-XSS SARIF rules. Reflection detection with some context awareness; not a systematic parser differential. |
 | M98 | DOM-Based XSS Source-to-Sink Analysis | **No browser automation capability was identified by the bounded source inspection.** The sole `playwright` reference is `src/janissary/credentials/scanner.py:138`, which detects Playwright report files as credential-leak targets — a scanner credential-scanning concern, not a browser automation capability. Relationship to M97 is unverified pending M97 scope or design investigation. |
 | M99 | SAML Federation & Assertion Security Assessment | **No SAML implementation was identified in the bounded source inspection.** The search covered `saml`, `SAML`, `saml2`, and `SAMLResponse` in `src/`. XML parsing is available via `defusedxml` (existing dependency); XML *signature* validation is a distinct concern from XML parsing safety and is not established. |
-| M109 | B-8 Stack Fingerprinting | **Proposed by the 2026-11-18 implementation notes with a complete contract (§5).** Source exists (measured 2026-11-30): 4 modules under `src/janissary/fingerprint/` (`__init__.py`, `identify.py`, `profile.py`, `signatures.py`), first added in `1773184` (2026-11-18), and 12 captured response fixtures under `tests/fixtures/fingerprint/`, first added in `1773184` (2026-11-18); branch `b8-stack-fingerprinting` is merged into the current line. Delivery against the section 5 contract is not audited here. Scope: pure-function classifier over existing baselines (no new outbound requests, request accounting preserved). Produces a `StackProfile` with per-field confidence floats and evidence references for server, framework, language, WAF, CDN. Twelve captured response fixtures required before `signatures.py` is opened. Gates Ghost Bits mutation (A-2 from enterprise dossier) and all future WAF-specific bypass decisions. Positioned as the third action after P-1 and D-17, before Stage 1 (M83 validation). Does not touch VerificationEngine or emitter contracts. |
+| M109 | B-8 Stack Fingerprinting | **Proposed on 2026-11-18 with a complete contract (§5).** Source exists (measured 2026-11-30): 4 modules under `src/janissary/fingerprint/` (`__init__.py`, `identify.py`, `profile.py`, `signatures.py`), first added in `1773184` (2026-11-18), and 12 captured response fixtures under `tests/fixtures/fingerprint/`, first added in `1773184` (2026-11-18); branch `b8-stack-fingerprinting` is merged into the current line. Delivery against the section 5 contract is not audited here. Scope: pure-function classifier over existing baselines (no new outbound requests, request accounting preserved). Produces a `StackProfile` with per-field confidence floats and evidence references for server, framework, language, WAF, CDN. Twelve captured response fixtures required before `signatures.py` is opened. Gates Ghost Bits mutation (A-2 from enterprise dossier) and all future WAF-specific bypass decisions. Positioned as the third action after P-1 and D-17, before Stage 1 (M83 validation). Does not touch VerificationEngine or emitter contracts. |
 
 ## 7. Dependency register
 
@@ -169,7 +169,7 @@ Current M37 refers to *path traversal recall improvement*, M83 to *traversal obs
 
 ### 8.2 M82a/M82b supersedes Master Roadmap §2.3 and Part 5 Priority 1
 
-The Master Roadmap (a conversation reference, not a tracked repository file) contains stale pre-delivery language that this register supersedes:
+The Master Roadmap (a local planning document, not a tracked repository file) contains stale pre-delivery language that this register supersedes:
 
 | Master Roadmap text | Treatment in this register |
 |---|---|
@@ -177,7 +177,7 @@ The Master Roadmap (a conversation reference, not a tracked repository file) con
 | §2.3: "Do not change the **approved** M82a scope without explaining why and obtaining approval." | Superseded — internally inconsistent with the preceding sentence. §4.1 records the evidence-based delivery. |
 | Part 5 Priority 1: "M82a MatchGroup model \| High \| Scope approval and provenance verification" | Superseded by §4.1 and §8.2 — the "scope approval" work item is retired; provenance verification is recorded in §4.1 with its test-coverage observations. |
 
-The Master Roadmap, being a conversation reference, carries no further authority on M82. This register is the durable supersession.
+The Master Roadmap, being a local planning document, carries no further authority on M82. This register is the durable supersession.
 
 ## 9. Evidence and change history
 
@@ -187,6 +187,6 @@ The Master Roadmap, being a conversation reference, carries no further authority
 
 **Initial status baseline:** the 2026-11-14 audit. Its findings are the evidence for §3, §4.1, §4.2, §5.1, §5.2, and the infrastructure notes in §6.
 
-**Audit traceability:** the 2026-11-14 audit's consolidated report lives in project records. This register is the durable record of the audit's findings; the audit itself remains conversational. Where the register cites a finding, the finding's basis is in this register's evidence column, not only in the conversation.
+**Audit traceability:** the 2026-11-14 audit's consolidated report is held outside the repository. This register is the durable record of the audit's findings. Where the register cites a finding, the finding's basis is in this register's evidence column.
 
 **Local-only documents:** the four local documents (`JANISSARY-ASCENSION.md`, `JANISSARY_ASCENSION.md`, `docs/ROADMAP.md`, `docs/FUTURE-STATE-PLAN.md`) are retained unchanged and are not promoted to authority by this register. The retired `tools/ascension.py` and `tools/ascension_state.json` pipeline must not be restored.

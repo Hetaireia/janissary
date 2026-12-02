@@ -136,11 +136,11 @@ Once the 60-app corpus is built:
 
 **Total: 10-15 sessions of focused work**, spread across weeks of calendar time. This is Option D. It is not a session of typing — it is infrastructure built incrementally.
 
-## This session's deliverable
+## Deliverable of this change
 
 Commit of this amendment plus the working pilot harness (Commit `e7b4170` + metadata commit). No apps have been added beyond DVWA and Juice Shop. No locked apps exist. No FP rate is claimed.
 
-The next session starts with Phase 1 above: schema change, no scans.
+The next step is Phase 1 above: schema change, no scans.
 ## Pilot FP analysis (2026-10-28)
 
 The "interpretations to resolve" section above is now resolved by the pilot data. Recording what we found.
@@ -181,13 +181,13 @@ The pilot demonstrates the campaign works: it surfaced a real scanner precision 
 
 This finding does not change the pre-registration. It is a measurement result that will be part of the campaign's output.
 
-### Not fixed in this session
+### Not fixed here
 
 The traversal mis-classification is **not** being patched here. Per Amendment 23's burned-data rule and the general principle of pre-registration: fixing detectors against dev-split findings is fine (dev data is for hardening), but the fix must be logged as a change against the baseline so that later measurements on the fixed scanner are attributed to the fix, not silently inherited.
 
 This becomes the first task of a future session that addresses scanner precision: identify why the differential detector labels SQL error pages as traversal, and add a class-specific gate. That is a **scanner change**, not a benchmark change, and belongs in a new version (7.5.1 or 7.6.0) with its own Amendment or changelog entry.
 
-### Logged for the next session
+### Logged for later
 
 - Investigate why `class: "traversal"` fires on SQL error responses. Raw evidence: `benchmark/track_c/runs/20261028T073716Z-dvwa/sqli.jsonl`.
 - If fixable: patch, re-measure DVWA, log delta explicitly.
@@ -512,7 +512,7 @@ bWAPP was attempted as the fifth Track C app and abandoned. The `raesene/bwapp:l
 
 **Impact:** Phase 2 remains at 4/5 apps. Corpus: DVWA (mixed), Juice Shop (mixed, corrected), VAmPI (safe-only), Gitea (safe-only). 17 trials, 12 TN, 0 FP observed.
 
-**Next session:** add a fifth app without this install complexity. Candidates: Nextcloud (single container, healthcheck at `/status.php`), Metabase (single container, healthcheck at `/api/health`), or WordPress (single container plus mysql sidecar, standard install flow).
+**Next:** add a fifth app without this install complexity. Candidates: Nextcloud (single container, healthcheck at `/status.php`), Metabase (single container, healthcheck at `/api/health`), or WordPress (single container plus mysql sidecar, standard install flow).
 
 **Repo state after abandonment:** bWAPP is not in `apps.json`, not in `cases.csv`, no run directory committed. Container removed. The failed attempt left no partial state.
 
@@ -552,7 +552,7 @@ The Nextcloud onboarding run scored `tn=4` but not all four are clean null resul
 
 **3 clean TN + 1 abort-on-empty-response.** The scoring model counts both as TN because both produce 0 findings. That is defensible for an empty response — a 302 with no body has nothing a vulnerability could reflect or expose. But strict honesty requires noting that one of the four did not complete a differential scan.
 
-This is the same distinction that caused the VAmPI crash correction earlier in this session: **abort is not the same as null result.** A future correction could either (a) replace `/` with a trial that returns actual content (e.g. an authenticated landing page or `/index.php/apps/files/` which returns real HTML), or (b) change the scorer to distinguish `abort` from `clean-null` and exclude aborts from Item A evidence. Neither is done here to avoid re-running Nextcloud for a 1-trial change.
+This is the same distinction that caused the VAmPI crash correction earlier in this amendment: **abort is not the same as null result.** A future correction could either (a) replace `/` with a trial that returns actual content (e.g. an authenticated landing page or `/index.php/apps/files/` which returns real HTML), or (b) change the scorer to distinguish `abort` from `clean-null` and exclude aborts from Item A evidence. Neither is done here to avoid re-running Nextcloud for a 1-trial change.
 
 For now, the honest accounting is: Nextcloud contributes **3 clean TN + 1 abort TN** to Item A evidence. The scored `tn=4` is what the current model produces, and the note here is the caveat.
 

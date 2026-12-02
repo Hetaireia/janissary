@@ -1,6 +1,6 @@
 """Validate _write_sarif output against the official SARIF 2.1.0 JSON schema.
 
-Phase 0.3c follow-on (notes Option 1). Catches shape drift in real time.
+Phase 0.3c follow-on (option 1). Catches shape drift in real time.
 No network: schema is vendored at tests/fixtures/sarif/sarif-schema-2.1.0.json
 (SHA-256 C3B4BB2D6093897483348925AAA73AF03B3E3F4BD4CA38CEF26DCB4212A2682E,
 fetched from OASIS errata01 on 2026-10-26).

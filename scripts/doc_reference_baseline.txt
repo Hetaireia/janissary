@@ -26,23 +26,3 @@ docs/decisions/ADR-027-addendum-2026-11-18.md	unknown commit	ecec4fa
 docs/decisions/ADR-028-pathtraver-signatures-and-verbose.md	unknown commit	d564cc7
 docs/decisions/ADR-029-ssrf-redirect-chain.md	unknown commit	408098d
 docs/decisions/ADR-037-traversal-normalization-probe-convergence-oracle.md	unknown commit	20cbf3d
-internal notes (not retained)	unknown commit	c03e2d1
-internal notes (not retained)	missing file	docs/adr/ADR-012-ssrf-via-collaborator.md
-internal notes (not retained)	missing file	internal notes (not retained)
-internal notes (not retained)	unknown commit	2451abe0
-internal notes (not retained)	missing file	internal notes (not retained)
-internal notes (not retained)	missing file	tools/render_ascension.py
-internal notes (not retained)	missing file	src/janissary/detection/fingerprint.py
-internal notes (not retained)	missing file	src/janissary/engine/finding_store.py
-internal notes (not retained)	missing file	tests/conftest.py
-internal notes (not retained)	unknown commit	0ecd78b
-internal notes (not retained)	unknown commit	eee1225
-internal notes (not retained)	unknown commit	fa5dfeb
-internal notes (not retained)	unknown commit	77f0576
-internal notes (not retained)	unknown commit	d479b27
-internal notes (not retained)	missing file	tools/ascension.py
-internal notes (not retained)	missing file	tools/ascension_state.json
-internal notes (not retained)	missing file	docs/l03_sqli_measurement_protocol.md
-internal notes (not retained)	missing file	tools/ascension.py
-internal notes (not retained)	missing file	docs/B8-STACK-FINGERPRINTING.md
-internal notes (not retained)	missing file	docs/branding/janissary-architecture.html

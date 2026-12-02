@@ -21,7 +21,7 @@ That single number hides a structural imbalance:
     pathtraver agg   10    0   123    0.075   1.000  0.075
 
 123 of 169 total false negatives are pathtraver (73%, not the 50%
-reported in the strategy document or in the d564cc7 notes commit --
+reported in the strategy document or in the d564cc7 commit --
 this ADR corrects that arithmetic error). All other categories score
 F1 >= 0.836. Excluding pathtraver from the DAST-applicable corpus, the
 remaining 1,022 cases score F1 ~= 0.977 at P=1.000.
@@ -156,7 +156,7 @@ about which cases fail and why.
 ### D7. Acceptance criteria for "keep scoring" decision
 
 After D3-D6 ship, re-run OWASP Benchmark (requires Docker + memory
-next session). Decision rule:
+a later step). Decision rule:
 
 | New pathtraver recall | Action |
 |---|---|
@@ -187,7 +187,7 @@ candidate-only" -- but taken only after the cheap fix attempt fails.
 
 ### D9. README:412 correction (bundled with ADR-027)
 
-The d564cc7 notes commit incorrectly said "84 of 169 total FNs
+The d564cc7 commit incorrectly said "84 of 169 total FNs
 are pathtraver." Actual: 123 of 169 (73%). This ADR corrects the
 arithmetic. The README currently says "SQLi, XSS, SSRF, traversal,
 cmdi" under detection classes without qualification; D9 adds a
@@ -203,7 +203,7 @@ ADR-027 is a *design* decision. The verification step (D7) needs:
 - Re-scoring against case_vectors.csv (unchanged)
 - Compare new pathtraver TP count against 10 baseline
 
-This session has ~1000 MB free, insufficient for the benchmark
+The host had ~1000 MB free, insufficient for the benchmark
 stack. Estimated 30-45 min on fresh hardware, deferred.
 
 ### D11. Minimal test additions
@@ -221,7 +221,7 @@ payload name.
 
 ### D12. Sequencing
 
-D3, D4, D5, D6, D9 can ship in this session as a code commit (memory
+D3, D4, D5, D6, D9 can ship as a code commit (memory
 allows -- no benchmark execution, just source edits + fast unit tests).
 D7 (verification) and D8 (conditional exclusion) require a fresh
 session with Docker. The ADR status flips from "Proposed" to "Accepted"
@@ -249,7 +249,7 @@ after D7 runs.
   which requires the benchmark itself
 
 **Neutral:**
-- No change to F1=0.921 headline this session
+- No change to F1=0.921 headline in this change
 - No change to precision claim (P=1.000 preserved)
 - Interactsh, admin probe, heuristic engine, IDOR, tri-session -- all
   unaffected (different subsystems)
@@ -302,8 +302,7 @@ is a separate ADR for bug-bounty targets.
 - `benchmark/track_a/runs/20261024T130735Z-janissary-r1+rec/` -- the
   baseline reproduced at HEAD 2026-11-05
 - `README.md` -- detection class claims (D9 corrects)
-- External strategy doc review noted in `internal notes (not retained)`
-  section 6 (Scope note, 2026-11-05)
+
 
 ## Fixup 2026-11-05 -- D4 refinement, D5/D6 deferral
 
@@ -356,9 +355,9 @@ outside ADR-027 scope. ADR-028 will scope it properly.
 
 ### Revised D12 sequencing
 
-This session ships: D3 (4 payloads) + D4 (corrected snap capture) +
-D9 (README:50 + notes fix). D5, D6, D7 (verification) remain in
-ADR-027 pending next session. D7 verification still requires Docker.
+This change ships: D3 (4 payloads) + D4 (corrected snap capture) +
+D9 (README:50 + record fix). D5, D6, D7 (verification) remain in
+ADR-027 pending a later step. D7 verification still requires Docker.
 ADR-027 status stays "Proposed" until D7 confirms the R improvement.
 
 ## D7 VERIFIED 2026-11-05 — measurement result
@@ -392,11 +391,11 @@ Per D7, this triggers D8 (pathtraver to candidate-only).
 
 **Status change:** ADR-027 status updated from "Proposed" to
 "Provisional-Accepted" — D3/D5 shipped and verified no-regression, D4
-reverted, but D8 (candidate-only) decision deferred to next session
+reverted, but D8 (candidate-only) decision deferred to a later step
 because it changes the headline F1 from 0.921 to 0.977, which is a
 public claim change that warrants a fresh-context decision.
 
-Next session: apply D8 (candidate-only) OR override D8 (keep scoring
+Next: apply D8 (candidate-only) OR override D8 (keep scoring
 with "partial support" note per D7's middle branch — requires ADR
 amendment since measured R is below even that threshold).
 

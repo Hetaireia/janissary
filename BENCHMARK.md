@@ -423,7 +423,7 @@ number: **precision 0.833, recall 0.415, F1 0.554**. Any downstream
 citation must state both, and must name the in-scope category set.
 
 **On the scan-target interaction.** Two JANISSARY changes were made during
-this session and are documented here so a reviewer can see what moved
+this work and are documented here so a reviewer can see what moved
 between the "0 findings" state and the numbers above:
 
 1. `analyzer._check_reflection` now requires payload length >= 3 and
@@ -1608,7 +1608,7 @@ below r2's) but this has not been run and is not claimed.
     attempt  outcome
     1        INVALID — PermissionError [WinError 5] on subprocess.Popen for
              janissary.exe; aborted at ~54.8 min; 3188 findings; no finished_at
-    2-3      no surviving scored artifact (notes records two crashes total
+    2-3      no surviving scored artifact (the earlier notes record two crashes total
              on run 3; only attempt 1's directory was preserved)
     4        20261025T062837Z-janissary-r3 — complete, 65.4 min, scored above
 
@@ -2053,7 +2053,7 @@ benchmark run was performed.
      practice is not determined by this amendment.
 
 3. **The ±5 in `JANISSARY-ASCENSION.md` is a projection, not a measurement.**
-   `internal notes (not retained):16` records the figure as
+   an internal working note of 2026-11-07 (not retained in the repository) records the figure as
    "Corrected target for future runs: TP=970±5, FP=0, findings≈2030±40."
    It is a target for a follow-up run, not a measured standard deviation
    of the recorded run. A single-run measurement cannot produce a stdev,
@@ -2137,7 +2137,7 @@ per run, run artifacts committed under `benchmark/track_a/runs/`).
   `dast_excluded.txt` — committed.
 - `.github/workflows/ci.yml` — committed.
 - `JANISSARY-ASCENSION.md` L168–170 — citation corrected here.
-- `internal notes (not retained):16` — source of the
+- an internal working note of 2026-11-07 (not retained in the repository) — source of the
   "target for future runs" framing.
 - `BENCHMARK.md` Amendment 22 — the source of the ±16.6 figure.
 

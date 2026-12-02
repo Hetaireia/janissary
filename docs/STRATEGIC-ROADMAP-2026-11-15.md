@@ -78,7 +78,7 @@ Use the following precedence when determining project state:
 2. `docs/MILESTONE-REGISTER.md`.
 3. Other committed project documentation.
 4. Local-only documentation and dashboard material.
-5. Conversation history and informal planning notes.
+5. Informal planning notes.
 
 The milestone register is the tracked authority for milestone identity, status, dependencies, and supporting evidence. Source code, tests, and ADRs establish whether the claimed implementation or design actually exists.
 

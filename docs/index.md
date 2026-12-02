@@ -50,4 +50,4 @@ Palette: Aurum Gold `#D4AF37`, Carbon Black `#0B0B0F`, Steel Grey `#4B5057`, Pla
 
 ## What is not here
 
-This directory also holds internal records: amendments, phase plans, session notes, workflow notes, and the detection backlog. Those are history and process, not user documentation, and are not linked from here. If you are looking for something in that category, browse the directory directly or ask the maintainer.
+This directory also holds internal records: amendments, phase plans, workflow notes, and the detection backlog. Those are history and process, not user documentation, and are not linked from here. If you are looking for something in that category, browse the directory directly or ask the maintainer.

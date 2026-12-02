@@ -50,7 +50,7 @@ corpus cases added. Primary motivation on the table: no current app has a
 confirmed injectable POST+path target, so the v7.9.1 capability is
 wire-verified but corpus-untested.
 
-**Scope estimate.** Multi-hour (notes estimate). New deploy, digest pin,
+**Scope estimate.** Multi-hour (estimate). New deploy, digest pin,
 BOOTSTRAP entry, corpus rows, fresh full run.
 
 **Dependencies.** Docker; image digest reproducibility; BOOTSTRAP.md update.
@@ -226,7 +226,7 @@ Observed: 219 templates at rate-limit 10 exceeded 120s; same set at rate-limit
 `b4d9704` (2026-11-01 06:01). No behavior change.
 
 #
-## Environment carry notes for next session
+## Environment notes
 
 - **FN-6 candidate (surfaced 2026-11-01 at `f02d72d`) - RESOLVED (see FN-6 resolution section below):** the fallback scan adapter runs and the agent exits 0. The 2026-11-01 live run producing 0 findings was a measurement error, not a fallback bug: default `--inject-in auto` is query for GET, and the target endpoint is path-injection. The invocation that fires and the 9 findings it produces are documented in the FN-6 resolution section.
 - Nuclei not on PATH after direct-download install. `%LOCALAPPDATA%\Programs\nuclei`
@@ -262,7 +262,7 @@ Whichever direction is chosen, Phase 6 is done when:
 
 **Status: RESOLVED — not a detection gap.**
 
-The 2026-11-01 notes's FN-6 measurement was invalid. It ran
+The 2026-11-01 notes' FN-6 measurement was invalid. It ran
 `janissary scan -u URL -p param` with default `--inject-in auto`, which uses
 query-string injection for GET requests. Vampi's scored SQLi endpoint is
 `/users/v1/{username}` with injection-location `path` (`cases.csv` row
@@ -367,7 +367,7 @@ SQLi case with a non-2xx baseline is crapi's `/workshop/api/shop/apply_coupon`
 (`json_body:templates/crapi_coupon.json`). That case's `expected_finding_class`
 is `sqli_blind` — meaning the corpus already expects only blind detection on
 that endpoint, not error-signature detection. Whether the current scanner
-actually detects that case has not been re-verified this session.
+actually detects that case has not been re-verified.
 
 ### Proposed fix (30-60 min)
 
@@ -381,7 +381,7 @@ possibly `src/janissary/engine/analyzer.py` or whatever module handles finding
 emission. Tests: add a test that a 500 response to a payload is a finding when
 baseline is 401 and a test that 400-vs-401 is not (to avoid FP regression).
 
-### Reproducer for next session
+### Reproducer
 
     # 1. Confirm vulnerability
     curl.exe -s -o NUL -w "%{http_code}`n" -X POST http://127.0.0.1:3000/rest/user/login -H "Content-Type: application/json" -d '{"email":"admin'"'"'","password":"x"}'
@@ -408,7 +408,7 @@ Template committed at `benchmark/track_c/templates/juice_login.json`.
 
 ### Filed-by evidence
 
-Session 2026-11-01, second notes. Diagnostic scripts were run interactively and are not retained.
+Filed 2026-11-01. The diagnostic scripts were run interactively and are not retained.
 
 ## FN-13 — Reflected XSS on JSON APIs is a detection blind spot (RETRACTED)
 
@@ -700,7 +700,7 @@ Relevant files inspected:
 - `src/janissary/cli.py:426` (`cmd_graphql` — prints directly, no
   engine routing)
 - `src/janissary/agent/adapters.py:103` (imports `detect`, agent path)
-- `LIMITATIONS.md` (stale claim, corrected this session)
+- `LIMITATIONS.md` (stale claim, corrected)
 - `docs/PHASE-0.1-SCOPE.md` (did not mention GraphQL, corrected this
   session)
 
@@ -792,9 +792,9 @@ Relevant files inspected:
 - `src/janissary/integrations/websocket.py` (8KB, passive-only)
 - `src/janissary/cli.py:520` (`cmd_websocket` — standalone, prints directly)
 - `docs/PHASE-0.1-SCOPE.md` — WebSocket section is accurate as-written
-  (verified this session; no change needed)
+  (verified; no change needed)
 - `LIMITATIONS.md` — "not supported" was wrong; corrected to "passive
-  recon only" this session
+  recon only"
 
 No commit fixed this — the filing is the record of the gap. FN-16 is
 the concrete scope for whoever opens Phase 2.2.

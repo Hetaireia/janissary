@@ -1,8 +1,8 @@
 # Pathtraver Retrospective Audit Amendment
 
-**Status:** amendment to the November retrospective audit (§4 "M83 audit" of the session dated 2026-11-13)
+**Status:** amendment to the November retrospective audit (§4 "M83 audit" of the internal audit notes dated 2026-11-13)
 
-**Supersedes:** the outcome table in §4 of that notes
+**Supersedes:** the outcome table in §4 of those notes
 
 **Applies to:** tool v7.11.1, harness state at commit `ea7b3e5` (general benchmark runner; no dedicated pathtraver harness exists yet — that is what M83 builds), baseline run `benchmark/track_a/runs/20261112T180530Z-janissary-r1`
 
@@ -16,7 +16,7 @@ the restored essay.
 
 ## 1. Corrected outcome counts
 
-The notes recorded "14 skipped (header_any mode)". That figure is wrong by a factor of seven. `skipped.jsonl` for the baseline run contains **101** lines, with three distinct modes:
+The earlier notes recorded "14 skipped (header_any mode)". That figure is wrong by a factor of seven. `skipped.jsonl` for the baseline run contains **101** lines, with three distinct modes:
 
 | Outcome | Cases | Evidence state | Disposition |
 |---|---|---|---|
@@ -42,15 +42,15 @@ The 98 figure in `skipped.jsonl` counts all `header_any` skips, of which 14 are 
 
 `timeouts.jsonl` is empty for this run. No vulnerable case is attributable to timeout.
 
-## 2. What the notes got wrong
+## 2. What the earlier notes got wrong
 
-1. **Skipped count.** Recorded 14; actual 101. Mode attribution was also imprecise: the notes attributed all skips to `header_any`, but 4 of the 101 are `out_of_scope_stream` / `out_of_scope_uri`, which are scoping decisions, not delivery failures.
+1. **Skipped count.** Recorded 14; actual 101. Mode attribution was also imprecise: the earlier notes attributed all skips to `header_any`, but 4 of the 101 are `out_of_scope_stream` / `out_of_scope_uri`, which are scoping decisions, not delivery failures.
 
 2. **Consequence for `payload_neutralised`.** The class applies to the **98** `header_any` cases. It does **not** apply to the whole skipped set — the 4 out-of-scope cases belong under the SSRF / scoping discussion, not under traversal delivery.
 
 ## 3. Arithmetic gap requiring re-derivation
 
-The notes states 133 vulnerable cases. Its own disposition breakdown, taken at face value, does not close:
+The earlier notes state 133 vulnerable cases. Their own disposition breakdown, taken at face value, does not close:
 
     10 (findings) + 49 (executed silent) + 98 (header_any skipped) = 157
 
@@ -59,7 +59,7 @@ The notes states 133 vulnerable cases. Its own disposition breakdown, taken at f
 **Resolved in §1.** The 133 census re-derives exactly from `benchmark/track_a/case_vectors.csv` intersect `benchmark/track_a/_pathtraver_only.csv` (133 on both sides, no orphans either direction), and the breakdown closes at 133 once the 84 non-vulnerable `header_any` skips and the 4 `out_of_scope_*` skips are separated out. The 133 figure stands in all three places that carry it:
 
 - `docs/pathtraver.md:57` (provenance note)
-- The notes §4 table
+- The §4 table of those notes
 - The Amendment 29 commentary
 
 **M83 still owes** the denominator rule and the adjudication rule for the 49 `inconclusive` cases. What it no longer owes is the census itself.
@@ -90,7 +90,7 @@ Verification against HEAD `0ca5bfe`:
 
 Both use genuine newlines. The audit's claim **does not reproduce**. No fix is required at HEAD.
 
-## 6. Items retired from the notes's outstanding list
+## 6. Items retired from the earlier notes' outstanding list
 
 | Item | Disposition |
 |---|---|
@@ -110,4 +110,4 @@ Both use genuine newlines. The audit's claim **does not reproduce**. No fix is r
 
 ---
 
-*This amendment is authoritative for the retrospective counts. Future documents referring to the M83 audit must cite this amendment, not the notes §4 table.*
+*This amendment is authoritative for the retrospective counts. Future documents referring to the M83 audit must cite this amendment, not the plan §4 table.*

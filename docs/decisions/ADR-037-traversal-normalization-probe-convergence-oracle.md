@@ -12,7 +12,7 @@ Path traversal recall on the Track A corpus is 0.331 (44 of 133 DAST-applicable 
 
 The traversal commits from 4bbcca1 to de1418e implement the mechanisms and are on main, unreleased.
 
-Evidence base: the commit messages, the phase plan recorded in the project notes, and the README limitation text. The module-level mechanics below must be checked against the code before this ADR is accepted (see the checklist).
+Evidence base: the commit messages, the phase plan, and the README limitation text. The module-level mechanics below must be checked against the code before this ADR is accepted (see the checklist).
 
 ## Decision
 

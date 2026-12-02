@@ -127,7 +127,7 @@ Fresh 3-run F1 before merge (D9 from ADR-005, extended to 1.3d).
 in D6 as drafted is satisfied by the CI regression gate.
 benchmark-gate.yml runs --min-f1 0.92 --max-fp 0 against the r1+rec
 artifact on every push to main. Four consecutive green runs across
-four code states this session (e4bcb7e, e83f6ed, 9d3202d, 97ffd8d)
+four code states (e4bcb7e, e83f6ed, 9d3202d, 97ffd8d)
 all report F1=0.921, FP=0. That bounds variance at zero on this
 artifact for this change class.
 
@@ -212,6 +212,6 @@ root_signature=None, verify collapse oracle runs.
 - ADR-002 §Combined signal, §Verification plan item 3, §Success criteria
 - ADR-004 D1-D6
 - ADR-005 D9 (3-run gate precedent) and the 1.3c re-scope pattern
-- notes session-1.3c §11
+- internal notes 1.3c (not retained) §11
 - tests/fixtures/real_html_form.html, tests/fixtures/etc_passwd.txt
 

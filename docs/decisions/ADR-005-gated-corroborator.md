@@ -81,5 +81,5 @@ is active.
 
 ## References
 ADR-002 §Integration point / §Combined signal / §Success criteria;
-ADR-004 D1-D6; notes §11.1-§11.8; `tests/unit/test_admin.py`;
+ADR-004 D1-D6; the plan §11.1-§11.8; `tests/unit/test_admin.py`;
 `tests/unit/test_scanner_baseline.py`; `tests/integration/test_scanner.py`.

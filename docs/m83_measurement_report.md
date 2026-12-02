@@ -194,7 +194,7 @@ Item 13 — build_and_run.ps1 port mapping contradicts its own Dockerfile. Both 
 
 Item 14 — target startup is undocumented in a form that reproduces prior runs. Tracked script broken; correct startup only inferable from Dockerfile.
 
-Item 15 — current running container image drift. The -ldapfix variant required an undocumented LDAP server. Pre-existing manifests do not record -ldapfix. Resolved in this session by restarting plain 20cbf3d.
+Item 15 — current running container image drift. The -ldapfix variant required an undocumented LDAP server. Pre-existing manifests do not record -ldapfix. Resolved by restarting plain 20cbf3d.
 
 Item 16 — target startup requires Docker Desktop running and Opera browser closed. Neither precondition documented.
 

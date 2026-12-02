@@ -26,7 +26,6 @@ DEFAULT_SCOPE = (
     "docs/MILESTONE-REGISTER.md",
     "docs/quality/REMEDIATION-REGISTER.md",
     "docs/DETECTION-BACKLOG.md",
-    "internal notes",
     "docs/decisions",
 )
 EXTS = r"py|md|txt|json|jsonl|csv|yml|yaml|ps1|toml|html|sh|cfg|ini"

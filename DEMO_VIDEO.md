@@ -4,7 +4,7 @@ Demo video script + production notes for the JANISSARY launch.
 
 **Target length:** 75 seconds.
 **Format:** screen recording, on-screen text, optional voice-over.
-**Voice:** design a generic voice (see Appendix A). Do not imitate a real person.
+**Voice:** a licensed voice actor or your own recording (see Appendix A).
 
 ---
 
@@ -48,40 +48,6 @@ Demo video script + production notes for the JANISSARY launch.
 
 ---
 
-## Appendix A - Voice design
+## Appendix A - Voice-over
 
-Do NOT instruct a voice tool to imitate a real person.
-Describe acoustic qualities only. Test for recognisability.
-
-### Safe prompt template
-
-Design a female voice with:
-- pitch: low-to-mid female range
-- timbre: warm, slightly husky
-- pace: measured, unhurried
-- delivery: confident, conversational, slight breathiness
-- accent: neutral, no strong regional markers
-- emotion: calm, assured, not seductive or performative
-
-End with: Do not imitate any real person or public figure.
-
-### Recognisability test
-
-Play the generated voice to two people who know the celebrity.
-Ask: Who does this sound like?
-
-- Both say nobody or I do not know: safe to use.
-- Either names a specific celebrity: regenerate.
-
-### Tools
-
-- a voice-over service
-- a voice-over service
-- a voice-over service
-- Licensed voice actor via Fiverr or Voices.com (safest)
-
-### Keep a record
-
-Save the exact prompt you used and the tool name.
-If anyone questions the voice later, you can show you described
-qualities, not a person.
+Use a licensed voice actor or your own recording. Keep a record of who recorded the voice-over and the licence terms.

@@ -1,14 +1,14 @@
 # WORKFLOW — Verification and Execution Patterns
 
-This document records process patterns that emerged from a multi-session Track C
+This document records process patterns that emerged from a Track C
 measurement workstream. Each pattern addresses a specific failure that produced
-a correction commit during that session. They are not theoretical.
+a correction commit. They are not theoretical.
 
 ## 1. Verify before you claim
 
 **Rule:** No claim into `docs/`, no commit message, and no amendment entry
 asserts a fact until the command that verifies that fact has run and its
-output has been pasted back.
+output has been reported.
 
 **What went wrong:** During the VAmPI workstream, four correction commits were
 needed because claims were written into commits before the corresponding
@@ -174,7 +174,7 @@ Then only commit if the shape check passed. The commit path is guarded;
 
 **Rule:** If a command's output contradicts a claim in a prior commit or a
 prior amendment entry, the correction goes into the amendment's log.
-Not into a chat message. Not into a memory. Into the file that future
+Not into a message. Into the file that future
 readers will consult.
 
 **What went wrong:** Nothing specific. The pattern was followed consistently
@@ -190,5 +190,5 @@ a prior one includes:
 - What the corrected statement is
 - Whether the correction invalidates a previously published number
 
-Future sessions reading the amendment get the honest version of what
+Later readers of the amendment get the honest version of what
 happened, not the optimistic one.
