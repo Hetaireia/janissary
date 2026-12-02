@@ -231,6 +231,18 @@ Open: whether the existence oracle of ADR-038 shares the weakness on pages that 
 
 Refs: D-55; D-46; ADR-040; ADR-036; src/janissary/detection/pathtraver_normalization_probe.py; src/janissary/detection/pathtraver_convergence_oracle.py
 
+### BL-44 -- Path-echo versus empty-body existence signal (D-64)
+
+Status: Queued as item (19) 2026-12-03; ADR-054 Accepted 2026-12-03. Minted 2026-12-03 from the Amendment 38 run records.
+
+Gap: 49 path-traversal cases execute and stay silent. 32 are write sinks that echo the path and nothing else (the probe bodies differ by exactly the suffix length); 17 print the sent path for the existing file and return an empty body for the missing one (10 read sinks, 7 write sinks). The 120 non-vulnerable cases answer both probes with equal-length bodies. No existing signal reads an empty body: the phrase signal needs the application's own sentences and the not-found signal needs a platform error naming the probe.
+
+Needs: a third signal of the existence oracle with a trigger on the collected pair and two confirmation probes sent only on trigger (an existing-path respelling that must echo, a fresh missing path that must be empty); baseline stable and non-empty; unit and scanner-level tests including a page that blanks for every traversal-looking input; one Track A run against the stated prediction (at most 17 gained, none on a non-vulnerable case).
+
+Open: the 32 reflecting write sinks cannot be proved from a response and are a documented ceiling; the 14 header-only cases need a scanner mode; a page keyed by path text that is not the file system would pass the signal.
+
+Refs: D-64; ADR-036; ADR-038; ADR-053; src/janissary/detection/analyzer.py
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
