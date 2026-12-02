@@ -32,18 +32,23 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness a8b26be, janissary 7.11.8, Amendment 34,
-> 2026-12-02):** DAST-applicable F1 **0.957** (TP 1061, FP 0, FN 95,
-> TN 1102; P 1.000, R 0.918); full-corpus F1 **0.857** (TP 1061, FP 0,
-> FN 354, TN 1325); supported-classes F1 **0.992**. Single complete
+> **Current headline (harness 85f61a2, janissary 7.11.8, Amendment 35,
+> 2026-12-02):** DAST-applicable F1 **0.959** (TP 1066, FP 0, FN 90,
+> TN 1102; P 1.000, R 0.922); full-corpus F1 **0.859** (TP 1066, FP 0,
+> FN 349, TN 1325); supported-classes F1 **0.994**. Single complete
 > corpus run, baseline-only, native Windows, runner exit 0.
-> wrong_family 0. The +12 true positives over Amendment 33 are
-> trustbound cases recovered by the stripped-last-character tolerance
-> (ADR-049); every other category is unchanged and no case lost a
-> finding. The gain is traced case by case in Amendment 34. Source run:
-> `benchmark/track_a/runs/20261201T121855Z-janissary-r1` (committed).
+> wrong_family 1 (BenchmarkTest00485, a weakrand case that also drew a
+> path-traversal finding by coincidence; D-55). The +5 true positives
+> over Amendment 34 are command-injection cases recovered by the
+> computed-echo payload (ADR-050); every other category is unchanged and
+> no case lost a finding. The gain is traced case by case in Amendment
+> 35. Source run:
+> `benchmark/track_a/runs/20261202T074038Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 34 (harness a8b26be, v7.11.8, 2026-12-02): DAST-applicable
+> F1 0.957 (TP 1061, FP 0, FN 95), wrong_family 0; source run
+> `benchmark/track_a/runs/20261201T121855Z-janissary-r1` (committed).
 > Amendment 33 (harness fcf8492, v7.11.8, 2026-12-01): DAST-applicable
 > F1 0.951 (TP 1049, FP 0, FN 107), wrong_family 0; source run
 > `benchmark/track_a/runs/20261201T102730Z-janissary-r1` (committed).
@@ -61,7 +66,7 @@
 > `benchmark/track_a/runs/20261112T180530Z-janissary-r1` (committed).
 >
 > **Gate status.** The pre-registration gate is `--min-f1 0.92`. The
-> current headline clears it (F1 0.957), as did Amendments 33 (0.951), 32 (0.944),
+> current headline clears it (F1 0.959), as did Amendments 34 (0.957), 33 (0.951), 32 (0.944),
 > 30 (0.938) and 29 (0.922). The v7.11.0
 > baseline (0.913) and the historical v7.3.0 baseline (0.903 mean, three
 > runs) did not; both versions required the recovery protocol to clear
@@ -70,7 +75,7 @@
 > `.github/workflows/benchmark-gate.yml`, re-scores one committed run
 > (`20261024T130735Z-janissary-r1+rec`) with `--min-f1 0.92 --max-fp 0`
 > on every push and pull request to main, and re-scores the current
-> headline run with `--min-f1 0.956 --max-fp 0` (a regression catch, not
+> headline run with `--min-f1 0.958 --max-fp 0` (a regression catch, not
 > a target). It does not run the scanner, so a new run is checked by
 > committing it and by review.
 >
@@ -2593,6 +2598,71 @@ Files referenced:
   - docs/decisions/ADR-049-trustbound-tail-tolerance.md - the decision, its prediction and its measurement.
   - tests/unit/test_trustbound_tail.py - the unit tests of the change.
   - benchmark/track_a/runs/20261201T102730Z-janissary-r1/ - Amendment 33 run, unchanged.
+
+
+### Amendment 35 -- 2026-12-02 -- Computed-echo command-injection payload (ADR-050); DAST-applicable F1 0.959; wrong_family 1
+
+One Track A run at harness commit 85f61a2, which contains ADR-050 (the scanner also sends a per-scan computed-echo command-injection payload). The code is the commit before it, ce663f3; 85f61a2 changes only WORKFLOW.md and docs/DETECTION-BACKLOG.md, and the run script checked that nothing under src, tests, benchmark or pyproject.toml differs from ce663f3. Supersedes Amendment 34 as the current benchmark headline; Amendment 34's measurement stands as the historical record at a8b26be.
+
+Environment:
+  - Host: the same native Windows machine as Amendments 33 and 34, Python 3.14.7. Host and Python are unchanged; the commit is the only change.
+  - Tool: janissary 7.11.8 from the repository checkout at 85f61a2, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, a fresh container started for the run (the previous container was removed first). The readiness check was HTTP 200 on the ldapi probe and port 10389 open.
+  - Harness commit: 85f61a2
+  - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 34
+
+Launch command, from the repository root (the default tools.env next to the runner):
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv
+
+Result on benchmark/track_a/runs/20261202T074038Z-janissary-r1 (48 minutes, started 07:40:38 UTC, finished 08:28:24 UTC, runner exit code 0):
+
+  DAST-APPLICABLE   TP 1066  FP 0  FN  90  TN 1102  P 1.000  R 0.922  F1 0.959
+  FULL CORPUS       TP 1066  FP 0  FN 349  TN 1325  P 1.000  R 0.753  F1 0.859
+  SUPPORTED-CLASSES TP 1011  FP 0  FN  12  TN  967  P 1.000  R 0.988  F1 0.994
+
+  Findings 2,166 (2,160 in Amendment 34). out_of_scope 738. wrong_family 1. orphan 0. accounting_valid true. Spawn crashes 0. timeouts.jsonl empty. The runner reported 28 safe-case aborts (rc 2, expected, not failures), as in earlier runs.
+
+Manifest: it carries finished_at and exit_code 0. It records cases_csv with Windows path separators.
+
+Disposition accounting (recording_summary.json): has_observations 2619, zero_observations 28, missing 93 (not_reached 93); identical to Amendment 34.
+
+Against Amendment 34:
+  - cmdi-00 TP 41 to 42 (FN 1 to 0), cmdi-01 TP 33 to 35 (FN 2 to 0), cmdi-02 TP 43 to 45 (FN 2 to 0). Total +5 TP, FN 95 to 90. All three categories are now at F1 1.000 (cmdi-03 was already).
+  - Every other DAST-applicable category is identical in TP, FP and FN. No case lost a finding.
+  - A comparison of the (case, finding type) pairs of the two runs: 2,160 in Amendment 34, 2,166 now; 6 gained, 0 lost. Five of the six are command_output on BenchmarkTest00303, 01286, 01441, 02251 and 02429, exactly the five cases ADR-050 named from a live probe before the code existed; none of the five stayed silent. The sixth is described below.
+  - No finding landed on a non-vulnerable case: FP 0.
+
+The one wrong_family finding:
+  - BenchmarkTest00485 (weakrand-01, a vulnerable case) carries two findings in this run: the weakrand finding that the scorer counts as its true positive, as in Amendment 34, and a pathtraver_normalization_oracle finding (critical, mechanism self_referential_normalization), which the scorer counts as wrong_family.
+  - Cause, read from the responses this run recorded: the page prints a random number from 0 to 99 ("rememberMe00485 whose value is: N"). The response to the known asset ("../../../etc/passwd") printed 95, the response to the self-referential probe ("../../../etc/passwd/../passwd") also printed 95, and the nonexistent-path canary printed 57. The probe oracle compares normalised hashes of the bodies; a number this short is not normalised, so the two hashes matched by chance.
+  - This is the mechanism of D-46 (BenchmarkTest00184, Amendment 31). ADR-040 closed it for the depth-convergence oracle by requiring a baseline that is stable under the oracle's own hash; the self-referential probe has no such precondition.
+  - The evidence points to chance, not to ADR-050: the finding comes from the traversal probes, which ADR-050 does not touch, and the Amendment 34 run of the same case recorded different numbers (77 for the known asset, 22 for the canary) and no such finding. One run each cannot exclude other causes.
+  - It is not a false positive by the scorer's definition, because the case is vulnerable in another category, but the traversal finding itself is spurious and on an application scan it would be a false path-traversal report. Tracked as D-55 / BL-35, queue item 16, ADR first.
+  - ADR-050 predicted, before the run, up to 5 more true positives, none lost, 0 false positives and wrong_family 0. All held except wrong_family.
+
+What ADR-050 changed: the scanner now also sends, once per scan and to every parameter, the command-injection payload "; echo JNSRY_$((A*B))" with random A and B, and the output-region oracle accepts that payload only when the standard-output region holds the product, which the payload text does not contain. The five cases pass the input unchanged into sh -c "ping -c1 <input>" on a container without ping, so no earlier payload printed anything. The older payloads, oracles, grades and confirmers are unchanged.
+
+Reported as: a precision-neutral oracle addition for one servlet shape, not a new detection class.
+
+Remaining DAST-applicable false negatives, 90: 78 path traversal (unchanged, low ceiling); 8 skipped by the harness by design (7 header_any, 1 out_of_scope_uri); 4 silent securecookie cases whose input helper returns the constant "bar" (a passive Set-Cookie audit would be a separate capability).
+
+Does not claim:
+  - A general capability gain. The change is +5 across three cmdi categories, all one servlet shape.
+  - Repeatability. One run at 85f61a2. The two runs on this host (a8b26be and 85f61a2) agree on every finding except the 5 added and the one spurious traversal finding above, which is a consistency check between two commits, not a repeatability measurement.
+  - A false-positive rate outside this corpus, or that a real application behaves like the benchmark servlets.
+  - An explanation of why "; cat /etc/passwd" printed nothing on the same servlet while "; echo X" printed. It is still unexplained.
+  - The 0.001 margin over the gate threshold as headroom: the gate is a regression catch, not a target.
+
+Supersedes:
+  - Amendment 34 as the current headline. Amendment 34 remains the historical record at a8b26be.
+  - The README figures (1,061 TP, 95 FN, F1 0.957, and the a8b26be run description).
+
+Files referenced:
+  - benchmark/track_a/runs/20261202T074038Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendments 30 to 34.
+  - docs/decisions/ADR-050-cmdi-computed-echo-payload.md - the decision, its prediction and its measurement.
+  - tests/unit/test_cmdi_echo_arith.py - the unit tests of the change.
+  - benchmark/track_a/runs/20261201T121855Z-janissary-r1/ - Amendment 34 run, unchanged.
 
 
 ## Repeatability (Stage 1)

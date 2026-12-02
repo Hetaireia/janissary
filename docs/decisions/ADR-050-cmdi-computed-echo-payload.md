@@ -1,6 +1,6 @@
 # ADR-050 -- A computed-echo payload for command injection (D-50)
 
-**Status:** Accepted (2026-12-02); measurement pending (Track A run recorded in a later amendment)
+**Status:** Accepted (2026-12-02); measured 2026-12-02 (BENCHMARK.md Amendment 35)
 **Defects:** D-50 / BL-30 (five silent command-injection cases print nothing for any payload the scanner sends)
 **Related:** ADR-049 (the other silent cases of the same list), ADR-035 (shared oracle driver), BENCHMARK.md Amendment 15 (the output-region oracle)
 
@@ -59,3 +59,7 @@ D5. A target whose shell does not evaluate `$((...))` (cmd.exe, or a shell that 
 - `src/janissary/engine/scanner.py` (the per-scan payload list)
 - `tests/unit/test_cmdi_echo_arith.py`
 - `tests/unit/test_output_region_gate.py`
+
+## Measurement (2026-12-02)
+
+One Track A run at 85f61a2 (documents only since the code commit ce663f3), recorded in BENCHMARK.md Amendment 35: DAST-applicable TP 1,066, FP 0, FN 90, F1 0.959 (from 1,061, 0, 95, 0.957); supported classes 0.994. All five predicted cases were gained as command_output (BenchmarkTest00303, 01286, 01441, 02251, 02429; cmdi-00 +1, cmdi-01 +2, cmdi-02 +2), none stayed silent, none lost a finding, no finding landed on a non-vulnerable case. The prediction (up to 5 more true positives, none lost, 0 false positives) held. The prediction of wrong_family 0 did not: wrong_family is 1, BenchmarkTest00485, a pathtraver_normalization_oracle finding that the recorded responses show to be a coincidence on a page printing a number from 0 to 99, in an oracle this ADR does not touch (D-55 / BL-35). Not claimed: repeatability (one run), any effect outside the benchmark's servlet shape, or an explanation of why a cat of /etc/passwd printed nothing on the same servlet.

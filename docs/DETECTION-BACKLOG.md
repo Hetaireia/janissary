@@ -165,7 +165,7 @@ Refs: D-49; ADR-049; ADR-047; src/janissary/detection/analyzer.py; tests/unit/te
 
 ### BL-30 -- Computed-echo command-injection payload (D-50)
 
-Status: In queue (item 15, ADR-050), code in 2026-12-02; closes on a Track A run.
+Status: Done (item 15, ADR-050), 2026-12-02. Measured in Track A run 20261202T074038Z-janissary-r1: +5 command-injection true positives, FP 0, none lost (BENCHMARK.md Amendment 35). The run also showed wrong_family 1 from another oracle (BL-35).
 
 Gap: five command-injection cases of the Benchmark (00303, 01286, 01441, 02251, 02429) run `sh -c "ping -c1 <input>"` on a container without `ping`. Injection works (`; echo X` prints X on 01286) but none of the scanner's cmdi payloads prints anything, so the output-region oracle sees no new content.
 
@@ -177,7 +177,7 @@ Refs: D-50; ADR-050; ADR-049; src/janissary/detection/analyzer.py; src/janissary
 
 ### BL-31 -- Static-asset equality oracle (D-51)
 
-Status: Queued (item 16), 2026-12-02; the ADR comes before any code (rule 4); not started.
+Status: Queued (item 17, behind item 16), 2026-12-02; the ADR comes before any code (rule 4); not started.
 
 Gap: the traversal oracles rest on existence divergence, root-clamp convergence and self-reference. None proves a read of a file whose content is known, without a system file and without writing to the target. A traversal that returns a file the target also serves publicly, byte for byte, is that proof.
 
@@ -218,6 +218,18 @@ Gap: the case records separate verified findings from candidates, but a case tha
 Needs: an explicit inconclusive verdict beside verified and no signal; inconclusive records neither a promotion nor a rejection; the schema lands first and no judge is wired to it; the 49 executed-silent cases of the pathtraver census are the first population to re-read under it. ADR; no change to scan output.
 
 Refs: D-54; src/janissary/harness/pathtraver.py; docs/pathtraver_audit_amendment.md
+
+### BL-35 -- Self-referential normalization probe stability precondition (D-55)
+
+Status: In queue (item 16), minted 2026-12-02 from the Track A run of Amendment 35; the ADR comes before any code (rule 4); not started.
+
+Gap: the self-referential normalization probe fires when the response to the known asset and the response to the self-referential path hash equal after normalisation while the canary and the baseline differ. BenchmarkTest00485, a weakrand page that prints a random number from 0 to 99, printed 95 for both responses and 57 for the canary, so the oracle reported path traversal on a page that has none. Short numbers are not normalised and the probe takes no stability check, the same weakness D-46 had in the depth-convergence oracle (closed there by ADR-040).
+
+Needs: the baseline snapshots must be stable under the oracle's own hash (baseline_is_stable of the convergence oracle) before the probe request is sent, so a changing page costs no request and cannot fire; unit tests (a stable page fires, a changing page is silent, a one-snapshot baseline is silent); the FP floor; the full suite; one Track A run. Predicted: wrong_family 1 to 0 and FP 0; true positives unchanged, to be checked, because the probe also contributes true path-traversal findings and a stability check could lose any whose pages change between requests.
+
+Open: whether the existence oracle of ADR-038 shares the weakness on pages that print a changing number; it compares a payload with a nonexistent-path variant and was not implicated in this run.
+
+Refs: D-55; D-46; ADR-040; ADR-036; src/janissary/detection/pathtraver_normalization_probe.py; src/janissary/detection/pathtraver_convergence_oracle.py
 
 ### Considered and not minted (2026-12-02)
 
