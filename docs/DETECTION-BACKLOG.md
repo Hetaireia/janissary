@@ -201,7 +201,7 @@ Refs: D-52; ADR-038; ADR-040
 
 ### BL-33 -- Emitted-versus-arrived payload assertion (D-53)
 
-Status: Candidate (Tier 1, not queued), minted 2026-12-02.
+Status: Queued as item (18) 2026-12-03; ADR-053 Accepted 2026-12-03 (client-side slice: the path handed to the client against the request line; the arrived path and the denominator rule stay open). Minted 2026-12-02.
 
 Gap: a client or proxy that collapses dot segments before the request leaves produces a silent false negative that looks like a dead sink. Common clients differ here: some normalise dot segments in a URL path by default, and query values are left alone.
 
