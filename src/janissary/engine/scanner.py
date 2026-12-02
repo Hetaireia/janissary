@@ -43,6 +43,16 @@ from janissary.detection.pathtraver_normalization_probe import (
     build_self_referential_probe,
     check_normalization_probe,
 )
+from janissary.detection.pathtraver_static_asset_oracle import (
+    MAX_DEPTH as _ASSET_MAX_DEPTH,
+)
+from janissary.detection.pathtraver_static_asset_oracle import (
+    build_asset_payload,
+    build_control_payload,
+    check_static_asset_oracle,
+    select_public_asset,
+    static_asset_candidate,
+)
 from janissary.detection.ssrf_response_oracle import check_ssrf_response_oracle
 from janissary.engine.baseline_struct import compute_arming_state
 from janissary.engine.param_carry import MAX_CARRIED, missing_param_names
@@ -971,6 +981,8 @@ class Scanner:
         self.pacer_config = cfg
 
         self._traversal_nonce = secrets.token_hex(6)
+        # ADR-052 (D-51): the public asset of the scan, fetched once on first use.
+        self._static_asset_state: tuple[bool, object] = (False, None)
         self._trustbound_nonce = "JNSRY_TB_" + secrets.token_hex(10)
         # ADR-050 (D-50): a per-scan computed-echo command-injection payload.
         # The output-region oracle accepts it only when the shell printed the
@@ -1277,6 +1289,52 @@ class Scanner:
             sink_of=sink_of,
             delivered_in="a request header",
         )
+
+    def _origin_fetch(self, path: str) -> dict | None:
+        """GET one path at the origin root for the static-asset oracle (ADR-052)."""
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(self.target)
+        url = f"{parts.scheme}://{parts.netloc}{path}"
+        if self._pacer is not None:
+            self._pacer.wait()
+        start = time.perf_counter()
+        try:
+            r = self.session.get(
+                url,
+                headers=self._headers(),
+                timeout=self.timeout,
+                allow_redirects=False,
+                proxies=self.proxies,
+            )
+        except requests.RequestException:
+            if self._pacer is not None:
+                self._pacer.record(None, time.perf_counter() - start)
+            return None
+        if self._pacer is not None:
+            self._pacer.record(r.status_code, time.perf_counter() - start)
+        return {
+            "status_code": r.status_code,
+            "body": r.text or "",
+            "content_type": (r.headers or {}).get("content-type", ""),
+        }
+
+    def _public_asset(self, summary):
+        """The public asset of this scan, or None. Fetched once (ADR-052 D1)."""
+        done, asset = self._static_asset_state
+        if done:
+            return asset
+
+        def counted(path: str) -> dict | None:
+            # D-7 audit: MEASURED -- one per public-asset fetch
+            summary.requests_measured += 1
+            return self._origin_fetch(path)
+
+        asset = select_public_asset(
+            counted, f"/janissary_noexist_{self._traversal_nonce}"
+        )
+        self._static_asset_state = (True, asset)
+        return asset
 
     def _paced_request(
         self, url: str, param: str, value: str
@@ -3054,6 +3112,120 @@ class Scanner:
                                         f"{finding.finding_type} "
                                         f"| {finding.detail[:80]}"
                                     )
+
+                # Static-asset equality oracle (ADR-052, D-51). Runs only when
+                # the target serves a public text asset that is not a catch-all
+                # answer; otherwise it costs no request after the one-time fetch.
+                asset = self._public_asset(summary)
+                if asset is not None:
+                    for depth in range(1, _ASSET_MAX_DEPTH + 1):
+                        asset_payload = build_asset_payload(asset.path, depth)
+                        try:
+                            r_asset = self._paced_request(
+                                self.target, param, asset_payload
+                            )
+                        except requests.RequestException:
+                            r_asset = None
+                        # D-7 audit: MEASURED -- one per static-asset depth request
+                        summary.requests_measured += 1
+                        if r_asset is None:
+                            continue
+                        asset_resp = {
+                            "status_code": r_asset.status_code,
+                            "body": r_asset.text or "",
+                        }
+                        if not static_asset_candidate(
+                            payload=asset_payload,
+                            asset=asset,
+                            response=asset_resp,
+                            baseline_bodies=baseline_bodies,
+                            canary_response=canary_dict,
+                        ):
+                            continue
+                        control_payload = build_control_payload(
+                            asset.path, depth, self._traversal_nonce
+                        )
+                        try:
+                            r_ctl = self._paced_request(
+                                self.target, param, control_payload
+                            )
+                        except requests.RequestException:
+                            r_ctl = None
+                        # D-7 audit: MEASURED -- one control request after a candidate
+                        summary.requests_measured += 1
+                        try:
+                            r_rep = self._paced_request(
+                                self.target, param, asset_payload
+                            )
+                        except requests.RequestException:
+                            r_rep = None
+                        # D-7 audit: MEASURED -- one repeat request after a candidate
+                        summary.requests_measured += 1
+                        if not check_static_asset_oracle(
+                            payload=asset_payload,
+                            asset=asset,
+                            response=asset_resp,
+                            baseline_bodies=baseline_bodies,
+                            canary_response=canary_dict,
+                            control_response=(
+                                None
+                                if r_ctl is None
+                                else {
+                                    "status_code": r_ctl.status_code,
+                                    "body": r_ctl.text or "",
+                                }
+                            ),
+                            repeat_response=(
+                                None
+                                if r_rep is None
+                                else {
+                                    "status_code": r_rep.status_code,
+                                    "body": r_rep.text or "",
+                                }
+                            ),
+                        ):
+                            continue
+                        asset_req = getattr(r_asset, "request", None)
+                        candidate = CandidateFinding(
+                            param=param,
+                            payload_name="traversal_static_asset_probe",
+                            payload_value=asset_payload,
+                            category="traversal",
+                            severity="critical",
+                            finding_type="pathtraver_static_asset_oracle",
+                            detail=(
+                                f"The parameter returned the public file {asset.path} "
+                                f"byte for byte ({len(asset.body)} chars) at depth "
+                                f"{depth}; a read of a public file proves the "
+                                "directory boundary is crossed, not that private "
+                                "files are readable"
+                            ),
+                            response_status=r_asset.status_code,
+                            response_length=len(r_asset.text or ""),
+                            response_time=0.0,
+                            response_content_type=(
+                                (getattr(r_asset, "headers", None) or {}).get(
+                                    "content-type", ""
+                                )
+                            ),
+                            url=getattr(asset_req, "url", None) or self.target,
+                            method=self.method,
+                            raw_request=serialize_request(asset_req),
+                            raw_response=serialize_response(r_asset),
+                            oracle_mechanism="static_asset_equality",
+                        )
+                        result = _ENGINE.verify(candidate)
+                        if isinstance(result, VerifiedFinding):
+                            finding = _to_scan_finding(result)
+                            summary.record(finding)
+                            if not quiet:
+                                _say(
+                                    f"  [{param}] {finding.payload_name} -> "
+                                    f"{finding.severity.upper()}: "
+                                    f"{finding.finding_type} "
+                                    f"| {finding.detail[:80]}"
+                                )
+                        break
 
                 # Group findings by root cause so the summary reports bugs,
             # not raw evidence rows.

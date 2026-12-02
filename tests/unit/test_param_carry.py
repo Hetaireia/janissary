@@ -105,7 +105,10 @@ def _serve(kind):
             if length:
                 self.rfile.read(length)
             query = urlparse(self.path).query
-            log.append(query)
+            # ADR-052: the static-asset oracle fetches /robots.txt and the like
+            # at the origin root; only requests to the scanned endpoint are logged.
+            if urlparse(self.path).path.startswith("/t/"):
+                log.append(query)
             has = NAME in parse_qs(query, keep_blank_values=True)
             if kind == "always_error" or not has:
                 body = ERROR

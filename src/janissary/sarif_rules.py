@@ -131,6 +131,13 @@ _SPECS: list[tuple[str, str, str, tuple[int, ...], str]] = [
     ),
     (
         "traversal",
+        "pathtraver_static_asset_oracle",
+        "Path Traversal (public static asset read)",
+        (22,),
+        "critical",
+    ),
+    (
+        "traversal",
         "pathtraver_normalization_oracle",
         "Path Traversal (self-referential normalization)",
         (22,),

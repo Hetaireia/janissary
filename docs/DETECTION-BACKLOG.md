@@ -177,7 +177,7 @@ Refs: D-50; ADR-050; ADR-049; src/janissary/detection/analyzer.py; src/janissary
 
 ### BL-31 -- Static-asset equality oracle (D-51)
 
-Status: In queue (item 17), 2026-12-02; ADR-052 Accepted 2026-12-02; the code is not started.
+Status: In queue (item 17), 2026-12-02; ADR-052 Accepted 2026-12-02; the code is committed and the Track A precision check is pending.
 
 Gap: the traversal oracles rest on existence divergence, root-clamp convergence and self-reference. None proves a read of a file whose content is known, without a system file and without writing to the target. A traversal that returns a file the target also serves publicly, byte for byte, is that proof.
 

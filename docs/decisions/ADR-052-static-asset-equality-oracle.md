@@ -1,6 +1,6 @@
 # ADR-052 -- Static-asset equality oracle for path traversal (D-51)
 
-**Status:** Accepted (2026-12-02); code not yet written, not yet measured
+**Status:** Accepted (2026-12-02); code written 2026-12-02; not yet measured (Track A run pending)
 **Defects:** D-51 / BL-31 (no traversal oracle proves a read of a file whose content is known without a system file and without writing to the target)
 **Related:** ADR-036 (the traversal oracles), ADR-038 (existence), ADR-040 and ADR-051 (baseline stability), ADR-042 and the D-9 floor (SPA catch-all shells), ADR-048 (negative control for path probes)
 
@@ -49,6 +49,12 @@ D5. **Unchanged:** every other oracle, `derive_depth_variants`, the existence or
 
 - On the benchmark container the oracle does not run: the four fixed paths either are not served or fail the control, so no traversal request is added. Track A TP 1066, FP 0, FN 90 unchanged, wrong_family 0, and no change in requests. This is to be checked on the run (the manifest does not count requests per oracle; the check is that no `pathtraver_static_asset_oracle` finding appears and the findings file differs by nothing from Amendment 36). If the container does serve one of the four files and the oracle fires on a vulnerable servlet, that is a measured gain to report, not an expectation; a finding on a non-vulnerable case reverses the change.
 - Track A therefore cannot show the oracle's value. The evidence is the unit tests and the floor. The gain is for real targets and is not claimed.
+
+## Implementation notes (2026-12-02)
+
+- `pathtraver_static_asset_oracle.py` holds the pure functions (`select_public_asset`, the two payload builders, `static_asset_candidate`, `check_static_asset_oracle`); the scanner fetches the asset once per scan (`_public_asset`, `_origin_fetch`) and sends the depth requests inside the traversal block, after the convergence oracle. Asset fetches are not pacer-exempt and are counted in `requests_measured`.
+- The floor is built as scanner-level tests over fake sessions (`tests/integration/test_scanner_static_asset.py`), not as loopback servers: an SPA catch-all shell, an echo shell, a fixed page, a page whose baseline already equals the asset, a host that answers every `.txt` name with the asset, and a host with no public asset are all silent; a file reader that crosses a directory boundary fires once at depth 2. The five separate SPA shells of the D-9 slice differ only in markup and all fail at the asset-selection step in the same way; they were not duplicated here.
+- `tests/unit/test_param_carry.py` logged every request to its server; it now logs only requests to the scanned endpoint, because the asset fetch goes to the origin root and is not a scanned request.
 
 ## Gate
 
