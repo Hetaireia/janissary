@@ -32,17 +32,20 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness d270540, janissary 7.11.8, Amendment 37,
+> **Current headline (harness efa7bea, janissary 7.11.8, Amendment 38,
 > 2026-12-03):** DAST-applicable F1 **0.959** (TP 1066, FP 0, FN 90,
 > TN 1102; P 1.000, R 0.922); full-corpus F1 **0.859** (TP 1066, FP 0,
 > FN 349, TN 1325); supported-classes F1 **0.994**. Single complete
 > corpus run, baseline-only, native Windows, runner exit 0.
-> wrong_family 0. Every finding is identical to Amendment 36: the new
-> static-asset oracle (ADR-052) did not run, because the benchmark
-> container serves none of the four public files it looks for. Source
-> run: `benchmark/track_a/runs/20261202T125557Z-janissary-r1` (committed).
+> wrong_family 0. Every finding is identical to Amendment 37. The new
+> request-path assertion (ADR-053) checked 132,333 requests and found
+> none altered. Source run:
+> `benchmark/track_a/runs/20261202T142454Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 37 (harness d270540, v7.11.8, 2026-12-03): DAST-applicable
+> F1 0.959 (TP 1066, FP 0, FN 90), wrong_family 0; source run
+> `benchmark/track_a/runs/20261202T125557Z-janissary-r1` (committed).
 > Amendment 36 (harness 4f22006, v7.11.8, 2026-12-02): DAST-applicable
 > F1 0.959 (TP 1066, FP 0, FN 90), wrong_family 0; source run
 > `benchmark/track_a/runs/20261202T095641Z-janissary-r1` (committed).
@@ -69,7 +72,7 @@
 > `benchmark/track_a/runs/20261112T180530Z-janissary-r1` (committed).
 >
 > **Gate status.** The pre-registration gate is `--min-f1 0.92`. The
-> current headline clears it (F1 0.959), as did Amendments 36 (0.959), 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
+> current headline clears it (F1 0.959), as did Amendments 37 (0.959), 36 (0.959), 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
 > 30 (0.938) and 29 (0.922). The v7.11.0
 > baseline (0.913) and the historical v7.3.0 baseline (0.903 mean, three
 > runs) did not; both versions required the recovery protocol to clear
@@ -2763,6 +2766,53 @@ Files referenced:
   - docs/decisions/ADR-052-static-asset-equality-oracle.md - the decision, its prediction and its measurement.
   - tests/unit/test_pathtraver_static_asset_oracle.py and tests/integration/test_scanner_static_asset.py - the tests of the change.
   - benchmark/track_a/runs/20261202T095641Z-janissary-r1/ - Amendment 36 run, unchanged.
+
+### Amendment 38 -- 2026-12-03 -- Emitted-versus-intended request path assertion (ADR-053); guard check; DAST-applicable F1 0.959; wrong_family 0
+
+One Track A run at harness commit efa7bea, which contains ADR-053: with a case directory set, every request sent through the scanner's verb dispatcher is compared after the response arrives, the path handed to the HTTP client against the path on the request line, and any difference is counted and written. efa7bea is the code commit itself; the run script checked that HEAD was origin/main and contained it, that nothing under src, tests, benchmark or pyproject.toml differed from it, and that the tree was clean.
+
+Environment:
+  - Host: the same native Windows machine as Amendments 33 to 37, Python 3.14.7. Host and Python are unchanged; the commit is the only change.
+  - Tool: janissary 7.11.8 from the repository checkout at efa7bea, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, a fresh container started for the run (the previous container was removed first). The readiness check was HTTP 200 on the ldapi probe and port 10389 open.
+  - Harness commit: efa7bea
+  - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 37
+
+Launch command, from the repository root (the default tools.env next to the runner):
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv
+
+Result on benchmark/track_a/runs/20261202T142454Z-janissary-r1 (49.3 minutes, started 14:24:55 UTC, finished 15:14:11 UTC, runner exit code 0):
+
+  DAST-APPLICABLE   TP 1066  FP 0  FN  90  TN 1102  P 1.000  R 0.922  F1 0.959
+  FULL CORPUS       TP 1066  FP 0  FN 349  TN 1325  P 1.000  R 0.753  F1 0.859
+  SUPPORTED-CLASSES TP 1011  FP 0  FN  12  TN  967  P 1.000  R 0.988  F1 0.994
+
+  Findings 2,165 (2,165 in Amendment 37). out_of_scope 738. wrong_family 0. orphan 0. The runner reported 28 safe-case aborts (rc 2, expected, not failures), as in earlier runs.
+
+Assertion: 2,647 per-case status files (2,740 cases less the 93 in skipped.jsonl), 132,333 requests checked, 0 altered, 0 write failures, no reasons recorded.
+
+Against Amendment 37: every DAST-applicable category is identical in TP, FP and FN; a comparison of the (case, finding type) pairs of the two runs gives 2,165 in each, 0 gained, 0 lost, 0 normalization-oracle findings. FP 0.
+
+ADR-053 predicted, before the run, zero altered requests by construction (Track A never puts a payload in a URL path) and no change in scores or findings. Both held. The run took 49.3 minutes against 47.2 for Amendment 37 and 47.8 for Amendment 36. A single run cannot separate the cost of the check, which is one string comparison per request after the response, from run-to-run variation, so this amendment makes no claim about its cost.
+
+Reported as: a guard check that found nothing. Because no Track A payload travels in a URL path, a count of zero was certain in advance and is not evidence that the assertion detects anything; its evidence is its unit tests, including the one that runs it against the installed HTTP client and a local socket, and the scanner-level tests. The check did run on every scanned case.
+
+Does not claim:
+  - That client-side path rewriting explains why some path-traversal cases execute and stay silent. It cannot: those payloads travel in a body, a cookie, a header or a parameter name. The path that arrived at the server (a proxy or the server rewriting it) is not observed and stays open.
+  - That targets with path-position payloads are free of rewriting. Track A has none.
+  - Requests made outside the verb dispatcher (origin asset fetches, recon and WAF probes) are not checked.
+  - Repeatability. One run at efa7bea.
+
+Supersedes:
+  - Amendment 37 as the current headline. Amendment 37 remains the historical record at d270540.
+  - The README description of the d270540 run.
+
+Files referenced:
+  - benchmark/track_a/runs/20261202T142454Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendment 37. The per-case status files are in the untracked case_raw directory and are not committed.
+  - docs/decisions/ADR-053-emitted-path-assertion.md - the decision, its prediction and its measurement.
+  - tests/unit/test_wire_assertion.py and tests/integration/test_scanner_wire_assertion.py - the tests of the change.
+  - benchmark/track_a/runs/20261202T125557Z-janissary-r1/ - Amendment 37 run, unchanged.
 
 
 ## Repeatability (Stage 1)

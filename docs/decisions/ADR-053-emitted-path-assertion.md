@@ -55,6 +55,10 @@ One module, `src/janissary/harness/wire_assertion.py` (pure functions `check_emi
 - The full suite, ruff and hooks clean; CI and Benchmark Gate green.
 - One Track A run, then a BENCHMARK.md amendment with the counts and any disagreement with the prediction.
 
+## Measurement (2026-12-03)
+
+Track A at efa7bea (BENCHMARK.md, Amendment 38; run 20261202T142454Z-janissary-r1): 2,647 per-case status files (2,740 cases less 93 skipped), 132,333 requests checked, 0 altered, 0 write failures. Scores and findings are identical to Amendment 37 (DAST-applicable TP 1066, FP 0, FN 90, F1 0.959; 2,165 pairs in both runs, none gained or lost; wrong_family 0). The prediction held. As stated above, the zero was certain by construction and does not bear on the silent path-traversal cases. The run took 49.3 minutes against 47.2 and 47.8 in the two previous runs; one run cannot attribute that difference. Still open: the path that arrived at the server, requests outside the verb dispatcher, and any rule for leaving altered cases out of the recall denominator.
+
 ## Alternatives considered
 
 - **Send raw request lines (a custom adapter or sockets).** Removes the problem instead of detecting it, and is the right fix if a defect is found. It is a larger change to every request path and is not justified while the count is expected to be zero.
