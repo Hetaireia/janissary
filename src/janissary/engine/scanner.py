@@ -39,6 +39,17 @@ from janissary.detection.pathtraver_convergence_oracle import (
     check_convergence_oracle,
     derive_depth_variants,
 )
+from janissary.detection.pathtraver_echo_empty_oracle import (
+    MECHANISM as ECHO_EMPTY_MECHANISM,
+)
+from janissary.detection.pathtraver_echo_empty_oracle import (
+    Reply,
+    build_missing_path,
+    build_respelling,
+    check_echo_empty_confirmation,
+    echo_empty_trigger,
+    finding_for,
+)
 from janissary.detection.pathtraver_normalization_probe import (
     build_self_referential_probe,
     check_normalization_probe,
@@ -2156,6 +2167,83 @@ class Scanner:
                 finding_count=finding_count,
             )
 
+    def _echo_empty_probe(
+        self,
+        *,
+        param: str,
+        baseline,
+        exists_snap,
+        missing_snap,
+        payload_exists: str,
+        payload_missing: str,
+        summary,
+        quiet: bool,
+    ) -> None:
+        """ADR-054: confirm a path echo against an empty body with two probes."""
+        exists = Reply(exists_snap.status, exists_snap.content_type, exists_snap.body)
+        missing = Reply(
+            missing_snap.status, missing_snap.content_type, missing_snap.body
+        )
+        if not echo_empty_trigger(
+            exists,
+            missing,
+            payload_exists,
+            payload_missing,
+            [s.body for s in baseline.snapshots],
+        ):
+            return
+        respelled = build_respelling(payload_exists)
+        missing_alt = build_missing_path(payload_exists, self._traversal_nonce)
+        if respelled is None or missing_alt is None:
+            return
+        replies = []
+        last_response = None
+        for value in (respelled, missing_alt):
+            try:
+                response = self._paced_request(self.target, param, value)
+            except requests.RequestException:
+                return
+            # D-7 audit: MEASURED -- one per echo/empty confirmation request
+            summary.requests_measured += 1
+            if response is None:
+                return
+            snap = ResponseSnapshot.from_response(response, normalizer=self.normalizer)
+            replies.append(Reply(snap.status, snap.content_type, snap.body))
+            last_response = response
+        if not check_echo_empty_confirmation(replies[0], replies[1], exists, respelled):
+            return
+        found = finding_for(payload_exists)
+        req_obj = getattr(last_response, "request", None)
+        candidate = CandidateFinding(
+            param=param,
+            payload_name="traversal_echo_empty_probe",
+            payload_value=missing_alt,
+            category="traversal",
+            severity=found["severity"],
+            finding_type=found["type"],
+            detail=found["detail"],
+            response_status=last_response.status_code,
+            response_length=len(last_response.text or ""),
+            response_time=missing_snap.elapsed,
+            response_content_type=missing_snap.content_type,
+            url=getattr(req_obj, "url", None) or self.target,
+            method=self.method,
+            raw_request=serialize_request(req_obj),
+            raw_response=serialize_response(last_response),
+            oracle_mechanism=ECHO_EMPTY_MECHANISM,
+        )
+        result = _ENGINE.verify(candidate)
+        if not isinstance(result, VerifiedFinding):
+            return
+        finding = _to_scan_finding(result)
+        summary.record(finding)
+        if not quiet:
+            _say(
+                f"  [{param}] {finding.payload_name} -> "
+                f"{finding.severity.upper()}: {finding.finding_type} "
+                f"| {finding.detail[:80]}"
+            )
+
     def _write_wire_assertion_status(self) -> None:
         """Write wire_assertion_status.json (ADR-053). Never raises."""
         if self._wire_log is None or self._record_case_dir is None:
@@ -2995,6 +3083,20 @@ class Scanner:
                                 f"{finding.finding_type} "
                                 f"| {finding.detail[:80]}"
                             )
+
+                # ADR-054: path echo versus empty body, only when the phrase
+                # and not-found signals above stayed silent.
+                if r2 is not None and not oracle:
+                    self._echo_empty_probe(
+                        param=param,
+                        baseline=baseline,
+                        exists_snap=traversal_snap,
+                        missing_snap=snap2,
+                        payload_exists=traversal_snap_payload,
+                        payload_missing=noexist_path,
+                        summary=summary,
+                        quiet=quiet,
+                    )
 
                 # ADR-036 Phase 5: the two independent traversal oracles.
                 # Both are additive: they run after the existence oracle

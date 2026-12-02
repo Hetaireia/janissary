@@ -58,6 +58,15 @@ On Track A at most 17 findings are gained, all on cases of shapes 2 and 3 above,
 - The full suite, ruff and hooks clean; CI and Benchmark Gate green.
 - One Track A run, then a BENCHMARK.md amendment with the counts and any disagreement with the prediction.
 
+## Amendment 1 (2026-12-03, at implementation)
+
+Two changes to the design above, both found while writing the tests and neither measured on the target yet.
+
+1. **The baseline need not be non-empty.** Condition 4 required a non-empty first baseline snapshot. The recorded cases keep no baseline body, so it could not be checked, and it would silence the very sink this ADR targets whenever the page's default value names a missing file (a read sink is then blank at baseline). The confirmations already cover a page that is blank for other reasons, so the condition is dropped. The baseline must still be stable under the oracle hash and must exist.
+2. **The second missing path has the length of the existing path.** The confirmation used `janissary_<nonce>`, which is longer than the file name it replaces, so a page with a length limit between the two lengths would pass: it echoes the respelling and blanks the long missing name. The second missing path is now a random hex name of the same length as the last segment of the existing path (`../../../etc/passwd` gives a six-character name), so a length limit cannot tell the two apart. The respelling adds two characters; a limit between the two lengths silences the finding, which is the safe direction.
+
+Tests added for both: a page blank at baseline can trigger; a length-limited page stays silent.
+
 ## Alternatives considered
 
 - **Fire on the trigger alone.** Cheaper, but a page that blanks for unknown input would be reported. The confirmations cost two requests only when the trigger holds.

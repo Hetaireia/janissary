@@ -233,7 +233,7 @@ Refs: D-55; D-46; ADR-040; ADR-036; src/janissary/detection/pathtraver_normaliza
 
 ### BL-44 -- Path-echo versus empty-body existence signal (D-64)
 
-Status: Queued as item (19) 2026-12-03; ADR-054 Accepted 2026-12-03. Minted 2026-12-03 from the Amendment 38 run records.
+Status: Queued as item (19) 2026-12-03; ADR-054 Accepted and the code committed 2026-12-03, Track A run pending. Minted 2026-12-03 from the Amendment 38 run records.
 
 Gap: 49 path-traversal cases execute and stay silent. 32 are write sinks that echo the path and nothing else (the probe bodies differ by exactly the suffix length); 17 print the sent path for the existing file and return an empty body for the missing one (10 read sinks, 7 write sinks). The 120 non-vulnerable cases answer both probes with equal-length bodies. No existing signal reads an empty body: the phrase signal needs the application's own sentences and the not-found signal needs a platform error naming the probe.
 
