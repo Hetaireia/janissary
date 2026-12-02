@@ -942,9 +942,16 @@ class Scanner:
         self._recorder = None
         self._probe_evidence_recorder = None
         self._last_auth_retry_evidence = None
+        self._wire_log = None
         if record_case_dir is not None:
             from janissary.harness.pathtraver import PathtraverRecorder
             from janissary.harness.probe_evidence import ProbeEvidenceRecorder
+            from janissary.harness.wire_assertion import WireAssertionLog
+
+            self._wire_log = WireAssertionLog(
+                case_id=record_case_dir.name,
+                raw_path=record_case_dir / "wire_assertion.jsonl",
+            )
 
             self._recorder = PathtraverRecorder(
                 case_id=record_case_dir.name,
@@ -1146,6 +1153,11 @@ class Scanner:
         """
         url = self._with_carried(url)
         v = verb or self.method
+        response = self._dispatch_verb(v, url, **kwargs)
+        self._observe_emission(url, v, response)
+        return response
+
+    def _dispatch_verb(self, v: str, url: str, **kwargs) -> requests.Response | None:
         if v == "GET":
             return self.session.get(url, **kwargs)
         if v == "POST":
@@ -1161,6 +1173,20 @@ class Scanner:
         if v == "OPTIONS":
             return self.session.options(url, **kwargs)
         return self.session.request(v, url, **kwargs)
+
+    def _observe_emission(self, url: str, verb: str, response) -> None:
+        """ADR-053: compare the path sent with the path meant. Never raises."""
+        log = self._wire_log
+        if log is None or response is None:
+            return
+        try:
+            target = response.request.path_url
+        except Exception:
+            return
+        if not isinstance(target, str):
+            return
+        with contextlib.suppress(Exception):
+            log.observe(url, target, method=verb)
 
     def _request(
         self, url: str, param: str, value: str, allow_redirects: bool = False
@@ -2130,6 +2156,20 @@ class Scanner:
                 finding_count=finding_count,
             )
 
+    def _write_wire_assertion_status(self) -> None:
+        """Write wire_assertion_status.json (ADR-053). Never raises."""
+        if self._wire_log is None or self._record_case_dir is None:
+            return
+        try:
+            import json as _json
+
+            (self._record_case_dir / "wire_assertion_status.json").write_text(
+                _json.dumps(self._wire_log.status(), sort_keys=True),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+
     def _write_probe_evidence_status(self) -> None:
         """Write probe_evidence_status.json. Never raises."""
         if self._probe_evidence_recorder is None or self._record_case_dir is None:
@@ -2199,6 +2239,7 @@ class Scanner:
             summary.abort_reason = reason
             self._write_recording_status()
             self._write_probe_evidence_status()
+            self._write_wire_assertion_status()
             return summary
 
         # WAF detection runs before any payload is sent.
@@ -3246,5 +3287,6 @@ class Scanner:
 
         self._write_recording_status()
         self._write_probe_evidence_status()
+        self._write_wire_assertion_status()
 
         return summary

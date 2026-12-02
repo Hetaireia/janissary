@@ -43,6 +43,10 @@ An altered request is a harness or client defect, never a finding about the targ
 
 On Track A zero requests are altered: the scanned URLs are fixed servlet paths without dot segments and no payload travels in the path. That is true by construction, so the run is a guard check and says nothing about why some path-traversal cases execute and stay silent: a client-side rewrite cannot be their cause when the payload is in the body, a cookie or a header, and a server-side rewrite is the open limit above. The value of this change is for targets that take the payload in the path or carry a path in the target URL, and as a test that fails if the client library changes. Scores, findings and run time are unchanged by construction (a pure comparison after the response). A nonzero count would be a defect found, and the reasons list names which kind.
 
+## Implementation notes (2026-12-03)
+
+One module, `src/janissary/harness/wire_assertion.py` (pure functions `check_emission`, `intended_path`, `emitted_path` and the per-case `WireAssertionLog`). The scanner's `_send` now calls a separate verb dispatcher and then `_observe_emission`, which reads `response.request.path_url` and never raises. The log exists only when a case directory is set. The status file is written beside the existing recording status files, on the normal and the early-abort return paths.
+
 ## Gate
 
 - Unit tests: a quoted traversal payload is not altered; a collapsed `../` run, a removed `./` and a bare `..` are flagged as `dot_segments_removed`; decoded-but-kept dots, hex-case differences, double slashes, query strings and an empty path are not altered; another difference is `path_differs`; the log counts every request and writes only altered ones; a write failure is counted and not raised.
