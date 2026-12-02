@@ -175,6 +175,59 @@ Open: why `; cat /etc/passwd` printed nothing on the same servlet is not explain
 
 Refs: D-50; ADR-050; ADR-049; src/janissary/detection/analyzer.py; src/janissary/engine/scanner.py; tests/unit/test_cmdi_echo_arith.py
 
+### BL-31 -- Static-asset equality oracle (D-51)
+
+Status: Queued (item 16), 2026-12-02; the ADR comes before any code (rule 4); not started.
+
+Gap: the traversal oracles rest on existence divergence, root-clamp convergence and self-reference. None proves a read of a file whose content is known, without a system file and without writing to the target. A traversal that returns a file the target also serves publicly, byte for byte, is that proof.
+
+Needs: one public asset fetched once per scan by its own URL (robots.txt, a favicon, or a static file the crawl found); its path sent behind the existing depth ladder; fires only when the response body equals the public body, is long enough to mean something, differs from the baseline and from a random nonexistent-path control, does not reflect the payload, and repeats on a second request. Floor: the five SPA catch-all shells (every path returns the same shell, so the control equals the asset and the oracle must stay silent) and an echo shell; full suite; one Track A run.
+
+Predicted Track A effect: no change in true positives and FP 0. It still has to be checked, not assumed, that the benchmark serves no public file under the servlets' traversal root. The gain is for real targets and cannot be measured on Track A.
+
+Open: whether a host that answers by Accept header with different shells needs its own floor case.
+
+Refs: D-51; ADR-038; ADR-040; ADR-042; src/janissary/detection/pathtraver_convergence_oracle.py; benchmark/fp_floor/spa_catchall/app.py
+
+### BL-32 -- Write-then-read marker oracle (D-52)
+
+Status: Candidate (Tier 1, not queued), minted 2026-12-02.
+
+Gap: where a parameter sits in front of a directory the application can write to, a marker the scanner planted itself is a stronger read proof than any host file, and works on hardened containers.
+
+Needs: opt-in behind an explicit flag, because it writes to the target; upload-endpoint discovery, which does not exist yet; a per-scan marker file named for the scan, never overwriting an existing name; a baseline read by plain path that must return the marker (a miss is a skip, not a failure); the traversal read must return the marker once and repeat; removal in a finally block, also on timeout, with orphaned paths logged for the operator; a response served through a cache (Age, X-Cache or similar headers) is marked cache-shadowed and not confirmed; multipart-only endpoints are planted through the real form. ADR; slice and floor.
+
+Refs: D-52; ADR-038; ADR-040
+
+### BL-33 -- Emitted-versus-arrived payload assertion (D-53)
+
+Status: Candidate (Tier 1, not queued), minted 2026-12-02.
+
+Gap: a client or proxy that collapses dot segments before the request leaves produces a silent false negative that looks like a dead sink. Common clients differ here: some normalise dot segments in a URL path by default, and query values are left alone.
+
+Needs: first check which requester path of the scanner can normalise a path-position payload; record the raw request line emitted and, where an access log or tap is available, the path that arrived; a mismatch is a harness defect, drops the case from the recall denominator and is reported, never counted as a target finding. Request shape (method, parameter location, path suffix) is a precondition of an oracle, not a detection signal. ADR.
+
+Refs: D-53; src/janissary/harness/probe_evidence.py; src/janissary/harness/pathtraver.py
+
+### BL-34 -- Three-valued case verdict (D-54)
+
+Status: Candidate (Tier 1, not queued), minted 2026-12-02.
+
+Gap: the case records separate verified findings from candidates, but a case that could not be judged (the oracle never ran, the target never answered, the delivery was altered) is indistinguishable from a case with no signal, which pollutes any later measurement of misses.
+
+Needs: an explicit inconclusive verdict beside verified and no signal; inconclusive records neither a promotion nor a rejection; the schema lands first and no judge is wired to it; the 49 executed-silent cases of the pathtraver census are the first population to re-read under it. ADR; no change to scan output.
+
+Refs: D-54; src/janissary/harness/pathtraver.py; docs/pathtraver_audit_amendment.md
+
+### Considered and not minted (2026-12-02)
+
+From the same review. The review found that the brief's inline citation numbers do not map to its own reference list, and that its path-traversal F1 figure, judge-variance figure and kernel-overhead figure have no source among the fetched references, so none of them is quoted here.
+
+- Model-based judge for traversal evidence. Not minted: it would add non-determinism to a pipeline whose precision rests on deterministic oracles. The one case-level paper reviewed reports no path-traversal result and a gain of one case in 21 (not significant). If it is ever built it is advisory only: it may downgrade a verdict to inconclusive or justify a candidate, never upgrade a grade, and it records the model, the prompt version and an input fingerprint on the finding. D-54 is its prerequisite.
+- Kernel-level file-open tap. Not minted: the hook is an unmerged proposal, Linux-only and grey-box, and the scanner has no grey-box mode. An audit-log fallback would need that mode first.
+- Static call-graph reachability. Not minted: source analysis, outside an HTTP scanner.
+- Symlink-chain corpus cases. Not minted: no target class in scope reads through links.
+
 ## Tier 3 addendum — 2026-11-23 (never queued)
 
 - **CSPT-as-CLI-class:** out of scope without browser/CDP. Encoding theory may inform BL-6/D-30 only.
