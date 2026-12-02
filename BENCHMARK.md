@@ -32,20 +32,21 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness 35b8b31, janissary 7.11.8, Amendment 35,
+> **Current headline (harness 4f22006, janissary 7.11.8, Amendment 36,
 > 2026-12-02):** DAST-applicable F1 **0.959** (TP 1066, FP 0, FN 90,
 > TN 1102; P 1.000, R 0.922); full-corpus F1 **0.859** (TP 1066, FP 0,
 > FN 349, TN 1325); supported-classes F1 **0.994**. Single complete
 > corpus run, baseline-only, native Windows, runner exit 0.
-> wrong_family 1 (BenchmarkTest00485, a weakrand case that also drew a
-> path-traversal finding by coincidence; D-55). The +5 true positives
-> over Amendment 34 are command-injection cases recovered by the
-> computed-echo payload (ADR-050); every other category is unchanged and
-> no case lost a finding. The gain is traced case by case in Amendment
-> 35. Source run:
-> `benchmark/track_a/runs/20261202T074038Z-janissary-r1` (committed).
+> wrong_family 0. The scores are identical to Amendment 35; the one
+> difference is that the path-traversal finding on BenchmarkTest00485,
+> a weakrand page that prints a random number, no longer appears
+> (ADR-051, D-55). Source run:
+> `benchmark/track_a/runs/20261202T095641Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 35 (harness 35b8b31, v7.11.8, 2026-12-02): DAST-applicable
+> F1 0.959 (TP 1066, FP 0, FN 90), wrong_family 1; source run
+> `benchmark/track_a/runs/20261202T074038Z-janissary-r1` (committed).
 > Amendment 34 (harness 782ec81, v7.11.8, 2026-12-02): DAST-applicable
 > F1 0.957 (TP 1061, FP 0, FN 95), wrong_family 0; source run
 > `benchmark/track_a/runs/20261201T121855Z-janissary-r1` (committed).
@@ -66,7 +67,7 @@
 > `benchmark/track_a/runs/20261112T180530Z-janissary-r1` (committed).
 >
 > **Gate status.** The pre-registration gate is `--min-f1 0.92`. The
-> current headline clears it (F1 0.959), as did Amendments 34 (0.957), 33 (0.951), 32 (0.944),
+> current headline clears it (F1 0.959), as did Amendments 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
 > 30 (0.938) and 29 (0.922). The v7.11.0
 > baseline (0.913) and the historical v7.3.0 baseline (0.903 mean, three
 > runs) did not; both versions required the recovery protocol to clear
@@ -2663,6 +2664,57 @@ Files referenced:
   - docs/decisions/ADR-050-cmdi-computed-echo-payload.md - the decision, its prediction and its measurement.
   - tests/unit/test_cmdi_echo_arith.py - the unit tests of the change.
   - benchmark/track_a/runs/20261201T121855Z-janissary-r1/ - Amendment 34 run, unchanged.
+
+### Amendment 36 -- 2026-12-02 -- Baseline-stability precondition for the normalization probe (ADR-051); DAST-applicable F1 0.959; wrong_family 0
+
+One Track A run at harness commit 4f22006, which contains ADR-051: the self-referential normalization probe is sent, and can fire, only when the baseline bodies share one normalised hash. 4f22006 is the code commit itself; the run script checked that HEAD was origin/main and contained it, that nothing under src, tests, benchmark or pyproject.toml differed from it, and that the tree was clean.
+
+Environment:
+  - Host: the same native Windows machine as Amendments 33 to 35, Python 3.14.7. Host and Python are unchanged; the commit is the only change.
+  - Tool: janissary 7.11.8 from the repository checkout at 4f22006, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, a fresh container started for the run (the previous container was removed first). The readiness check was HTTP 200 on the ldapi probe and port 10389 open.
+  - Harness commit: 4f22006
+  - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 35
+
+Launch command, from the repository root (the default tools.env next to the runner):
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv
+
+Result on benchmark/track_a/runs/20261202T095641Z-janissary-r1 (47.8 minutes, started 09:56:41 UTC, finished 10:44:30 UTC, runner exit code 0):
+
+  DAST-APPLICABLE   TP 1066  FP 0  FN  90  TN 1102  P 1.000  R 0.922  F1 0.959
+  FULL CORPUS       TP 1066  FP 0  FN 349  TN 1325  P 1.000  R 0.753  F1 0.859
+  SUPPORTED-CLASSES TP 1011  FP 0  FN  12  TN  967  P 1.000  R 0.988  F1 0.994
+
+  Findings 2,165 (2,166 in Amendment 35). out_of_scope 738. wrong_family 0. orphan 0. The runner reported 28 safe-case aborts (rc 2, expected, not failures), as in earlier runs.
+
+Against Amendment 35:
+  - Every DAST-applicable category is identical in TP, FP and FN.
+  - A comparison of the (case, finding type) pairs of the two runs: 2,166 in Amendment 35, 2,165 now; 0 gained, 1 lost. The one lost pair is the pathtraver_normalization_oracle finding on BenchmarkTest00485 (weakrand-01, a vulnerable case); that case still carries its weakrand_rng_oracle finding, which the scorer counts as its true positive.
+  - The normalization oracle fired once in Amendment 35 and zero times now. No finding landed on a non-vulnerable case: FP 0.
+
+ADR-051 predicted, before the run, wrong_family 1 to 0, FP 0 and true positives unchanged. All three held.
+
+What ADR-051 changed: the scanner builds the baseline bodies before the path-traversal probe and sends the self-referential request only when at least two baseline bodies share one normalised hash (the check ADR-040 added to the depth-convergence oracle); check_normalization_probe takes the baseline bodies as a required argument and returns False on an unstable baseline.
+
+Reported as: a precision fix for one oracle, with no change in measured recall.
+
+Does not claim:
+  - That the probe is now free of chance matches. A page that is stable at baseline and varies only for traversal payloads is not covered (ADR-051, decision 5).
+  - That the fix was proved by this run alone. The Amendment 35 finding came from chance, so one run without it is what the code predicts; the unit test with the BenchmarkTest00485 shape is the stronger evidence.
+  - A request saving. ADR-051 expected fewer probe requests on volatile pages; the run does not count requests per oracle, so it is not measured.
+  - That the probe finds traversals on real targets; on this corpus it contributed no true positive in either run.
+  - Repeatability. One run at 4f22006.
+
+Supersedes:
+  - Amendment 35 as the current headline. Amendment 35 remains the historical record at 35b8b31.
+  - The README description of the 35b8b31 run and its wrong_family note.
+
+Files referenced:
+  - benchmark/track_a/runs/20261202T095641Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendment 35.
+  - docs/decisions/ADR-051-normalization-probe-baseline-stability.md - the decision, its prediction and its measurement.
+  - tests/unit/test_pathtraver_normalization_probe.py - the unit tests of the change.
+  - benchmark/track_a/runs/20261202T074038Z-janissary-r1/ - Amendment 35 run, unchanged.
 
 
 ## Repeatability (Stage 1)

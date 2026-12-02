@@ -1,6 +1,6 @@
 # ADR-051 -- Baseline-stability precondition for the self-referential normalization probe (D-55)
 
-**Status:** Accepted (2026-12-02); not yet measured (Track A run pending)
+**Status:** Accepted (2026-12-02); measured 2026-12-02 (BENCHMARK.md Amendment 36)
 **Defects:** D-55 / BL-35 (a page that prints a changing number can make the probe fire by coincidence)
 **Related:** ADR-040 (the same precondition for the depth-convergence oracle, D-46), ADR-036 Phase 3 and ADR-037 (the probe), BENCHMARK.md Amendment 35 (disclosure of BenchmarkTest00485)
 
@@ -31,6 +31,14 @@ D5. Limit: the precondition removes volatility the baseline shows. A page that i
 - Fewer requests: one per volatile page that reaches the probe, up to about 450 per run.
 
 A lost true positive or a new false positive reverses the change.
+
+## Measurement (2026-12-02)
+
+One Track A run at 4f22006 (the ADR-051 code; documents only since), recorded in BENCHMARK.md Amendment 36 as 20261202T095641Z-janissary-r1: DAST-applicable TP 1,066, FP 0, FN 90, F1 0.959, supported classes 0.994, all identical to Amendment 35; wrong_family 1 to 0.
+
+Against the prediction: wrong_family 1 to 0 held; TP unchanged held; FP 0 held. A comparison of the (case, finding type) pairs of the two runs: 0 gained, 1 lost, the pathtraver_normalization_oracle finding on BenchmarkTest00485; that case keeps its weakrand finding, so its true positive stands. The normalization oracle fired once in the Amendment 35 run and not at all in this one, so on this corpus the probe contributed no true positive that the precondition could have lost. The request saving (up to about 450 probe requests) was not measured; the run does not count requests per oracle.
+
+One run each: the Amendment 35 finding came from chance, so its absence here is what the code predicts but is not by itself proof; the unit test with the BenchmarkTest00485 shape is. The change does not claim that the probe finds traversals on real targets.
 
 ## Gate
 
