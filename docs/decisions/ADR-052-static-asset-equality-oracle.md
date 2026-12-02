@@ -1,6 +1,6 @@
 # ADR-052 -- Static-asset equality oracle for path traversal (D-51)
 
-**Status:** Accepted (2026-12-02); code written 2026-12-02; not yet measured (Track A run pending)
+**Status:** Accepted (2026-12-02); measured 2026-12-03 (BENCHMARK.md Amendment 37)
 **Defects:** D-51 / BL-31 (no traversal oracle proves a read of a file whose content is known without a system file and without writing to the target)
 **Related:** ADR-036 (the traversal oracles), ADR-038 (existence), ADR-040 and ADR-051 (baseline stability), ADR-042 and the D-9 floor (SPA catch-all shells), ADR-048 (negative control for path probes)
 
@@ -55,6 +55,16 @@ D5. **Unchanged:** every other oracle, `derive_depth_variants`, the existence or
 - `pathtraver_static_asset_oracle.py` holds the pure functions (`select_public_asset`, the two payload builders, `static_asset_candidate`, `check_static_asset_oracle`); the scanner fetches the asset once per scan (`_public_asset`, `_origin_fetch`) and sends the depth requests inside the traversal block, after the convergence oracle. Asset fetches are not pacer-exempt and are counted in `requests_measured`.
 - The floor is built as scanner-level tests over fake sessions (`tests/integration/test_scanner_static_asset.py`), not as loopback servers: an SPA catch-all shell, an echo shell, a fixed page, a page whose baseline already equals the asset, a host that answers every `.txt` name with the asset, and a host with no public asset are all silent; a file reader that crosses a directory boundary fires once at depth 2. The five separate SPA shells of the D-9 slice differ only in markup and all fail at the asset-selection step in the same way; they were not duplicated here.
 - `tests/unit/test_param_carry.py` logged every request to its server; it now logs only requests to the scanned endpoint, because the asset fetch goes to the origin root and is not a scanned request.
+
+## Measurement (2026-12-03)
+
+One Track A run at d270540 (the ADR-052 code; nothing else changed), recorded in BENCHMARK.md Amendment 37 as 20261202T125557Z-janissary-r1: DAST-applicable TP 1,066, FP 0, FN 90, F1 0.959, wrong_family 0, all identical to Amendment 36.
+
+Against the prediction: the four public files all answered 404 (a read-only request before the run), so the oracle never ran. A comparison of the (case, finding type) pairs of the two runs: 2,165 in each, 0 gained, 0 lost, 0 static-asset findings. Scores, false positives and wrong_family held as predicted.
+
+One cost the prediction understated: the asset fetch is once per scan, and Track A scans one case at a time, so every case that reached the traversal block made up to five extra requests that all returned 404. The run took 47.2 minutes against 47.8 for Amendment 36, so no cost shows in the run time; the manifest does not count requests per oracle, so the count is not measured.
+
+Track A therefore gives no evidence about the oracle itself. Its evidence is the unit tests and the scanner-level floor (a file reader fires once at depth 2; an SPA shell, an echo shell, a fixed page, a baseline equal to the asset, a host answering every .txt name with the asset, and a host with no asset are silent). A real positive on a real target is still unmeasured.
 
 ## Gate
 

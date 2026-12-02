@@ -32,18 +32,20 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness 4f22006, janissary 7.11.8, Amendment 36,
-> 2026-12-02):** DAST-applicable F1 **0.959** (TP 1066, FP 0, FN 90,
+> **Current headline (harness d270540, janissary 7.11.8, Amendment 37,
+> 2026-12-03):** DAST-applicable F1 **0.959** (TP 1066, FP 0, FN 90,
 > TN 1102; P 1.000, R 0.922); full-corpus F1 **0.859** (TP 1066, FP 0,
 > FN 349, TN 1325); supported-classes F1 **0.994**. Single complete
 > corpus run, baseline-only, native Windows, runner exit 0.
-> wrong_family 0. The scores are identical to Amendment 35; the one
-> difference is that the path-traversal finding on BenchmarkTest00485,
-> a weakrand page that prints a random number, no longer appears
-> (ADR-051, D-55). Source run:
-> `benchmark/track_a/runs/20261202T095641Z-janissary-r1` (committed).
+> wrong_family 0. Every finding is identical to Amendment 36: the new
+> static-asset oracle (ADR-052) did not run, because the benchmark
+> container serves none of the four public files it looks for. Source
+> run: `benchmark/track_a/runs/20261202T125557Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 36 (harness 4f22006, v7.11.8, 2026-12-02): DAST-applicable
+> F1 0.959 (TP 1066, FP 0, FN 90), wrong_family 0; source run
+> `benchmark/track_a/runs/20261202T095641Z-janissary-r1` (committed).
 > Amendment 35 (harness 35b8b31, v7.11.8, 2026-12-02): DAST-applicable
 > F1 0.959 (TP 1066, FP 0, FN 90), wrong_family 1; source run
 > `benchmark/track_a/runs/20261202T074038Z-janissary-r1` (committed).
@@ -67,7 +69,7 @@
 > `benchmark/track_a/runs/20261112T180530Z-janissary-r1` (committed).
 >
 > **Gate status.** The pre-registration gate is `--min-f1 0.92`. The
-> current headline clears it (F1 0.959), as did Amendments 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
+> current headline clears it (F1 0.959), as did Amendments 36 (0.959), 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
 > 30 (0.938) and 29 (0.922). The v7.11.0
 > baseline (0.913) and the historical v7.3.0 baseline (0.903 mean, three
 > runs) did not; both versions required the recovery protocol to clear
@@ -2715,6 +2717,52 @@ Files referenced:
   - docs/decisions/ADR-051-normalization-probe-baseline-stability.md - the decision, its prediction and its measurement.
   - tests/unit/test_pathtraver_normalization_probe.py - the unit tests of the change.
   - benchmark/track_a/runs/20261202T074038Z-janissary-r1/ - Amendment 35 run, unchanged.
+
+### Amendment 37 -- 2026-12-03 -- Static-asset equality oracle (ADR-052); precision check; DAST-applicable F1 0.959; wrong_family 0
+
+One Track A run at harness commit d270540, which contains ADR-052: when the target serves a public text file that is not a catch-all answer, the scanner requests that file through each traversal parameter at depths 1 to 6 and reports a finding only on an exact body match with the controls described in the ADR. d270540 is the code commit itself; the run script checked that HEAD was origin/main and contained it, that nothing under src, tests, benchmark or pyproject.toml differed from it, and that the tree was clean.
+
+Environment:
+  - Host: the same native Windows machine as Amendments 33 to 36, Python 3.14.7. Host and Python are unchanged; the commit is the only change.
+  - Tool: janissary 7.11.8 from the repository checkout at d270540, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, a fresh container started for the run (the previous container was removed first). The readiness check was HTTP 200 on the ldapi probe and port 10389 open.
+  - Harness commit: d270540
+  - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 36
+
+Launch command, from the repository root (the default tools.env next to the runner):
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv
+
+Result on benchmark/track_a/runs/20261202T125557Z-janissary-r1 (47.2 minutes, started 12:55:57 UTC, finished 13:43:06 UTC, runner exit code 0):
+
+  DAST-APPLICABLE   TP 1066  FP 0  FN  90  TN 1102  P 1.000  R 0.922  F1 0.959
+  FULL CORPUS       TP 1066  FP 0  FN 349  TN 1325  P 1.000  R 0.753  F1 0.859
+  SUPPORTED-CLASSES TP 1011  FP 0  FN  12  TN  967  P 1.000  R 0.988  F1 0.994
+
+  Findings 2,165 (2,165 in Amendment 36). out_of_scope 738. wrong_family 0. orphan 0. The runner reported 28 safe-case aborts (rc 2, expected, not failures), as in earlier runs.
+
+Public files: a read-only request before the run showed the container answering 404 for /robots.txt, /sitemap.xml, /humans.txt and /.well-known/security.txt, so the oracle found no asset and never sent a traversal request.
+
+Against Amendment 36: every DAST-applicable category is identical in TP, FP and FN; a comparison of the (case, finding type) pairs of the two runs gives 2,165 in each, 0 gained, 0 lost, 0 static-asset findings, 0 normalization-oracle findings. FP 0.
+
+ADR-052 predicted, before the run, no change in true positives, FP 0, wrong_family 0 and no added traversal requests. All held. The prediction understated one cost: the asset fetch happens once per scan and each Track A case is its own scan, so every case that reached the traversal block made up to five extra requests that returned 404. The run took 47.2 minutes against 47.8 for Amendment 36, so no cost shows in the run time; requests per oracle are not counted, so the number is not measured.
+
+Reported as: a precision check that found no change. It is not evidence about the oracle itself.
+
+Does not claim:
+  - That the oracle detects anything. It did not run on this corpus; its evidence is its unit tests and the scanner-level floor (a file reader fires once; an SPA shell, an echo shell, a fixed page, a baseline equal to the asset, a host answering every .txt name with the asset and a host with no asset are silent).
+  - A false-positive rate on real targets. A parameter that fetches by URL or include could be reported as a read of a public file; the finding detail says that the proof is a read of a public file.
+  - Repeatability. One run at d270540.
+
+Supersedes:
+  - Amendment 36 as the current headline. Amendment 36 remains the historical record at 4f22006.
+  - The README description of the 4f22006 run.
+
+Files referenced:
+  - benchmark/track_a/runs/20261202T125557Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendment 36.
+  - docs/decisions/ADR-052-static-asset-equality-oracle.md - the decision, its prediction and its measurement.
+  - tests/unit/test_pathtraver_static_asset_oracle.py and tests/integration/test_scanner_static_asset.py - the tests of the change.
+  - benchmark/track_a/runs/20261202T095641Z-janissary-r1/ - Amendment 36 run, unchanged.
 
 
 ## Repeatability (Stage 1)

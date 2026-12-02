@@ -77,7 +77,7 @@ The full record carries the exact request and response, so the finding can be re
 
 ## Benchmark
 
-OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `4f22006` (the ADR-051 code; nothing else changed): 2,740 cases, 48 minutes, native Windows under Python 3.14.7, runner exit 0.
+OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `d270540` (the ADR-052 code; nothing else changed): 2,740 cases, 47 minutes, native Windows under Python 3.14.7, runner exit 0.
 
 <table align="center" width="100%">
 <tr>
@@ -93,14 +93,14 @@ OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicab
 | DAST-applicable | 1,066 | 0 | 90 | | 1.000 | 0.922 | **0.959** |
 | Full corpus | 1,066 | 0 | 349 | 1,325 | 1.000 | 0.753 | 0.859 |
 | Supported classes (excludes path traversal) | 1,011 | 0 | 12 | 967 | 1.000 | 0.988 | 0.994 |
-| Previous run, `35b8b31` (Amendment 35), DAST-applicable | 1,066 | 0 | 90 | | 1.000 | 0.922 | 0.959 |
+| Previous run, `4f22006` (Amendment 36), DAST-applicable | 1,066 | 0 | 90 | | 1.000 | 0.922 | 0.959 |
 
 > [!NOTE]
-> **Attribution.** The scores are identical to the previous run (`35b8b31`, Amendment 35, F1 0.959). The only difference is one finding that is gone: a path-traversal report on BenchmarkTest00485, a weakrand page that prints a random number from 0 to 99, which the self-referential probe raised by chance. The probe now requires a baseline that is stable under its own hash (ADR-051). The +5 command-injection true positives of ADR-050 are carried over from the previous run. This fits the benchmark servlets and is not a general capability jump.<br>
-> **Repeatability.** On 2026-11-30 three complete runs at `e61afd5` gave identical TP / FP / FN (1,022 / 0 / 134). The `35b8b31` and `4f22006` runs are two runs at different commits on one host: they agree on every finding except the one spurious traversal finding that ADR-051 removed, which is a consistency check, not a repeatability measurement.<br>
+> **Attribution.** Every finding is identical to the previous run (`4f22006`, Amendment 36, F1 0.959). The new static-asset check for path traversal (ADR-052) did not run on this corpus, because the benchmark container serves none of the public files it looks for, so this run is a precision check and shows no gain. The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 are carried over. This fits the benchmark servlets and is not a general capability jump.<br>
+> **Repeatability.** On 2026-11-30 three complete runs at `e61afd5` gave identical TP / FP / FN (1,022 / 0 / 134). The `4f22006` and `d270540` runs are two runs at different commits on one host and agree on every finding, which is a consistency check, not a repeatability measurement.<br>
 > **Scope.** FP 0 and wrong_family 0 on this corpus. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
 
-Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 36.
+Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 37.
 
 <a id="architecture"></a>
 
