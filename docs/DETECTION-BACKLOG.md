@@ -221,7 +221,7 @@ Refs: D-54; src/janissary/harness/pathtraver.py; docs/pathtraver_audit_amendment
 
 ### BL-35 -- Self-referential normalization probe stability precondition (D-55)
 
-Status: In queue (item 16), minted 2026-12-02 from the Track A run of Amendment 35; the ADR comes before any code (rule 4); not started.
+Status: In queue (item 16), minted 2026-12-02 from the Track A run of Amendment 35; ADR-051 Accepted and the code committed 2026-12-02; the Track A run is pending.
 
 Gap: the self-referential normalization probe fires when the response to the known asset and the response to the self-referential path hash equal after normalisation while the canary and the baseline differ. BenchmarkTest00485, a weakrand page that prints a random number from 0 to 99, printed 95 for both responses and 57 for the canary, so the oracle reported path traversal on a page that has none. Short numbers are not normalised and the probe takes no stability check, the same weakness D-46 had in the depth-convergence oracle (closed there by ADR-040).
 

@@ -6,20 +6,11 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from janissary.detection.pathtraver_normalization_probe import _compute_normalized_hash
+from janissary.detection.pathtraver_normalization_probe import (
+    _compute_normalized_hash,
+    baseline_is_stable,
+)
 from janissary.detection.pathtraver_reflection_guard import is_payload_reflected
-
-
-def baseline_is_stable(baseline_bodies: Sequence[str]) -> bool:
-    """True iff at least two baseline bodies share one normalised hash (ADR-040).
-
-    Uses the hash the oracle compares, so a page that changes on its own
-    between identical requests can never pass as converged.
-    """
-    bodies = list(baseline_bodies or ())
-    if len(bodies) < 2:
-        return False
-    return len({_compute_normalized_hash(b) for b in bodies}) == 1
 
 
 def check_convergence_oracle(

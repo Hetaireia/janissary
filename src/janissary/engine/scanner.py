@@ -2911,8 +2911,16 @@ class Scanner:
                 }
 
                 # Self-referential normalization probe (ADR-036 Phase 3).
+                # ADR-051: only on a baseline that is stable under the oracle
+                # hash, checked before the request so a volatile page costs
+                # no probe request.
+                baseline_bodies = [s.body for s in baseline.snapshots]
                 probe_payload = build_self_referential_probe(traversal_snap_payload)
-                if probe_payload is not None and baseline.snapshots:
+                if (
+                    probe_payload is not None
+                    and baseline.snapshots
+                    and baseline_is_stable(baseline_bodies)
+                ):
                     try:
                         r3 = self._paced_request(self.target, param, probe_payload)
                     except requests.RequestException:
@@ -2936,6 +2944,7 @@ class Scanner:
                                 "status_code": baseline_snap.status,
                                 "body": baseline_snap.body,
                             },
+                            baseline_bodies=baseline_bodies,
                         ):
                             probe_req = getattr(r3, "request", None)
                             candidate = CandidateFinding(
@@ -2975,7 +2984,6 @@ class Scanner:
                 # ADR-040: only on a baseline that is stable under the oracle's
                 # own hash, checked before the ladder so a volatile page costs
                 # no requests.
-                baseline_bodies = [s.body for s in baseline.snapshots]
                 variants = derive_depth_variants(traversal_snap_payload)
                 if variants is not None and baseline_is_stable(baseline_bodies):
                     shallower, deeper = variants
