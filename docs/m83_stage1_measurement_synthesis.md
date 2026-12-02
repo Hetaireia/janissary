@@ -23,7 +23,7 @@ Two full-corpus runs under identical conditions at `benchmark/track_a/runs/20261
 |---|---|
 | Corpus | `benchmark/track_a/case_vectors.csv`, 2,740 cases |
 | Target | `http://127.0.0.1:8080/benchmark`, image `janissary/owasp-benchmark:20cbf3d` (sha256 `57693fcd...`) |
-| Harness commit | `8a9acc55f11c1f79c8accff4ad92891d4a190f39` — sourced from Run 1 `manifest.json` |
+| Harness commit | `fddea06f69e5e34d6c4f04220b44a5639011fa0c` — sourced from Run 1 `manifest.json` |
 | Tool version | 7.11.1 |
 | Window | started `11:51:38Z`, finished `13:01:23Z` — 70 minutes |
 | Manifest exit code | 1 (findings present; not a defect signal) |
@@ -163,7 +163,7 @@ Class key: ME = M83 measurement evidence; EE = Environment and execution finding
 | 10 | ME | Repeatability | Two full-corpus runs under identical conditions; identical disposition sets, indeterminate set, skipped set, finding count, and fingerprint set (section 8) | Established under tested conditions |
 | 11 | ME | Case provenance and aggregation | Case-level labels present; aggregation rule documented; alternative rules not adopted | Partially evidenced |
 | 12 | ME | Scorer integration | `score_dast_aware.py` reads findings only; recorder output unconsumed | Verified gap |
-| 13 | EE | `build_and_run.ps1` port mapping | Script maps 8443:8443 vs Dockerfile `EXPOSE 8080`; both committed in `0648ba1` | Environment finding |
+| 13 | EE | `build_and_run.ps1` port mapping | Script maps 8443:8443 vs Dockerfile `EXPOSE 8080`; both committed in `6a22235` | Environment finding |
 | 14 | EE | Startup undocumented for prior-run reproduction | No tracked file names the correct startup command | Environment finding |
 | 15 | EE | Container image drift | `-ldapfix` variant previously running, required undocumented LDAP server | Environment finding |
 | 16 | EE | Target startup preconditions | Docker Desktop running; Opera closed | Environment finding |

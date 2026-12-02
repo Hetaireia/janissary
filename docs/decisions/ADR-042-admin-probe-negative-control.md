@@ -3,11 +3,11 @@
 **Status:** Accepted
 **Date:** 2026-12-01
 **Register:** D-21 / GH#1 (queue item 1), gated by D-9 / ADR-032
-**Related:** ADR-005 phase 1.3c (structural gating, `41d0db5`), ADR-032 and its Amendment 1 (the floor and its measurement), JAN-L01 (REMEDIATION-REGISTER)
+**Related:** ADR-005 phase 1.3c (structural gating, `1e158ac`), ADR-032 and its Amendment 1 (the floor and its measurement), JAN-L01 (REMEDIATION-REGISTER)
 
 ## Context
 
-Line references are at `14aa964`.
+Line references are at `f1a6bee`.
 
 `AdminProbe.run` (`src/janissary/recon/admin.py:241-290`) requests the target root, then 43 probes over 18 platforms, and reports each probe `_classify` (`:292`) accepts: a 200 or 201, a redirect whose `Location` names the path or a sign-in page, or a 401 or 403 on a platform in `PROTECTED_IS_HIT`. The only false-positive gate is ADR-005's structural check (`admin_struct.should_discard_admin_hit`): a hit is discarded when its page is within Hamming distance 3 of the root page's structural fingerprint and its normalised body hashes like the root's. It is armed only when the root answers 200 with non-empty HTML.
 

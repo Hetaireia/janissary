@@ -9,7 +9,7 @@
 
 Register D-8 (`docs/MILESTONE-REGISTER-COLLATED.md`, section 5; the collated register is kept locally and is gitignored, so it is not in a clone) says a finding produced by a WAF-bypass payload can be promoted to verified on the strength of the WAF letting the request through, without evidence that the backend parsed the payload as intended. Gate: a bypass finding requires parse evidence or downgrades to candidate.
 
-Measured 2026-11-30 at `aec2e7f` (`main`, which contains the B8-22 guard `25b2a39`):
+Measured 2026-11-30 at `f61cd56` (`main`, which contains the B8-22 guard `a2ae05c`):
 
 - No WAF-bypass payload family exists. `src/janissary/recon/waf.py` sends six probes to detect a WAF and its vendor; the result sets the scanner's starting pace (`scanner.py:1913-1924`). No payload carries an evasion marker.
 - The only finding type named as a bypass, `host_header_acl_bypass` (`integrations/host_bypass.py:102`), is already candidate-only in the scan path (`cli.py:325`, ADR-030 Rule 1; `tests/unit/test_host_bypass.py:291`).

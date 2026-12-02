@@ -64,7 +64,7 @@ Accepted with these corrections, made before the slice was committed.
 3. **The slice is broader than one shell.** Five shells: fixed shells in the style of React, Angular and Vue, a shell that renders a sign-in form on every path, and a shell that names the requested path in its `<title>` and a canonical link. `/healthz` answers plain-text `ok` and two static assets carry their real MIME types, as the slice definition requires; the 40 seed paths all answer 200.
 4. **Public and private.** This slice is a small synthetic fixture with no thresholds or proprietary detail, and is public, as decision 1 says. The M89 real-world negative corpus is a separate, private corpus and is not published.
 5. **The no-regression arm.** M89 does not exist yet, so "M89 delta 0" cannot be measured; until it does, the arm is Track A counts unchanged. A change confined to the fixture, its test and documentation cannot move Track A, and the admin module is not part of Track A.
-6. **Measured 2026-11-30 at `c4e06a9`: the floor fails on 5 of 5 shells.**
+6. **Measured 2026-11-30 at `692da81`: the floor fails on 5 of 5 shells.**
    - On every shell, `/healthz` answering `ok` is reported as platform `kubernetes`. A generic health check is not evidence of a Kubernetes control plane; the structural gate does not apply because the response is not HTML.
    - On the shell that names the requested path, all 43 probes are kept and none is discarded: its body never hashes like the root page's, which is what the gate (`admin_struct.should_discard_admin_hit`) requires.
    - Hits per run: react, angular, vue and login 1, 1, 1; echo 43, 43, 43.

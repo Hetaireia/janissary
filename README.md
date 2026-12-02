@@ -77,7 +77,7 @@ The full record carries the exact request and response, so the finding can be re
 
 ## Benchmark
 
-OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `85f61a2` (the ADR-050 code of `ce663f3`; documents only since): 2,740 cases, 48 minutes, native Windows under Python 3.14.7, runner exit 0.
+OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `35b8b31` (the ADR-050 code of `d1dbeb1`; documents only since): 2,740 cases, 48 minutes, native Windows under Python 3.14.7, runner exit 0.
 
 <table align="center" width="100%">
 <tr>
@@ -93,11 +93,11 @@ OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicab
 | DAST-applicable | 1,066 | 0 | 90 | | 1.000 | 0.922 | **0.959** |
 | Full corpus | 1,066 | 0 | 349 | 1,325 | 1.000 | 0.753 | 0.859 |
 | Supported classes (excludes path traversal) | 1,011 | 0 | 12 | 967 | 1.000 | 0.988 | 0.994 |
-| Previous run, `a8b26be` (Amendment 34), DAST-applicable | 1,061 | 0 | 95 | | 1.000 | 0.918 | 0.957 |
+| Previous run, `782ec81` (Amendment 34), DAST-applicable | 1,061 | 0 | 95 | | 1.000 | 0.918 | 0.957 |
 
 > [!NOTE]
-> **Attribution.** The +5 true positives over the previous run (`a8b26be`, F1 0.957) are all command injection: cmdi-00 +1, cmdi-01 +2 and cmdi-02 +2, the five cases ADR-050 predicted from a live probe before the run. Each servlet runs `sh -c` on a container without `ping`, so no payload printed anything; the scanner now also sends a per-scan computed echo and accepts only the computed product. Every other category is unchanged and no case lost a finding. This fits the benchmark servlets and is not a general capability jump.<br>
-> **Repeatability.** On 2026-11-30 three complete runs at `8ecb302` gave identical TP / FP / FN (1,022 / 0 / 134). The `a8b26be` and `85f61a2` runs are two runs at different commits on one host: they agree on every finding except the 5 added and one spurious traversal finding (see Scope), which is a consistency check, not a repeatability measurement.<br>
+> **Attribution.** The +5 true positives over the previous run (`782ec81`, F1 0.957) are all command injection: cmdi-00 +1, cmdi-01 +2 and cmdi-02 +2, the five cases ADR-050 predicted from a live probe before the run. Each servlet runs `sh -c` on a container without `ping`, so no payload printed anything; the scanner now also sends a per-scan computed echo and accepts only the computed product. Every other category is unchanged and no case lost a finding. This fits the benchmark servlets and is not a general capability jump.<br>
+> **Repeatability.** On 2026-11-30 three complete runs at `e61afd5` gave identical TP / FP / FN (1,022 / 0 / 134). The `782ec81` and `35b8b31` runs are two runs at different commits on one host: they agree on every finding except the 5 added and one spurious traversal finding (see Scope), which is a consistency check, not a repeatability measurement.<br>
 > **Scope.** FP 0 on this corpus. One finding is counted wrong_family: BenchmarkTest00485, a weakrand case that also drew a path-traversal finding because its page prints a random number from 0 to 99 and two responses printed the same one by chance. That is the mechanism of the depth-convergence alarm of Amendment 31, which ADR-040 closed for that oracle; the self-referential probe has no such check yet (D-55). None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
 
 Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 35.

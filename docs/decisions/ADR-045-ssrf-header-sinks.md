@@ -6,7 +6,7 @@
 
 ## Context
 
-Measured from the tree on 2026-12-01 (HEAD dd3c1a8):
+Measured from the tree on 2026-12-01 (HEAD e28f18d):
 
 - `_ssrf_phase` in `src/janissary/engine/scanner.py` runs once per parameter, after the differential loop, and only when a collaborator is configured. It sends the five `SSRF_PAYLOADS` in `src/janissary/integrations/collaborator.py` (plus two redirector payloads when `--ssrf-redirector` is set) through `_paced_request`, polls the collaborator at the delays in `_ssrf_poll_delays`, and classifies each unique id as an HTTP fetch (P1, critical, verified) or DNS-only (P4, info, unproven, candidates stream) as ADR-034 decided.
 - `--inject-in header` already delivers a value in a header, but the header name is the parameter name the user supplied. The scanner never chooses a header sink itself.

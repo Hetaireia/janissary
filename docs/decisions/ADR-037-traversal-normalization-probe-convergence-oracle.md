@@ -4,13 +4,13 @@
 **Supersedes:** None.
 **Extends:** ADR-003 (pathtraver ceiling), ADR-006 (traversal collapse oracle), ADR-027 (pathtraver recall strategy), ADR-028 (pathtraver signatures and verbose).
 **Blocks:** Any published traversal recall claim above 0.331, and the 7.11.5 release.
-**Cited by:** traversal commits from this ADR onward cite it. The commits from 4bbcca1 to de1418e cite "ADR-036", which in docs/decisions is the request-count provenance decision (D-7). Their citations are stale. No history is rewritten; this ADR is the canonical record for that work.
+**Cited by:** traversal commits from this ADR onward cite it. The commits from 947e9c5 to 2947f58 cite "ADR-036", which in docs/decisions is the request-count provenance decision (D-7). Their citations are stale. No history is rewritten; this ADR is the canonical record for that work.
 
 ## Context
 
 Path traversal recall on the Track A corpus is 0.331 (44 of 133 DAST-applicable traversal cases), the weakest measured number in the project. The README's Known limitations section attributes the remaining false negatives to the response layout: most responses do not leak a file-existence signal, so the existing oracle cannot see them. This ADR adds two oracles that detect traversal from response shape rather than an existence signal, under the same precision contract as every other class.
 
-The traversal commits from 4bbcca1 to de1418e implement the mechanisms and are on main, unreleased.
+The traversal commits from 947e9c5 to 2947f58 implement the mechanisms and are on main, unreleased.
 
 Evidence base: the commit messages, the phase plan, and the README limitation text. The module-level mechanics below must be checked against the code before this ADR is accepted (see the checklist).
 
@@ -68,7 +68,7 @@ Verification items, all answerable from the code and the runs:
 1. Read all three modules in full. Record line anchors in an addendum.
 2. Confirm the emission path (_emit_oracle_findings and the oracle_mechanism field) matches D1 to D4 and P1 to P3.
 3. Establish the M89 negative corpus path. Not established as of 2026-11-25.
-4. Nominate the three baseline runs for the baseline measurement. Confirmed by the 2026-11-25 addendum: baseline run `benchmark/track_a/runs/20261118T113000Z-janissary-r1` (manifest `8ecb302`; detection change `f964339`), with the invalid repeat set recorded there.
+4. Nominate the three baseline runs for the baseline measurement. Confirmed by the 2026-11-25 addendum: baseline run `benchmark/track_a/runs/20261118T113000Z-janissary-r1` (manifest `e61afd5`; detection change `ae943a7`), with the invalid repeat set recorded there.
 5. Confirm test_sarif_rules passes unchanged under D4, with no new rule identifiers registered.
 
 The SARIF question is no longer open here: D4 decides it, and item 5 only verifies the decision held.
@@ -83,4 +83,4 @@ Non-goals: no change to score_dast_aware.py; no new payload families beyond trav
 
 ## Release relationship
 
-Release 7.11.4 (tag d4cf1e9) does not include these oracles. They ship only in a release after this ADR is Accepted.
+Release 7.11.4 (tag e397d59) does not include these oracles. They ship only in a release after this ADR is Accepted.

@@ -6,7 +6,7 @@
 
 ## Context
 
-Measured on 2026-12-01 (HEAD 69e42b1) from the committed headline run `benchmark/track_a/runs/20261130T102610Z-janissary-r1` and the tree:
+Measured on 2026-12-01 (HEAD adddb17) from the committed headline run `benchmark/track_a/runs/20261130T102610Z-janissary-r1` and the tree:
 
 - The DAST-applicable false negatives are 123, of which path traversal is 78 and the supported classes 45. Among the classes the scorer reports as supported, 16 of the misses are weak-randomness cases: weakrand-01 (3), weakrand-03 (8) and weakrand-05 (5). Other weakrand cases (weakrand-00, 02, 04, 06, all 47, 31, 36 and 6) are caught in full, so the oracle works when the page it reads is the real one.
 - For each of the 16, the recorded response is the same short error page: "getQueryString() couldn't find expected parameter '<testname>' in query string." The servlet never ran the code that sets the random cookie, so there was nothing for the oracle to read.
@@ -87,7 +87,7 @@ D2 as first written excluded a name equal to the scanned parameter. That would h
 
 ## Measurement (2026-12-01)
 
-A fresh Track A run at fcf8492 (code 89dd2e1, floor fcf8492), `benchmark/track_a/runs/20261201T102730Z-janissary-r1`, scored with the same `score_dast_aware.py` as the previous headline run. Full record: BENCHMARK.md Amendment 33.
+A fresh Track A run at 326c084 (code 8425564, floor 326c084), `benchmark/track_a/runs/20261201T102730Z-janissary-r1`, scored with the same `score_dast_aware.py` as the previous headline run. Full record: BENCHMARK.md Amendment 33.
 
 - DAST-applicable: TP 1049 (from 1033), FP 0, FN 107 (from 123), F1 0.951 (from 0.944). Supported classes F1 0.986 (from 0.978). wrong_family 0.
 - Predicted and observed: the 16 cases named in Context were all recovered (weakrand-01 +3, weakrand-03 +8, weakrand-05 +5). No other category changed and no case lost a finding.

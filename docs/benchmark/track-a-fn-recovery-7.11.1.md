@@ -27,7 +27,7 @@ Manifest details:
 - Input: `benchmark/track_a/case_vectors.csv`
 - Case count: 2,740
 - Tool version: 7.11.1
-- Harness commit: `ea7b3e50af0d148d000d50d6c9e7d395bc898532`
+- Harness commit: `388d91ee3e7e88f69e2fa92056e7b18c5dd5823e`
 - Target version: `20cbf3d`
 - Started: `2026-11-12T18:05:30Z`
 - Finished: `2026-11-12T19:15:12Z`
@@ -50,7 +50,7 @@ The recovery manifest identifies the input as:
 Manifest details:
 - Case count: 206
 - Tool version: 7.11.1
-- Harness commit: `ea7b3e50af0d148d000d50d6c9e7d395bc898532`
+- Harness commit: `388d91ee3e7e88f69e2fa92056e7b18c5dd5823e`
 - Target version: `20cbf3d`
 - Started: `2026-11-12T19:53:41Z`
 - Finished: `2026-11-12T19:57:43Z`

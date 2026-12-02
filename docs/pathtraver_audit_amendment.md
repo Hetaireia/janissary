@@ -4,12 +4,12 @@
 
 **Supersedes:** the outcome table in §4 of those notes
 
-**Applies to:** tool v7.11.1, harness state at commit `ea7b3e5` (general benchmark runner; no dedicated pathtraver harness exists yet — that is what M83 builds), baseline run `benchmark/track_a/runs/20261112T180530Z-janissary-r1`
+**Applies to:** tool v7.11.1, harness state at commit `388d91e` (general benchmark runner; no dedicated pathtraver harness exists yet — that is what M83 builds), baseline run `benchmark/track_a/runs/20261112T180530Z-janissary-r1`
 
 ---
 
 > **Document pairing.** This amendment corrects `docs/pathtraver.md`, the user-facing
-explanation of the pathtraver ceiling. Commit `5fae530` (2026-11-13) replaced that
+explanation of the pathtraver ceiling. Commit `5bad172` (2026-11-13) replaced that
 file's text with a copy of this amendment instead of applying the corrections in place;
 the essay was restored on 2026-11-28. Every `docs/pathtraver.md:NN` reference below is to
 the restored essay.
@@ -83,7 +83,7 @@ The November audit's §4.1 reported a bug in `heuristic/engine.py` `_select_targ
 
 > "The header aggregation uses a literal backslash-n sequence rather than an actual newline separator."
 
-Verification against HEAD `0ca5bfe`:
+Verification against HEAD `256b634`:
 
 - `heuristic/engine.py:380` — `headers = "\n".join(f"{k}: {v}" for k, v in obs.headers.items())` — `"\n"` is a genuine newline character.
 - `heuristic/engine.py:384` — `return (obs.body or "") + chr(10) + headers` — `chr(10)` is byte-identical to `"\n"`.

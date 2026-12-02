@@ -75,7 +75,7 @@ Three reasons this is the correct decision, in order of weight:
 - `BENCHMARK.md` Amendment 22 — per-category F1 including pathtraver
 ## Amendment 2026-10-26 — revisit trigger 1 fired, evidence gate blocked
 
-**Trigger state.** Phase 1.3d merged at 97ffd8d on 2026-10-26. Revisit
+**Trigger state.** Phase 1.3d merged at an earlier commit on 2026-10-26. Revisit
 trigger 1 ("Phase 1.3d ships") fires on the first half of its condition.
 
 **Evidence state.** Trigger 1 also requires "1.3d's benchmark re-run

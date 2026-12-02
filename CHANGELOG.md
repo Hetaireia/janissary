@@ -28,14 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Admin probe false positives on catch-all hosts (ADR-042, D-21 / GH#1). `recon/admin.py` now requests one random nonexistent control path and discards a hit whose status, `Location` and body match the control's once both paths are masked in both responses; this covers shells that name the requested path, hosts that redirect every path to a sign-in page, and hosts that answer every path with the same 401. A `kubernetes` 200 is reported only when the body is a Kubernetes API object (`apiVersion` and `kind`), so a plain-text `ok` on `/healthz` is no longer reported. The D-9 floor now reads 0 hits on all five shells and its expected-failure markers are gone; each probe run sends one more request.
 - `.github/workflows/release.yml`: the duplicate-version guard treated a successful PyPI metadata response with no matching expected filenames as an empty inventory, even when PyPI held unrelated files. It could therefore set `skip_existing=false` and let Twine fail with HTTP 400 `File already exists`. The guard now checks the total artifact count separately from the expected-name matches: a genuinely empty inventory remains fresh, while a non-empty inventory with no match warns and sets `skip_existing=true`. Regression coverage: `200-nomatch` in `tests/unit/test_release_guard.py`.
-- `janissary scan --help` no longer says `--openapi` requires `--dry-run`. The per-operation scan loop has shipped since ADR-030 Stage 6c (`33d6091`); the help now describes the live scan, with `--dry-run` as the listing mode.
+- `janissary scan --help` no longer says `--openapi` requires `--dry-run`. The per-operation scan loop has shipped since ADR-030 Stage 6c (`e71c659`); the help now describes the live scan, with `--dry-run` as the listing mode.
 - `benchmark/track_a/tools.env.example` now carries the settings the published Track A runs used (`JANISSARY_USE_MODULE=1`, `JANISSARY_TIMEOUT=60`, `TARGET_VERSION=20cbf3d`) and states that the runner reads only `--tools-env`. The real `tools.env` stays untracked.
-- Path-traversal depth-convergence oracle (ADR-040, D-46): it now requires a baseline that is stable under its own normalised hash, checked before the N-1 and N+1 requests are sent. A page that prints a fresh random number on every request could otherwise look converged; on Track A that produced a critical path-traversal finding on a non-vulnerable weak-randomness case (BenchmarkTest00184, Amendment 31). Track A at `e8de129` (Amendment 32): TP, FP and FN unchanged, wrong_family 1 -> 0, and the oracle still fires on its 11 path-traversal cases. The ladder is no longer sent on the 450 weak-randomness pages whose baseline varies (about 900 requests per run).
+- Path-traversal depth-convergence oracle (ADR-040, D-46): it now requires a baseline that is stable under its own normalised hash, checked before the N-1 and N+1 requests are sent. A page that prints a fresh random number on every request could otherwise look converged; on Track A that produced a critical path-traversal finding on a non-vulnerable weak-randomness case (BenchmarkTest00184, Amendment 31). Track A at `71a0096` (Amendment 32): TP, FP and FN unchanged, wrong_family 1 -> 0, and the oracle still fires on its 11 path-traversal cases. The ladder is no longer sent on the 450 weak-randomness pages whose baseline varies (about 900 requests per run).
 
 ### Release note
 - `v7.11.6` is an annotated tag object `55993a7e7eb6bfa0afddfe7cf57068c614778ffc`, from `git rev-parse v7.11.6`.
-- The tag peels to commit `b9937a52614df5b2762000c9a31eae2f4e5d1c2d`, from `git rev-parse 'v7.11.6^{commit}'`.
-- The publish is recorded against commit `68d642a9131a103dbe18d7df773e9dabbd313a9e` and run `45645473766`, from `gh api repos/Hetaireia/janissary/actions/runs/45645473766 --jq '.head_sha, .id'`.
+- The tag peels to commit `25ea449eb534e3e4836481389c82c985b09b56f8`, from `git rev-parse 'v7.11.6^{commit}'`.
+- The publish is recorded against commit `9d05897b21f9884f236d4badc98b468d073d2f87` and run `45645473766`, from `gh api repos/Hetaireia/janissary/actions/runs/45645473766 --jq '.head_sha, .id'`.
 - PyPI holds a publish attestation for each 7.11.6 file naming repository `Hetaireia/janissary` and workflow `release.yml`, with no commit in the statement, from `https://pypi.org/integrity/janissary/7.11.6/<filename>/provenance`; `gh attestation verify <file> --repo Hetaireia/janissary` answers HTTP 404.
 - The tag stays where it is and will not be moved again.
 
@@ -62,7 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README version badge, release note and `docker run` example corrected to the current version; all three were left at 7.11.5 while 7.11.6 was on both registries.
 
 ### Release note
-- 7.11.6 provenance is split and accepted forward-only: the PyPI artefacts were built from `68d642a`, the Docker image was rebuilt from `b9937a5` after the tag was moved. No shipped content differs, because the seven files in that range are four workflows, `.pre-commit-config.yaml`, `CHANGELOG.md` and the hook script, and `Dockerfile` copies only `pyproject.toml README.md LICENSE NOTICE LEGAL.md THIRD_PARTY_NOTICES.md` and `src/`.
+- 7.11.6 provenance is split and accepted forward-only: the PyPI artefacts were built from `9d05897`, the Docker image was rebuilt from `25ea449` after the tag was moved. No shipped content differs, because the seven files in that range are four workflows, `.pre-commit-config.yaml`, `CHANGELOG.md` and the hook script, and `Dockerfile` copies only `pyproject.toml README.md LICENSE NOTICE LEGAL.md THIRD_PARTY_NOTICES.md` and `src/`.
 
 ### Fixed
 - A second run against an already-published version fails at PyPI as a duplicate filename and skips `create-release` silently, so the Release has to be made by hand. This release is the first clean single-push run of that job.
@@ -119,7 +119,7 @@ The tag must be exactly `v7.11.6` to satisfy the version assertion.
 - `.githooks/`: LF-only shims so hook invocation stops failing on CRLF.
 
 ### Release process
-- The tag was cut before the version bump, so `pyproject.toml` still declared 7.11.0 at `v7.11.1`. `4ad03dd` corrected it afterwards as a forward commit; the tag was not moved.
+- The tag was cut before the version bump, so `pyproject.toml` still declared 7.11.0 at `v7.11.1`. `1247d2f` corrected it afterwards as a forward commit; the tag was not moved.
 - Published to PyPI by hand on 2026-11-21, two weeks after the tag, with no `release.yml` in the tree.
 - Yanked from PyPI: superseded by 7.11.2.
 

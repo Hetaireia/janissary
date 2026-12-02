@@ -7,7 +7,7 @@
 
 ## Context
 
-Line references are at `aec2e7f` (`main`, which contains the B8-22 guard `25b2a39`): `_PATHTRAVER_EXISTS` / `_PATHTRAVER_NOEXIST` at `src/janissary/detection/analyzer.py:767-768`, `_pathtraver_signal` at `:771`, the ceiling comment at `:782`, `check_pathtraver_oracle` at `:795`.
+Line references are at `f61cd56` (`main`, which contains the B8-22 guard `a2ae05c`): `_PATHTRAVER_EXISTS` / `_PATHTRAVER_NOEXIST` at `src/janissary/detection/analyzer.py:767-768`, `_pathtraver_signal` at `:771`, the ceiling comment at `:782`, `check_pathtraver_oracle` at `:795`.
 
 `check_pathtraver_oracle` fires only when the two probe responses carry the phrases `file already exists` and `file doesn't exist yet` in opposite directions. `_pathtraver_signal` searches the raw body; it does no entity decoding. Any other response shape returns no signal and the case is silent.
 
@@ -84,7 +84,7 @@ On Track A the run is predicted to show the following. None of it is recorded as
    - silent on payload leakage of a not-found pattern;
    - when the phrase pair and the not-found signal both match, the finding carries the phrase detail.
    All existing `tests/unit/test_pathtraver_oracle.py` tests still pass.
-2. Run environment. A WSL worktree at the patched commit, and a WSL venv built from the same Python (3.14.4) with packages pinned from `pip freeze` of `/root/venv-8ecb302`: certifi 2026.11.20, charset-normalizer 3.5.3, defusedxml 0.7.1, idna 3.20, mmh3 5.3.1, requests 2.34.2, selectolax 1.0.2, urllib3 2.8.0, websockets 17.4, plus `janissary` installed editable from the new worktree. `benchmark/requirements.txt` is supplementary only, because it does not match the installed set (it pins `requests==2.32.3` and lists `matplotlib`, which the run venv does not have).
+2. Run environment. A WSL worktree at the patched commit, and a WSL venv built from the same Python (3.14.4) with packages pinned from `pip freeze` of `/root/venv-e61afd5`: certifi 2026.11.20, charset-normalizer 3.5.3, defusedxml 0.7.1, idna 3.20, mmh3 5.3.1, requests 2.34.2, selectolax 1.0.2, urllib3 2.8.0, websockets 17.4, plus `janissary` installed editable from the new worktree. `benchmark/requirements.txt` is supplementary only, because it does not match the installed set (it pins `requests==2.32.3` and lists `matplotlib`, which the run venv does not have).
 3. The run itself:
    - the M83 state gate passes first;
    - the container is up on `janissary/owasp-benchmark:20cbf3d-ldapfix` and WSL responds;
@@ -117,7 +117,7 @@ On Track A the run is predicted to show the following. None of it is recorded as
 
 ## Amendment 1 (2026-11-30, after the measured run)
 
-The Track A run at `8ef205f` (`20261129T224229Z-janissary-r1`) reproduced the path-traversal prediction exactly: 11 new true positives, the same 11 cases, FP 0, every other category unchanged. It also showed what the dry run missed. The dry run was applied to the path-traversal cases only. Applied to the whole corpus, the rule fires on 45 cases: the 11 path-traversal cases and 34 command-injection cases (cmdi-00 to cmdi-03), all vulnerable, none safe. On the 34 the application does not open the path; it tries to execute it (`BenchmarkTest00017`, decoded):
+The Track A run at `4dd74ea` (`20261129T224229Z-janissary-r1`) reproduced the path-traversal prediction exactly: 11 new true positives, the same 11 cases, FP 0, every other category unchanged. It also showed what the dry run missed. The dry run was applied to the path-traversal cases only. Applied to the whole corpus, the rule fires on 45 cases: the 11 path-traversal cases and 34 command-injection cases (cmdi-00 to cmdi-03), all vulnerable, none safe. On the 34 the application does not open the path; it tries to execute it (`BenchmarkTest00017`, decoded):
 
 ```
 exists  : Cannot run program "../../../etc/passwd": error=13, Permission denied
@@ -138,7 +138,7 @@ The re-run at the amended commit must pass Gate 4 as before and also show `wrong
 
 ## Amendment 2 (2026-11-30): attribution of unrelated depth-convergence false positives
 
-Context. The re-run at `4e76c0f` (`20261130T055412Z-janissary-r1`) scored `wrong_family` 18. Seventeen are command-injection cases where the not-found signal still fires (Amendment 3). One, `BenchmarkTest00401` (weakrand-00), is a `pathtraver_convergence_oracle` finding (mechanism `root_clamp_convergence`, detail "Response converged across depths N and N+1 while N-1 and the canary stayed distinct"), not a not-found finding. This amendment replaces Amendment 1's requirement that `wrong_family` be 0 overall.
+Context. The re-run at `fb4017c` (`20261130T055412Z-janissary-r1`) scored `wrong_family` 18. Seventeen are command-injection cases where the not-found signal still fires (Amendment 3). One, `BenchmarkTest00401` (weakrand-00), is a `pathtraver_convergence_oracle` finding (mechanism `root_clamp_convergence`, detail "Response converged across depths N and N+1 while N-1 and the canary stayed distinct"), not a not-found finding. This amendment replaces Amendment 1's requirement that `wrong_family` be 0 overall.
 
 ### Decision
 
@@ -180,7 +180,7 @@ Before accepting the re-run, require evidence that the attribution mechanism can
 
 ## Amendment 3 (2026-11-30): shell-utility diagnostics excluded
 
-The 17 command-injection cases still firing at `4e76c0f` (cmdi-00 to cmdi-03, all vulnerable) run a shell utility with the payload as an argument. The utility starts and reports the missing file itself (`BenchmarkTest00304`, decoded):
+The 17 command-injection cases still firing at `fb4017c` (cmdi-00 to cmdi-03, all vulnerable) run a shell utility with the payload as an argument. The utility starts and reports the missing file itself (`BenchmarkTest00304`, decoded):
 
 ```
 exists  : Here is the standard output of the command:<br>../../../etc/passwd<br><br>Here is the std err of the command (if any):<br>
@@ -191,7 +191,7 @@ Amendment 1 covered only a program that fails to start. Here the input reached a
 
 11. Shell-utility diagnostics are excluded. The second signal is also silent when either response, after HTML-entity decoding, carries a shell utility's own diagnostic of the form `<utility>: cannot access '<path>'` or `<utility>: cannot stat '<path>'` (GNU coreutils; straight, double or typographic opening quote). Limit: an application message that happens to take the same form (`Error: cannot access '<path>'`) from a read sink is also silenced. That costs recall only, never a false positive.
 
-Checked before any code change, in memory against the stored responses of the baseline, the `8ef205f` run and the `4e76c0f` run: with decisions 10 and 11 the rule fires on exactly the 11 predicted path-traversal cases in each, and the exclusion pattern matches bodies in command-injection cases only (96 cases, 45 vulnerable and 51 safe, in the `4e76c0f` run).
+Checked before any code change, in memory against the stored responses of the baseline, the `4dd74ea` run and the `fb4017c` run: with decisions 10 and 11 the rule fires on exactly the 11 predicted path-traversal cases in each, and the exclusion pattern matches bodies in command-injection cases only (96 cases, 45 vulnerable and 51 safe, in the `fb4017c` run).
 
 Gate additions, written first and failing:
 - silent on the verbatim `BenchmarkTest00304` pair, entity-encoded as recorded and decoded;

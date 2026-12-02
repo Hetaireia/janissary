@@ -6,7 +6,7 @@
 
 ## Context
 
-Measured on 2026-12-01 at HEAD 2e25410 with the real fingerprinter against the five shells of `benchmark/fp_floor/spa_catchall/` (react, angular, vue, login, echo):
+Measured on 2026-12-01 at HEAD 8c157d6 with the real fingerprinter against the five shells of `benchmark/fp_floor/spa_catchall/` (react, angular, vue, login, echo):
 
 - All five report `cms = wordpress` at confidence 1.00. All 21 CMS probe paths, for WordPress, Drupal, Joomla, Magento, Ghost and TYPO3, answered 200 on every shell.
 - `Fingerprinter._probe_cms_paths` in `src/janissary/recon/fingerprint.py` counts a 200, 201, 301, 302, 401 or 403 on any CMS path as a hit and asks nothing else. A host that serves one shell for every path therefore scores every CMS at once, and `max()` picks WordPress because it comes first in the table.

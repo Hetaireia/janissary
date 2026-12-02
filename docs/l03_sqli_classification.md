@@ -97,7 +97,7 @@ A record with no `uncertainty` field is rejected. It claims more certainty than 
 
 **9.1 — DBMS_SIGNATURES reconciliation. RESOLVED 2026-11-14.** Divergence confirmed: `DBMS_SIGNATURES` has 5 keys (mysql, postgres, mssql, oracle, sqlite) vs `DB_ERROR_PATTERNS`' 6. HSQLDB is absent from all of `sqli_union.py`; `postgres` vs `postgresql` name mismatch. Consumers disjoint (`sqli_union.py:247,424` vs `analyzer.py:405,858`) so no live bug. A shared classification record must declare a canonical identifier; `postgresql` (the analyzer' key) is the more general form.
 
-**9.2 — Register L03 evidence correction.** The current line says "payloads are dialect-agnostic." Two payloads are dialect-targeted by name (§3). "No dialect-keyed selection" is true; "dialect-agnostic payloads" is not. The Evidence-line correction landed in `a7d087e`; the register Next Action correction landed in `215c807`.
+**9.2 — Register L03 evidence correction.** The current line says "payloads are dialect-agnostic." Two payloads are dialect-targeted by name (§3). "No dialect-keyed selection" is true; "dialect-agnostic payloads" is not. The Evidence-line correction landed in `b39f29b`; the register Next Action correction landed in `d466885`.
 
 **9.3 — Timing channel. RESOLVED 2026-11-14.** Channel exists: `analyzer.py:~675` emits `timing_anomaly` (critical if `z>=6 AND delta>=3.0s`, else high) when `delta >= MIN_TIMING_DELTA` AND `z >= MIN_TIMING_Z`. It is a statistical anomaly detector against baseline mean, not an expected-duration comparison. §3 and §5 corrected accordingly.
 

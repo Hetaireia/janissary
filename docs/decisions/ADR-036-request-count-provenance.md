@@ -179,6 +179,6 @@ Phase 2 (separate ADR, target 7.12.0):
 - cli.py:83-84 (JSON envelope), 125, 144, 1346 (CLI prints), 259-260, 298-299, 323-324 (merge sites), 1724-1725 (SARIF)
 - ADR-001 (benchmark methodology), ADR-008 (SARIF enterprise parity), ADR-019 (triage output)
 - D-7 register entry (docs/MILESTONE-REGISTER-COLLATED.md line 54)
-- D-25 (SARIF approximateRequests precedent, commit 3350aa5)
+- D-25 (SARIF approximateRequests precedent, commit 50bfda7)
 - M89 corpus and delta gate
 - D-26..D-30 (minted 2026-11-23, all gated on D-7)

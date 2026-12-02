@@ -127,7 +127,7 @@ Fresh 3-run F1 before merge (D9 from ADR-005, extended to 1.3d).
 in D6 as drafted is satisfied by the CI regression gate.
 benchmark-gate.yml runs --min-f1 0.92 --max-fp 0 against the r1+rec
 artifact on every push to main. Four consecutive green runs across
-four code states (e4bcb7e, e83f6ed, 9d3202d, 97ffd8d)
+four code states (an earlier commit, an earlier commit, an earlier commit, an earlier commit)
 all report F1=0.921, FP=0. That bounds variance at zero on this
 artifact for this change class.
 

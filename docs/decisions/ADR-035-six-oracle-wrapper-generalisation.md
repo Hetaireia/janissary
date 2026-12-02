@@ -96,7 +96,7 @@ Authority: the project owner's standing delegation of design decisions. The defe
 ## Consequences
 
 - D-23's misattribution class is closed for tier A. Tier B and tier C remain as noted.
-- The M83 Gate E fix (`f9fbc1d`) becomes a single change at the driver for tier A oracles.
+- The M83 Gate E fix (`5252d61`) becomes a single change at the driver for tier A oracles.
 - Cost: one driver function, three migration commits, one inspection pass. Tier B/C deferred.
 - Risk: the driver accumulates per-oracle branches as future sites need quirks. Mitigation: the three tier-A shapes are enumerated in the driver and in the tier table above, so a fourth shape is a visible change to both; a site needing anything beyond an argument shape belongs in tier B/C scope, not as a new tier A argument.
 - Risk: the parity fixture is incomplete and drift escapes it. Mitigation: M89 delta-0 after each migration commit.
@@ -116,7 +116,7 @@ Authority: the project owner's standing delegation of design decisions. The defe
 - `engine/scanner.py` L2499 (tier C — deferred; double-`_say` at 2532–2538)
 - `engine/scanner.py` L2576, L1170, L2347, L1970, L2019, L2061, L2105 (out of scope)
 - `engine/scanner.py` L453–L456, L536–L545 (stream guards)
-- `verification/confirmers.py` (`OracleConfirmer` from `f9fbc1d`)
+- `verification/confirmers.py` (`OracleConfirmer` from `5252d61`)
 - `detection/analyzer.py` L1002 (`check_trustbound_oracle`), L1068 (`check_securecookie_oracle`), L947 (`check_weakrand_oracle`) — tier A
 - `engine/scanner.py` L382–L479 (the driver and `_OracleSeenGuard`)
 - `tests/unit/test_oracle_driver.py` (five tests, including the neutrality parity test)

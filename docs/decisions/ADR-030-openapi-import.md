@@ -1,6 +1,6 @@
 # ADR-030 — OpenAPI / Swagger import (BL-5)
 
-**Status:** Accepted (implemented `33d6091`, CLI/dry-run `507bbd1`, real-HTTP test `e188afb`)
+**Status:** Accepted (implemented `e71c659`, CLI/dry-run `3204be1`, real-HTTP test `4a1cba3`)
 **Parent:** ADR-021 (crawler placement), ADR-016 (verified/discovery vocabulary)
 **Backlog:** docs/DETECTION-BACKLOG.md BL-5
 **Scope:** OpenAPI 3.0.x and Swagger 2.0 import, operation-level parameter dispatch, CLI enumeration, and per-operation scanning. This ADR records the original design and the shipped implementation, including known limitations.
@@ -79,13 +79,13 @@ Resolve local `#/components/...` and external file `$ref` chains. Test against a
 
 2.0 has a different schema (`definitions` not `components/schemas`, `host`+`basePath`+`schemes` not `servers`). Write the adapter. Same tests, different fixtures. Stage 3 also carries the Kubernetes torture test (api/openapi-spec/swagger.json, ~3 MB, Swagger 2.0), moved here from Stage 2 because Stage 2 validates 3.0 only.
 
-**Shipped 2026-11-11.** Version gate accepts both openapi 3.0.x and swagger 2.0 (9a997c0). petstore-2.0 fixture, 14 paths and 20 operations, flows through the oracle and the parameter-name differential (38624fe). Kubernetes swagger.json, 4.3 MB and 1172 operations, parses in 0.27s at 17.4 MB peak against a 100 MB ceiling (3e497ed). The torture test found a performance bug the small-fixture tests could not: RefResolver.resolve called Path.resolve unconditionally before checking for $ref, then again per parameter; kube parse went from minutes to 0.27s after the fast-path and path-cache fix (7cfc8ad). No prance differential exists for the kube fixture; see the exception note under Differential testing.
+**Shipped 2026-11-11.** Version gate accepts both openapi 3.0.x and swagger 2.0 (234cf29). petstore-2.0 fixture, 14 paths and 20 operations, flows through the oracle and the parameter-name differential (0610eaa). Kubernetes swagger.json, 4.3 MB and 1172 operations, parses in 0.27s at 17.4 MB peak against a 100 MB ceiling (2d75315). The torture test found a performance bug the small-fixture tests could not: RefResolver.resolve called Path.resolve unconditionally before checking for $ref, then again per parameter; kube parse went from minutes to 0.27s after the fast-path and path-cache fix (df37a5a). No prance differential exists for the kube fixture; see the exception note under Differential testing.
 
 ### Stage 4 — server URL templating
 
 Handle `servers[].url` with `{protocol}`, `{host}`, `{basePath}` variables. Fill from `servers[].variables` defaults. If a template variable has no default, log skipped with reason.
 
-**Shipped 2026-11-11 (2ad849b), with two clarifications.** The original wording conflated versions: template substitution from servers[].variables is OpenAPI 3.0 only; Swagger 2.0 has no templating, its base URL is schemes[0] + host + basePath. Both are implemented, dispatched on the version key. Second, unresolved template variables append a note and leave Operation.base_url empty rather than emitting SkipRecords: SkipRecord is operation-scoped and server resolution is spec-scoped, so a literal skip would zero out every operation for one missing default. Per-operation and per-path servers overrides remain out of scope.
+**Shipped 2026-11-11 (5094af1), with two clarifications.** The original wording conflated versions: template substitution from servers[].variables is OpenAPI 3.0 only; Swagger 2.0 has no templating, its base URL is schemes[0] + host + basePath. Both are implemented, dispatched on the version key. Second, unresolved template variables append a note and leave Operation.base_url empty rather than emitting SkipRecords: SkipRecord is operation-scoped and server resolution is spec-scoped, so a literal skip would zero out every operation for one missing default. Per-operation and per-path servers overrides remain out of scope.
 
 ### Stage 5 — parameter dispatch
 
@@ -107,12 +107,12 @@ The original six-stage plan above is historical design and implementation histor
 
 ### Stage 6 delivery
 
-- Stage 6a, commit `2bb0f6b` (2026-11-12): extracted `_resolve_scan_deps` from `cmd_scan`.
-- Stage 6b, commit `5001f09` (2026-11-12): extracted `_emit_scan_result` from `cmd_scan`.
-- Stage 6c, commit `33d6091` (2026-11-12): wired the per-operation scan loop.
-- Stage 6d, commit `8c5a520` (2026-11-12): added integration tests for the OpenAPI scan loop.
-- CLI/dry-run, commit `507bbd1` (2026-11-11): added `--openapi` and `--dry-run` target enumeration.
-- Real-HTTP integration, commit `e188afb` (2026-11-17): exercised the scan pipeline against a local HTTP server.
+- Stage 6a, commit `ec56b1d` (2026-11-12): extracted `_resolve_scan_deps` from `cmd_scan`.
+- Stage 6b, commit `a0c8f52` (2026-11-12): extracted `_emit_scan_result` from `cmd_scan`.
+- Stage 6c, commit `e71c659` (2026-11-12): wired the per-operation scan loop.
+- Stage 6d, commit `a9fdcd3` (2026-11-12): added integration tests for the OpenAPI scan loop.
+- CLI/dry-run, commit `3204be1` (2026-11-11): added `--openapi` and `--dry-run` target enumeration.
+- Real-HTTP integration, commit `4a1cba3` (2026-11-17): exercised the scan pipeline against a local HTTP server.
 
 `_cmd_scan_openapi_dry_run` parses the specification and prints its version, imported and skipped operations, and generated targets. Import errors return exit code 64. Dry-run does not construct a Scanner or perform target network requests or preflight.
 

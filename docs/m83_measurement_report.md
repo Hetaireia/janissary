@@ -3,7 +3,7 @@
 **Prepared:** 2026-11-15
 **Milestone:** M83 — Traversal Observability Harness
 **Registered status:** verified-partial
-**Harness commit:** afd6c5956a1df7933cff828f31907fe5b4fa153f
+**Harness commit:** 3c188a34d84e0b379a3dbe23bf75b98bf91a82e9
 **Authority:** docs/STRATEGIC-ROADMAP-2026-11-15.md §5 Stage 1
 **Scope:** Evidence report only. No source, test, corpus, or milestone change.
 
@@ -190,7 +190,7 @@ Overall: dispositioned with limitations. Not a full pass; not a fail. The pipeli
 
 These are outside M83's code. They affect reproducibility of the measurement pipeline and belong in future Track A startup documentation.
 
-Item 13 — build_and_run.ps1 port mapping contradicts its own Dockerfile. Both committed in 0648ba1. Script maps -p 8443:8443; Dockerfile EXPOSE 8080 and entrypoint rewrites Tomcat to 8080. Script would produce an unreachable target. Not fixed by this report.
+Item 13 — build_and_run.ps1 port mapping contradicts its own Dockerfile. Both committed in 6a22235. Script maps -p 8443:8443; Dockerfile EXPOSE 8080 and entrypoint rewrites Tomcat to 8080. Script would produce an unreachable target. Not fixed by this report.
 
 Item 14 — target startup is undocumented in a form that reproduces prior runs. Tracked script broken; correct startup only inferable from Dockerfile.
 
@@ -279,5 +279,5 @@ Benchmark:
 - B2 Run 2 exit_code 1, accounting_valid true, findings 1
 - Structural comparison: selection, skipped, case dirs all IDENTICAL
 - Per-case field comparison: 26/30 match, 4/30 differ (target canary randomness; target state mutation; indeterminate case)
-- Post-run git state HEAD afd6c59, origin/main e16811c, status clean except two pre-existing untracked files
+- Post-run git state HEAD 3c188a3, origin/main ef34e97, status clean except two pre-existing untracked files
 

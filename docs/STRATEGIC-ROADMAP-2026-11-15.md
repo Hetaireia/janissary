@@ -2,7 +2,7 @@
 
 **Date:** 15 November 2026
 **Status:** Strategic planning document — implementation sequencing and acceptance framework
-**Repository baseline:** `1e66512`
+**Repository baseline:** `d106db1`
 **Documentation reconciliation:** 24 November 2026.
 **Branch:** `main`
 **Purpose:** Establish an evidence-led, strategically ordered remediation programme for JANISSARY, prioritising measurement integrity, detection quality, authentication reliability, and verification confidence.
@@ -187,7 +187,7 @@ The runner's disposition logic distinguishes:
 
 This is meaningful implementation, but it does not automatically establish complete end-to-end acceptance.
 
-**Current strategic assessment:** M83 remains `verified-partial`, consistent with its registered status. Stage 1 validation was completed on 2026-11-18 and recorded in commit `40d1715` (Amendment 30). The clean-exit run executed 2,740 subprocesses, created 2,740 case directories with zero collisions, reported `accounting_valid: true`, and measured DAST-applicable F1 of 0.938. Dispositions were 2,621 `has_observations`, 26 `zero_observations`, 0 `recording_failed`, 0 `recording_indeterminate`, and 93 `not_reached`.
+**Current strategic assessment:** M83 remains `verified-partial`, consistent with its registered status. Stage 1 validation was completed on 2026-11-18 and recorded in commit `315ef4d` (Amendment 30). The clean-exit run executed 2,740 subprocesses, created 2,740 case directories with zero collisions, reported `accounting_valid: true`, and measured DAST-applicable F1 of 0.938. Dispositions were 2,621 `has_observations`, 26 `zero_observations`, 0 `recording_failed`, 0 `recording_indeterminate`, and 93 `not_reached`.
 
 Two residual checks were outstanding before the broader M83 acceptance claim could be closed; both were done on 2026-11-30:
 

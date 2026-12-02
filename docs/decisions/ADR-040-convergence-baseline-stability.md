@@ -7,13 +7,13 @@
 
 ## Context
 
-Line references are at `49bfdae`, the tip of `main` when this ADR was written, after the ADR-038 merge.
+Line references are at `f846ae1`, the tip of `main` when this ADR was written, after the ADR-038 merge.
 
 `check_convergence_oracle` (`src/janissary/detection/pathtraver_convergence_oracle.py:12-60`) returns True when the responses at traversal depths N and N+1 have the same normalised hash, the N-1 response differs from them, and a nonexistent-path canary differs in hash or status. The hash is `_compute_normalized_hash` (`pathtraver_normalization_probe.py:26`): it replaces nonces, CSRF tokens, request and trace IDs, timestamps and long hex or UUID values, and collapses whitespace. It does not touch short numbers. The oracle takes no baseline.
 
 **How often it runs.** The scanner runs the depth ladder (`scanner.py:2766-2835`) inside the path-traversal block, which runs whenever the `traversal_passwd` payload got a response (`scanner.py:2338-2340`, `:2627`). That payload, `../../../etc/passwd`, always yields depth variants. The M83 recorder writes in the same block, and the Amendment 31 run has 2,621 recorder records, so the ladder ran about 2,621 times: about 5,240 extra requests (N-1 and N+1) per run.
 
-**Defect (D-46).** In the three Track A runs in which the oracle existed (`8ef205f`, `4e76c0f`, `1128682`), it fired on the 11 path-traversal cases each time, and on one weak-randomness case in two of them. Both are wrong-family findings under the scorer, not false positives:
+**Defect (D-46).** In the three Track A runs in which the oracle existed (`4dd74ea`, `fb4017c`, `1128682`), it fired on the 11 path-traversal cases each time, and on one weak-randomness case in two of them. Both are wrong-family findings under the scorer, not false positives:
 - BenchmarkTest00401 (weakrand-00, vulnerable) in `20261130T055412Z-janissary-r1`;
 - BenchmarkTest00184 (weakrand-00, not vulnerable) in `20261130T065522Z-janissary-r1`, which is also a false alarm: a critical path-traversal finding on a non-vulnerable case.
 

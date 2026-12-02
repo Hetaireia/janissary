@@ -6,7 +6,7 @@
 
 ## Context
 
-Measured from the tree on 2026-12-01 (HEAD b404894):
+Measured from the tree on 2026-12-01 (HEAD 4bec39b):
 
 - `_ssrf_poll_and_emit` in `src/janissary/engine/scanner.py` is the single place that turns collaborator hits into findings. The parameter phase, the redirector payloads and the header phase of ADR-045 all end there.
 - The detail text records the hit protocol, source address, time, payload name and parameter. The header phase adds "(payload delivered in ...)". A direct finding and a redirect finding differ only in the payload name (`ssrf_http` against `ssrf_redirect_oob_http`), which the reader has to know to interpret.

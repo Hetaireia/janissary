@@ -461,9 +461,9 @@ Before Gate E implementation proposal is drafted:
 
 ## Addendum 2026-11-30: Gate E prerequisite 1, scanner control-flow inspection
 
-Section 13 asks whether the pathtraver oracle call site at `scanner.py:2125` can execute more than once per subprocess. At the commit that added this document (472857d) line 2125 is `oracle = check_pathtraver_oracle(`. The same call is now at `src/janissary/engine/scanner.py:2641` (inspected at 46c64fb) and is the only call site in the file.
+Section 13 asks whether the pathtraver oracle call site at `scanner.py:2125` can execute more than once per subprocess. At the commit that added this document (34a7c6e) line 2125 is `oracle = check_pathtraver_oracle(`. The same call is now at `src/janissary/engine/scanner.py:2641` (inspected at 46c64fb) and is the only call site in the file.
 
-Enclosing control flow, innermost first, the same at both commits: `if r2 is not None:` (2637; 2121 at 472857d), `if traversal_snap is not None and traversal_snap_payload is not None:` (2625; 2110), `for param in self.params:` (1929; 1457), `def scan(self, quiet: bool = False)` (1893; 1425). No payload or retry loop encloses the call. It executes at most once per parameter per `scan()` call, so more than once per subprocess only when a case has more than one parameter or `scan()` runs more than once.
+Enclosing control flow, innermost first, the same at both commits: `if r2 is not None:` (2637; 2121 at 34a7c6e), `if traversal_snap is not None and traversal_snap_payload is not None:` (2625; 2110), `for param in self.params:` (1929; 1457), `def scan(self, quiet: bool = False)` (1893; 1425). No payload or retry loop encloses the call. It executes at most once per parameter per `scan()` call, so more than once per subprocess only when a case has more than one parameter or `scan()` runs more than once.
 
 Measured on the Stage 1 baseline `20261118T113000Z-janissary-r1`: all 268 pathtraver cases carry exactly one oracle observation, and `case_records.jsonl` has exactly one row per case (2,621 rows, 2,621 cases). On the OWASP Benchmark corpus the call executes once per subprocess; a multi-parameter target would yield one observation per parameter.
 

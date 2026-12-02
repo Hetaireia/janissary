@@ -32,7 +32,7 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness 85f61a2, janissary 7.11.8, Amendment 35,
+> **Current headline (harness 35b8b31, janissary 7.11.8, Amendment 35,
 > 2026-12-02):** DAST-applicable F1 **0.959** (TP 1066, FP 0, FN 90,
 > TN 1102; P 1.000, R 0.922); full-corpus F1 **0.859** (TP 1066, FP 0,
 > FN 349, TN 1325); supported-classes F1 **0.994**. Single complete
@@ -46,22 +46,22 @@
 > `benchmark/track_a/runs/20261202T074038Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
-> Amendment 34 (harness a8b26be, v7.11.8, 2026-12-02): DAST-applicable
+> Amendment 34 (harness 782ec81, v7.11.8, 2026-12-02): DAST-applicable
 > F1 0.957 (TP 1061, FP 0, FN 95), wrong_family 0; source run
 > `benchmark/track_a/runs/20261201T121855Z-janissary-r1` (committed).
-> Amendment 33 (harness fcf8492, v7.11.8, 2026-12-01): DAST-applicable
+> Amendment 33 (harness 326c084, v7.11.8, 2026-12-01): DAST-applicable
 > F1 0.951 (TP 1049, FP 0, FN 107), wrong_family 0; source run
 > `benchmark/track_a/runs/20261201T102730Z-janissary-r1` (committed).
-> Amendment 32 (harness e8de129, v7.11.8, 2026-11-30): DAST-applicable
+> Amendment 32 (harness 71a0096, v7.11.8, 2026-11-30): DAST-applicable
 > F1 0.944 (TP 1033, FP 0, FN 123), wrong_family 0; source run
 > `benchmark/track_a/runs/20261130T102610Z-janissary-r1` (committed).
 > Amendment 31 (harness 1128682, v7.11.8, 2026-11-30): the same figures,
 > with one wrong_family finding (BenchmarkTest00184); source run
 > `benchmark/track_a/runs/20261130T065522Z-janissary-r1` (committed).
-> Amendment 30 (harness 8ecb302, v7.11.1, 2026-11-18): DAST-applicable
+> Amendment 30 (harness e61afd5, v7.11.1, 2026-11-18): DAST-applicable
 > F1 0.938 (TP 1022, FP 0, FN 134), full corpus 0.839; source run
 > `benchmark/track_a/runs/20261118T113000Z-janissary-r1` (committed).
-> Amendment 29 (harness ea7b3e5, v7.11.1, 2026-11-13): DAST-applicable
+> Amendment 29 (harness 388d91e, v7.11.1, 2026-11-13): DAST-applicable
 > F1 0.922 (TP 988, FP 0, FN 168, TN 1102; P 1.000, R 0.855); source run
 > `benchmark/track_a/runs/20261112T180530Z-janissary-r1` (committed).
 >
@@ -2044,8 +2044,8 @@ benchmark run was performed.
    - `git log --all -- benchmark/track_a/runs/20261107T044811Z-janissary-r1`
      shows no commit has ever touched that path.
    - By contrast, the October v7.3.0 and v7.5.0 run artifacts are each
-     tracked at four files apiece; commits `b26b43d`, `934de43`, `4280f50`,
-     `f71830e`, `f27e5a4`, `0648ba1` all touched `benchmark/track_a/runs/`.
+     tracked at four files apiece; commits `2198ee9`, `c90e359`, `47932ff`,
+     `4dfb88a`, `476e287`, `6a22235` all touched `benchmark/track_a/runs/`.
    - Consequence: this measurement is locally rescorable from the working
      tree, but independent reproduction of this specific run from a clean
      checkout is not established. Whether the untracked status reflects a
@@ -2065,7 +2065,7 @@ benchmark run was performed.
    commit `4dbe0f1`. Two errors:
    - The run's manifest records `tool_version: 7.11.0`, not 7.11.1.
    - Tag `v7.11.1` points to commit
-     `ca20c2c556c0ff781f4d6972ecff4fddd381a590`, not `4dbe0f1`. The hash
+     `6f71680ad7cb71dcd3d21199f60d18b446d9bf69`, not `4dbe0f1`. The hash
      `4dbe0f1` is not a valid git object.
    Additionally, the Ascension document claims the runtime numbers are
    "recorded in the tag message"; the v7.11.1 tag message contains the
@@ -2145,7 +2145,7 @@ per run, run artifacts committed under `benchmark/track_a/runs/`).
 
 **Status:** applied. Supersedes Amendment 28's claim that "no complete
 v7.11.1 corpus measurement exists." That was true at Amendment 28's
-writing; a fresh complete run on 2026-11-13 at harness commit `ea7b3e5`
+writing; a fresh complete run on 2026-11-13 at harness commit `388d91e`
 (post-M80) now provides the missing measurement.
 
 **Baseline result — complete v7.11.1 corpus, single run, baseline-only
@@ -2289,8 +2289,8 @@ Environment:
   - Host: WSL Ubuntu, Python 3.14.4 (not Windows 11 + Python 3.14.7)
   - Tool: janissary 7.11.1, editable install from /mnt/c/.../janissary
   - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix (f97becf3be5b)
-  - Harness commit: 8ecb302 (rc=2 safe-case abort classification)
-  - Scorer: benchmark/track_a/score_dast_aware.py at 4ed8e96
+  - Harness commit: e61afd5 (rc=2 safe-case abort classification)
+  - Scorer: benchmark/track_a/score_dast_aware.py at e5d3f28
 
 Method:
   1. Fresh container start, 300s warmup, verify :8080 and :10389 OPEN, ldapi-00 sample endpoint returns 200
@@ -2320,8 +2320,8 @@ Subprocess rc distribution across 2,740 spawns:
   rc=0               1233
   rc=1               1388
   rc=2                 26   (all vulnerable=false; target-side 500 on CALL bar)
-  0xC0000005            0   (prior at f7033b3: 6)
-  0xC000001D            0   (prior at f7033b3: 2)
+  0xC0000005            0   (prior at 34a23f2: 6)
+  0xC000001D            0   (prior at 34a23f2: 2)
 
 Attribution of the +34 TP delta over Amendment 29:
 
@@ -2330,11 +2330,11 @@ Attribution of the +34 TP delta over Amendment 29:
   pathtraver-02   3 to 12   (+9)
   pathtraver-03   2 to  3   (+1)
 
-  All other categories identical TP/FN to Amendment 29. FP=0 and P=1.000 unchanged. Source: commit f964339 (refine existence oracle baseline handling). The prior guard ran unconditionally on any baseline EXISTS-string match, silently dropping cases whose payload responses formed a clean EXISTS-vs-NOEXIST pair. f964339 fires the oracle whenever the payload pair is distinct, regardless of baseline noise; the poison guard now runs only when the pair is not already distinct.
+  All other categories identical TP/FN to Amendment 29. FP=0 and P=1.000 unchanged. Source: commit ae943a7 (refine existence oracle baseline handling). The prior guard ran unconditionally on any baseline EXISTS-string match, silently dropping cases whose payload responses formed a clean EXISTS-vs-NOEXIST pair. ae943a7 fires the oracle whenever the payload pair is distinct, regardless of baseline noise; the poison guard now runs only when the pair is not already distinct.
 
 Environment root cause (why WSL, not Windows):
 
-  Windows 11 + Python 3.14.7 exhibits a 1-3% per-spawn crash rate on python.exe and conhost.exe, faulting in ntdll.dll with 0xC0000005 or 0xC000001D (Windows Application Event Log, 2026-11-18 07:34:18). Neither _popen_with_retry (PermissionError-only) nor JANISSARY_USE_MODULE=1 eliminates this. At f7033b3 the Windows run produced 8 crash codes and could not enable recording (capability probe crashed); that run exited 1 with 2108 findings and recording_enabled=false.
+  Windows 11 + Python 3.14.7 exhibits a 1-3% per-spawn crash rate on python.exe and conhost.exe, faulting in ntdll.dll with 0xC0000005 or 0xC000001D (Windows Application Event Log, 2026-11-18 07:34:18). Neither _popen_with_retry (PermissionError-only) nor JANISSARY_USE_MODULE=1 eliminates this. At 34a23f2 the Windows run produced 8 crash codes and could not enable recording (capability probe crashed); that run exited 1 with 2108 findings and recording_enabled=false.
 
   WSL Ubuntu Python 3.14.4 produces 0 crashes in 30/30 spawn smoke test and 0 crashes across the 2,740 case spawns in this run. Windows remains a valid development environment; WSL is required for clean-exit Track A measurement at the current HEAD.
 
@@ -2350,7 +2350,7 @@ Does not claim:
   - That 0.938 is a statistically distinguishable improvement over 0.922. The delta is entirely path traversal (a single detection-code change), not a statistical signal on other categories.
   - That the 26 zero_observations are detector misses. They are target-side 500 responses from a benchmark-internal missing stored procedure (BAR), not scanner failures.
   - That WSL eliminates all future Track A variance. It eliminates the Windows spawn-crash class specifically; it does not address target-side state mutation, WAF detection variance, or other environmental factors.
-  - That Amendment 29's 0.922 was wrong. It was correct for what it measured; this amendment measures a different HEAD (with f964339 traversal improvement) in a crash-free environment.
+  - That Amendment 29's 0.922 was wrong. It was correct for what it measured; this amendment measures a different HEAD (with ae943a7 traversal improvement) in a crash-free environment.
 
 Files referenced:
   - benchmark/track_a/runs/20261118T113000Z-janissary-r1/ - baseline, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts).
@@ -2361,7 +2361,7 @@ Files referenced:
 
 ### Amendment 31 -- 2026-11-30 -- Not-found path-traversal signal (ADR-038); DAST-applicable F1 0.944
 
-One Track A run at harness commit 1128682, which carries ADR-038 and its Amendments 1 to 3. Supersedes Amendment 30 as the current benchmark headline; Amendment 30's measurement stands as the historical record at 8ecb302. The DAST-applicable figure is quoted with the full-corpus figure, and neither is a statistical claim (see "Does not claim").
+One Track A run at harness commit 1128682, which carries ADR-038 and its Amendments 1 to 3. Supersedes Amendment 30 as the current benchmark headline; Amendment 30's measurement stands as the historical record at e61afd5. The DAST-applicable figure is quoted with the full-corpus figure, and neither is a statistical claim (see "Does not claim").
 
 Environment:
   - Host: WSL Ubuntu, Python 3.14.4
@@ -2384,7 +2384,7 @@ Result on benchmark/track_a/runs/20261130T065522Z-janissary-r1 (runner exit 0, 3
 
   The DAST-applicable figure excludes the categories in benchmark/track_a/dast_excluded.txt (crypto-00 to -03, hash-00 to -02). The 738 ssrf findings are out_of_scope because the benchmark has no ssrf category. 93 cases are not_reached as deliberate dispatch exclusions.
 
-Manifest: differs from the Amendment 30 baseline only in started_at, finished_at, harness_commit (1128682) and tool_version (7.11.8). case_vectors.csv is identical to 8ecb302.
+Manifest: differs from the Amendment 30 baseline only in started_at, finished_at, harness_commit (1128682) and tool_version (7.11.8). case_vectors.csv is identical to e61afd5.
 
 Disposition accounting (recording_summary.json): has_observations 2621, zero_observations 26, missing 93, recording_indeterminate 0, recording_failed 0. Identical counts to Amendment 30.
 
@@ -2397,32 +2397,32 @@ Attribution of the +11 TP delta over Amendment 30:
 
   Path traversal recall 55/133 = 0.414 (was 44/133 = 0.331). All other categories identical TP/FN to Amendment 30. FP=0 and P=1.000 unchanged.
 
-  The 11 cases are BenchmarkTest00001, 00062, 00264, 00360, 00783, 01405, 01572, 02303, 02465, 02466 and 02560: the cases ADR-038 predicted before any code change. Each finding is a pathtraver_existence_oracle with evidence_grade P3 (ADR-033: confirmed) on a vulnerable path-traversal case, with the not-found error 2 characters from the probe token. Applied to the stored responses of the Amendment 30 baseline and of the three ADR-038 runs, the rule as committed fires on exactly these 11 cases in each. The re-derivation reads only the committed case_records.jsonl (probes.exists and probes.noexist body_stored, delivery.payload_verbatim and payload_noexist), so for the two committed runs (the Amendment 30 baseline and this run) it can be repeated from the committed artifacts without case_raw/. The two superseded runs are not committed. The harness changed in 26 files under src/ and benchmark/ between 8ecb302 and 1128682 (1,628 insertions, 482 deletions); the per-category table and the case-level re-derivation tie the delta to the ADR-038 signal, not to those changes generally.
+  The 11 cases are BenchmarkTest00001, 00062, 00264, 00360, 00783, 01405, 01572, 02303, 02465, 02466 and 02560: the cases ADR-038 predicted before any code change. Each finding is a pathtraver_existence_oracle with evidence_grade P3 (ADR-033: confirmed) on a vulnerable path-traversal case, with the not-found error 2 characters from the probe token. Applied to the stored responses of the Amendment 30 baseline and of the three ADR-038 runs, the rule as committed fires on exactly these 11 cases in each. The re-derivation reads only the committed case_records.jsonl (probes.exists and probes.noexist body_stored, delivery.payload_verbatim and payload_noexist), so for the two committed runs (the Amendment 30 baseline and this run) it can be repeated from the committed artifacts without case_raw/. The two superseded runs are not committed. The harness changed in 26 files under src/ and benchmark/ between e61afd5 and 1128682 (1,628 insertions, 482 deletions); the per-category table and the case-level re-derivation tie the delta to the ADR-038 signal, not to those changes generally.
 
 Wrong-family findings, attributed (ADR-038 Amendment 2):
 
   wrong_family 1: BenchmarkTest00184 (weakrand-00, not vulnerable). A pathtraver_convergence_oracle finding (oracle_mechanism root_clamp_convergence) from the existing depth-convergence oracle, not the ADR-038 signal. The scorer counts it as wrong_family, not FP, because the case is not a path-traversal case. It is nonetheless a critical path-traversal finding on a non-vulnerable benchmark case. It is therefore a false alarm, but the scorer classifies it as wrong_family rather than FP. "FP 0" above is the scorer's per-family figure and does not cover it.
 
-  The same oracle produced one wrong-family finding in the 4e76c0f run (BenchmarkTest00401, weakrand-00, vulnerable) and none in the baseline or the 8ef205f run. Both pages print a random number; whether that is the cause, and whether the two findings share a cause, is not established. Recorded as register D-46 for independent investigation; ADR-038 does not change that oracle.
+  The same oracle produced one wrong-family finding in the fb4017c run (BenchmarkTest00401, weakrand-00, vulnerable) and none in the baseline or the 4dd74ea run. Both pages print a random number; whether that is the cause, and whether the two findings share a cause, is not established. Recorded as register D-46 for independent investigation; ADR-038 does not change that oracle.
 
   The ADR-038 signal produced no wrong-family finding in this run.
 
 Superseded ADR-038 runs (not published results):
-  - 20261129T224229Z-janissary-r1 at 8ef205f (33 minutes): the same TP as this run, but the signal also fired on 34 command-injection cases (wrong_family 34). Led to Amendment 1.
-  - 20261130T055412Z-janissary-r1 at 4e76c0f (37 minutes): 17 command-injection cases still fired (shell-utility diagnostics), plus BenchmarkTest00401 (wrong_family 18). Led to Amendments 2 and 3.
+  - 20261129T224229Z-janissary-r1 at 4dd74ea (33 minutes): the same TP as this run, but the signal also fired on 34 command-injection cases (wrong_family 34). Led to Amendment 1.
+  - 20261130T055412Z-janissary-r1 at fb4017c (37 minutes): 17 command-injection cases still fired (shell-utility diagnostics), plus BenchmarkTest00401 (wrong_family 18). Led to Amendments 2 and 3.
 
 Runtime: 33 minutes against 67 minutes for the Amendment 30 baseline (11:30:00Z to 12:37:16Z). The same corpus, target image and dispositions; the difference is recorded, not explained.
 
-tools.env: the runner reads only --tools-env. The file is not in the repository: it was removed at d86b1dc (2026-10-22) and is ignored as runtime state, so it exists only on the measuring machine. The working copy carries the -ldapfix comment that Amendment 30 lists under "Files referenced"; that edit was never committed. Before each of the three ADR-038 runs the file hashed to sha256 b85c810b... and carried JANISSARY_USE_MODULE=1, JANISSARY_TIMEOUT=60 and TARGET_VERSION=20cbf3d. Its file timestamp, 2026-11-18 13:03:34Z, is later than the baseline run's finish (12:37:16Z). Neither the repository nor the timestamp shows what the file held during the baseline run.
+tools.env: the runner reads only --tools-env. The file is not in the repository: it was removed at 2e60da7 (2026-10-22) and is ignored as runtime state, so it exists only on the measuring machine. The working copy carries the -ldapfix comment that Amendment 30 lists under "Files referenced"; that edit was never committed. Before each of the three ADR-038 runs the file hashed to sha256 b85c810b... and carried JANISSARY_USE_MODULE=1, JANISSARY_TIMEOUT=60 and TARGET_VERSION=20cbf3d. Its file timestamp, 2026-11-18 13:03:34Z, is later than the baseline run's finish (12:37:16Z). Neither the repository nor the timestamp shows what the file held during the baseline run.
 
 Supersedes:
-  - Amendment 30 as the current headline. Amendment 30 remains the historical 0.938 measurement at 8ecb302; it was correct for what it measured.
+  - Amendment 30 as the current headline. Amendment 30 remains the historical 0.938 measurement at e61afd5; it was correct for what it measured.
   - README's stated 0.938 F1 and 0.331 path-traversal recall. Replaced by 0.944 and 0.414 (55/133 TP).
-  - The statement in "Repeatability measured 2026-11-30" that the headline remains Amendment 30. That section's repeatability measurement is unchanged and applies to the 8ecb302 baseline.
+  - The statement in "Repeatability measured 2026-11-30" that the headline remains Amendment 30. That section's repeatability measurement is unchanged and applies to the e61afd5 baseline.
 
 Does not claim:
   - That 0.944 is a statistically distinguishable improvement over 0.938. One run at 1128682; no test across versions. The delta is 11 path-traversal cases from one detection change, reproduced from stored responses, not a statistical signal.
-  - Repeatability at 1128682. Stage 1 repeatability (n = 3) was measured at 8ecb302 only.
+  - Repeatability at 1128682. Stage 1 repeatability (n = 3) was measured at e61afd5 only.
   - That the not-found signal covers Python execution sinks. ADR-038 Amendment 1 records that a Python subprocess sink has no execution marker and is not excluded.
   - That the depth-convergence oracle is stable. See D-46.
   - Anything for Windows runs.
@@ -2434,18 +2434,18 @@ Files referenced:
 
 ### Amendment 32 -- 2026-11-30 -- Convergence-oracle baseline precondition (ADR-040); wrong_family 0
 
-One Track A run at harness commit e8de129, which carries ADR-040 on top of 49bfdae. Supersedes Amendment 31 as the current benchmark headline; Amendment 31's measurement stands as the historical record at 1128682. The headline figures are unchanged.
+One Track A run at harness commit 71a0096, which carries ADR-040 on top of f846ae1. Supersedes Amendment 31 as the current benchmark headline; Amendment 31's measurement stands as the historical record at 1128682. The headline figures are unchanged.
 
 Environment:
   - Host: WSL Ubuntu, Python 3.14.4
-  - Tool: janissary 7.11.8, editable install from a worktree at e8de129; nine pinned dependencies, identical to the Amendment 30 environment apart from the janissary line
+  - Tool: janissary 7.11.8, editable install from a worktree at 71a0096; nine pinned dependencies, identical to the Amendment 30 environment apart from the janissary line
   - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, container up before the run (state gate 6/6 before and after)
-  - Harness commit: e8de129
+  - Harness commit: 71a0096
   - Scorer: benchmark/track_a/score_dast_aware.py, blob b4531010, the same file that scored Amendments 30 and 31
 
 Launch command, recorded at launch:
 
-  cd <worktree at e8de129> && <venv>/bin/python -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv --tools-env <main checkout>/benchmark/track_a/tools.env
+  cd <worktree at 71a0096> && <venv>/bin/python -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv --tools-env <main checkout>/benchmark/track_a/tools.env
 
 Result on benchmark/track_a/runs/20261130T102610Z-janissary-r1 (runner exit 0, 33 minutes):
 
@@ -2457,7 +2457,7 @@ Result on benchmark/track_a/runs/20261130T102610Z-janissary-r1 (runner exit 0, 3
 
   The DAST-applicable figure excludes the categories in benchmark/track_a/dast_excluded.txt (crypto-00 to -03, hash-00 to -02). The 738 ssrf findings are out_of_scope because the benchmark has no ssrf category. 93 cases are not_reached as deliberate dispatch exclusions.
 
-Manifest: differs from the Amendment 30 baseline only in started_at, finished_at, harness_commit (e8de129) and tool_version (7.11.8). case_vectors.csv is identical to 8ecb302. tools.env hashed to sha256 b85c810b..., as for the ADR-038 runs.
+Manifest: differs from the Amendment 30 baseline only in started_at, finished_at, harness_commit (71a0096) and tool_version (7.11.8). case_vectors.csv is identical to e61afd5. tools.env hashed to sha256 b85c810b..., as for the ADR-038 runs.
 
 Disposition accounting (recording_summary.json): has_observations 2621, zero_observations 26, missing 93. Identical counts to Amendments 30 and 31.
 
@@ -2471,7 +2471,7 @@ What ADR-040 changed: the depth-convergence oracle now requires a baseline that 
 Does not claim:
   - That this run alone proves the false class gone. The two earlier wrong-family firings were chance (two in three runs). The proof is ADR-040's unit tests on BenchmarkTest00184's recorded page text and the baseline check; this run shows that nothing else moved.
   - Any statistical improvement. The headline figures are unchanged.
-  - Repeatability at e8de129. One run; Stage 1 repeatability (n = 3) was measured at 8ecb302 only.
+  - Repeatability at 71a0096. One run; Stage 1 repeatability (n = 3) was measured at e61afd5 only.
   - That the depth-convergence oracle adds a unique true positive. It still adds none on Track A; ADR-040's removal trigger (the first M89 corpus measurement or 31 March 2027) stands.
   - Coverage of a page that is stable at baseline but changes only for traversal payloads.
   - Anything for Windows runs.
@@ -2487,13 +2487,13 @@ Files referenced:
 
 ### Amendment 33 -- 2026-12-01 -- Required-parameter carry (ADR-047); DAST-applicable F1 0.951
 
-One Track A run at harness commit fcf8492, which carries ADR-047 (code 89dd2e1) and its false-positive floor. Supersedes Amendment 32 as the current benchmark headline; Amendment 32's measurement stands as the historical record at e8de129.
+One Track A run at harness commit 326c084, which carries ADR-047 (code 8425564) and its false-positive floor. Supersedes Amendment 32 as the current benchmark headline; Amendment 32's measurement stands as the historical record at 71a0096.
 
 Environment:
   - Host: native Windows on a new machine, Python 3.14.7. Amendments 30 to 32 were measured under WSL Ubuntu because the previous machine crashed spawned processes; this host did not (spawn crashes 0). This is the first run on this host, so host and commit changed together.
-  - Tool: janissary 7.11.8 from the repository checkout at fcf8492, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
+  - Tool: janissary 7.11.8 from the repository checkout at 326c084, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
   - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, a fresh container started for the run. The readiness check was HTTP 200 on the ldapi probe and port 10389 open; the six-point state gate used for Amendment 32 was not run.
-  - Harness commit: fcf8492
+  - Harness commit: 326c084
   - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 32
 
 Launch command, from the repository root:
@@ -2525,14 +2525,14 @@ Reported as: recovery from a mislabelled delivery mode, not a new detection clas
 
 Does not claim:
   - A new detection class or a general capability gain. The change is +16 in three weakrand categories.
-  - Repeatability. One run at fcf8492; no run at this commit has been repeated.
-  - That the host change is neutral. No run at e8de129 exists on this host, and two cases moved between disposition classes without being examined.
+  - Repeatability. One run at 326c084; no run at this commit has been repeated.
+  - That the host change is neutral. No run at 71a0096 exists on this host, and two cases moved between disposition classes without being examined.
   - A false-positive rate outside this corpus. The floor covers four shapes of target.
   - That a real application that names a missing parameter behaves like the benchmark servlet.
   - The 0.001 margin over the gate threshold as headroom: the gate is a regression catch, not a target.
 
 Supersedes:
-  - Amendment 32 as the current headline. Amendment 32 remains the historical record at e8de129.
+  - Amendment 32 as the current headline. Amendment 32 remains the historical record at 71a0096.
   - The README figures (1,033 TP, 123 FN, F1 0.944, WSL run description).
 
 Files referenced:
@@ -2544,13 +2544,13 @@ Files referenced:
 
 ### Amendment 34 -- 2026-12-02 -- Trustbound tail tolerance (ADR-049); DAST-applicable F1 0.957
 
-One Track A run at harness commit a8b26be, which carries ADR-049 (the trustbound oracle tolerates a stripped last character). Supersedes Amendment 33 as the current benchmark headline; Amendment 33's measurement stands as the historical record at fcf8492.
+One Track A run at harness commit 782ec81, which carries ADR-049 (the trustbound oracle tolerates a stripped last character). Supersedes Amendment 33 as the current benchmark headline; Amendment 33's measurement stands as the historical record at 326c084.
 
 Environment:
   - Host: the same native Windows machine as Amendment 33, Python 3.14.7. Host and Python are unchanged between the two runs; the commit is the only change.
-  - Tool: janissary 7.11.8 from the repository checkout at a8b26be, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
+  - Tool: janissary 7.11.8 from the repository checkout at 782ec81, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
   - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, a fresh container started for the run (the previous container was removed first). The readiness check was HTTP 200 on the ldapi probe and port 10389 open; the six-point state gate used for Amendment 32 was not run.
-  - Harness commit: a8b26be
+  - Harness commit: 782ec81
   - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 33
 
 Launch command, from the repository root (the default tools.env next to the runner):
@@ -2584,14 +2584,14 @@ Remaining DAST-applicable false negatives, 95: 78 path traversal (unchanged, low
 
 Does not claim:
   - A general capability gain. The change is +12 in two trustbound categories, all one servlet shape.
-  - Repeatability. One run at a8b26be. The two runs on this host (fcf8492 and a8b26be) agree on every finding except the 12 added, which is a consistency check between two commits, not a repeatability measurement.
+  - Repeatability. One run at 782ec81. The two runs on this host (326c084 and 782ec81) agree on every finding except the 12 added, which is a consistency check between two commits, not a repeatability measurement.
   - A false-positive rate outside this corpus. The non-vulnerable trustbound shape prints a hardcoded value, which neither the marker nor the shortened marker matches; no real application was scanned.
   - That a real application that stores a mutated copy of its input behaves like the benchmark servlets.
   - The 0.001 margin over the gate threshold as headroom: the gate is a regression catch, not a target.
 
 Supersedes:
-  - Amendment 33 as the current headline. Amendment 33 remains the historical record at fcf8492.
-  - The README figures (1,049 TP, 107 FN, F1 0.951, and the fcf8492 run description).
+  - Amendment 33 as the current headline. Amendment 33 remains the historical record at 326c084.
+  - The README figures (1,049 TP, 107 FN, F1 0.951, and the 326c084 run description).
 
 Files referenced:
   - benchmark/track_a/runs/20261201T121855Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendments 30 to 33.
@@ -2602,13 +2602,13 @@ Files referenced:
 
 ### Amendment 35 -- 2026-12-02 -- Computed-echo command-injection payload (ADR-050); DAST-applicable F1 0.959; wrong_family 1
 
-One Track A run at harness commit 85f61a2, which contains ADR-050 (the scanner also sends a per-scan computed-echo command-injection payload). The code is the commit before it, ce663f3; 85f61a2 changes only WORKFLOW.md and docs/DETECTION-BACKLOG.md, and the run script checked that nothing under src, tests, benchmark or pyproject.toml differs from ce663f3. Supersedes Amendment 34 as the current benchmark headline; Amendment 34's measurement stands as the historical record at a8b26be.
+One Track A run at harness commit 35b8b31, which contains ADR-050 (the scanner also sends a per-scan computed-echo command-injection payload). The code is the commit before it, d1dbeb1; 35b8b31 changes only WORKFLOW.md and docs/DETECTION-BACKLOG.md, and the run script checked that nothing under src, tests, benchmark or pyproject.toml differs from d1dbeb1. Supersedes Amendment 34 as the current benchmark headline; Amendment 34's measurement stands as the historical record at 782ec81.
 
 Environment:
   - Host: the same native Windows machine as Amendments 33 and 34, Python 3.14.7. Host and Python are unchanged; the commit is the only change.
-  - Tool: janissary 7.11.8 from the repository checkout at 85f61a2, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
+  - Tool: janissary 7.11.8 from the repository checkout at 35b8b31, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
   - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, a fresh container started for the run (the previous container was removed first). The readiness check was HTTP 200 on the ldapi probe and port 10389 open.
-  - Harness commit: 85f61a2
+  - Harness commit: 35b8b31
   - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 34
 
 Launch command, from the repository root (the default tools.env next to the runner):
@@ -2649,14 +2649,14 @@ Remaining DAST-applicable false negatives, 90: 78 path traversal (unchanged, low
 
 Does not claim:
   - A general capability gain. The change is +5 across three cmdi categories, all one servlet shape.
-  - Repeatability. One run at 85f61a2. The two runs on this host (a8b26be and 85f61a2) agree on every finding except the 5 added and the one spurious traversal finding above, which is a consistency check between two commits, not a repeatability measurement.
+  - Repeatability. One run at 35b8b31. The two runs on this host (782ec81 and 35b8b31) agree on every finding except the 5 added and the one spurious traversal finding above, which is a consistency check between two commits, not a repeatability measurement.
   - A false-positive rate outside this corpus, or that a real application behaves like the benchmark servlets.
   - An explanation of why "; cat /etc/passwd" printed nothing on the same servlet while "; echo X" printed. It is still unexplained.
   - The 0.001 margin over the gate threshold as headroom: the gate is a regression catch, not a target.
 
 Supersedes:
-  - Amendment 34 as the current headline. Amendment 34 remains the historical record at a8b26be.
-  - The README figures (1,061 TP, 95 FN, F1 0.957, and the a8b26be run description).
+  - Amendment 34 as the current headline. Amendment 34 remains the historical record at 782ec81.
+  - The README figures (1,061 TP, 95 FN, F1 0.957, and the 782ec81 run description).
 
 Files referenced:
   - benchmark/track_a/runs/20261202T074038Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendments 30 to 34.
@@ -2668,13 +2668,13 @@ Files referenced:
 ## Repeatability (Stage 1)
 
 [Superseded 2026-11-30 by the measured section below.] The OWASP Benchmark DAST-applicable F1 of **0.938** (TP=1,022, FP=0, FN=134) was validated across three consecutive runs (1, 2, 3) on the pinned 20cbf3d target. The resulting standard deviation across TP, FP, and FN is zero. The harness and detection engine are deterministic.
-[Correction 2026-11-25, see ADR-037 addendum] The zero standard deviation above holds for FP only. The three f964339 runs differ by 34 DAST-applicable TPs and 2 traversal TPs: 065815Z is an empty findings file, 080501Z is truncated at 114 findings across two classes, and 093521Z scores 988 TP / 0.922 / 0.855 with 42 traversal TPs. The committed run 20261118T113000Z (TP 1,022, R 0.884, 44 traversal TPs) is 8ecb302, a runner-only fix, so the detection change remains f964339. Traversal recall is 44/133 = 0.331, not 0.323.
+[Correction 2026-11-25, see ADR-037 addendum] The zero standard deviation above holds for FP only. The three ae943a7 runs differ by 34 DAST-applicable TPs and 2 traversal TPs: 065815Z is an empty findings file, 080501Z is truncated at 114 findings across two classes, and 093521Z scores 988 TP / 0.922 / 0.855 with 42 traversal TPs. The committed run 20261118T113000Z (TP 1,022, R 0.884, 44 traversal TPs) is e61afd5, a runner-only fix, so the detection change remains ae943a7. Traversal recall is 44/133 = 0.331, not 0.323.
 
 ### Repeatability measured 2026-11-30
 
-The three runs the superseded paragraph rested on are not comparable repeats of the baseline. 20261118T065815Z-janissary-r1, 20261118T080501Z-janissary-r1 and 20261118T093521Z-janissary-r1 record harness_commit f964339, not 8ecb302. 065815Z and 093521Z exited 1, 065815Z used a different cases.csv, and 080501Z ran only the 268 path-traversal cases in _pathtraver_only.csv. The zero-standard-deviation claim is withdrawn.
+The three runs the superseded paragraph rested on are not comparable repeats of the baseline. 20261118T065815Z-janissary-r1, 20261118T080501Z-janissary-r1 and 20261118T093521Z-janissary-r1 record harness_commit ae943a7, not e61afd5. 065815Z and 093521Z exited 1, 065815Z used a different cases.csv, and 080501Z ran only the 268 path-traversal cases in _pathtraver_only.csv. The zero-standard-deviation claim is withdrawn.
 
-Measured with benchmark/track_a/score_recorder_aware.py at 394fd05. It imports benchmark/track_a/score_dast_aware.py, which is the same file (blob b4531010) at 4ed8e96, 8ecb302 and b1240a1. Three complete runs, all under WSL Ubuntu: 20261118T113000Z-janissary-r1 (the baseline), 20261129T142132Z-janissary-r1 and 20261129T145806Z-janissary-r2. Their manifests differ only in started_at, finished_at and run_number (harness 8ecb302, tool 7.11.1, target_version 20cbf3d, 2,740 cases), and the janissary-owasp container on janissary/owasp-benchmark:20cbf3d-ldapfix was up before both repeats started. Each run bands 2,740 cases and has 2,111 findings: 738 ssrf findings scored out_of_scope and 1,373 scored findings in ten classes (sqli 523, xss 246, weakrand 202, cmdi 121, sqli_blind 100, trustbound 67, traversal 44, securecookie 28, ldapi 27, xpathi 15).
+Measured with benchmark/track_a/score_recorder_aware.py at 394fd05. It imports benchmark/track_a/score_dast_aware.py, which is the same file (blob b4531010) at e5d3f28, e61afd5 and b1240a1. Three complete runs, all under WSL Ubuntu: 20261118T113000Z-janissary-r1 (the baseline), 20261129T142132Z-janissary-r1 and 20261129T145806Z-janissary-r2. Their manifests differ only in started_at, finished_at and run_number (harness e61afd5, tool 7.11.1, target_version 20cbf3d, 2,740 cases), and the janissary-owasp container on janissary/owasp-benchmark:20cbf3d-ldapfix was up before both repeats started. Each run bands 2,740 cases and has 2,111 findings: 738 ssrf findings scored out_of_scope and 1,373 scored findings in ten classes (sqli 523, xss 246, weakrand 202, cmdi 121, sqli_blind 100, trustbound 67, traversal 44, securecookie 28, ldapi 27, xpathi 15).
 
 20261129T145806Z-janissary-r2 matches the baseline in every case band and in the finding tally (canon digest 47bf311995045bba for both). 20261129T142132Z-janissary-r1 differs on five safe path-traversal cases only: BenchmarkTest00134 and BenchmarkTest00135 (zero_observations) and BenchmarkTest00261, BenchmarkTest00621 and BenchmarkTest00865 (agree_clean), each recorder_inconclusive in the other two runs. The drift is recorded, not explained. On the vulnerable side the three runs are identical: path traversal 44/133 detected (0.331), with the 89 misses split 65 recorder_inconclusive, 10 agree_clean and 14 recording_missing. That is no observed vulnerable-side variance at n = 3, not a proof of zero variance.
 
