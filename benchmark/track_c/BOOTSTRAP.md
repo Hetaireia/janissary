@@ -7,7 +7,7 @@ How to start the 7 track_c apps. Pinned image digests live in
 
 - dvwa, juice-shop: `cd benchmark/track_c && docker compose up -d`
 - bwapp: `cd benchmark/track_c && docker compose -f docker-compose.bwapp.yml up -d`
-- crAPI (10 containers): `cd ../crapi/deploy/docker && docker compose up -d`
+- crAPI (10 containers): `cd ../crapi/deploy/docker && docker compose up -d`, from a sibling checkout of OWASP/crAPI at commit `b5fc307f3e5f875809b095b771108ef342a33724`; the clone, checkout and verification steps are in `benchmark/track_c/apps/crapi/README.md` (Reproduce the stack)
 
 gitea, nextcloud, vampi: started via `docker run` in a prior
 session. Reconstructed below from `docker inspect`.
