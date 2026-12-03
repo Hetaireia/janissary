@@ -123,7 +123,7 @@ Thirteen baseline-gated oracle functions plus protocol, identity and recon probe
 | Command injection | Shell and argument forms | verified | shipped |
 | XPath injection | Parser-error differential | verified | shipped |
 | LDAP injection | Paired wildcard probe | verified | shipped |
-| Path traversal | Existence divergence (including a not-found error naming the probe), collapse, convergence on a stable baseline, normalisation; two reflection-guarded | verified | partial, 0.414 recall |
+| Path traversal | Existence divergence (including a not-found error naming the probe), collapse, convergence on a stable baseline, normalisation; two reflection-guarded | verified | partial, 0.541 recall |
 | Local file inclusion | Content-injection oracle | verified | shipped |
 | SSRF | Out-of-band collaborator, response-body oracle | verified (P1) on an HTTP callback; DNS-only is a candidate | shipped |
 | Weak randomness | RNG class leaked into the response | verified | shipped |
@@ -180,7 +180,7 @@ Governing law is Victoria, Australia. IDOR stays in the Apache-2.0 core, not beh
 
 ## Known limitations
 
-- **Path traversal recall is 0.414** (55 of 133), up from 0.331 at Amendment 30 and 0.075 at baseline; the not-found divergence signal (ADR-038) added 11. Most remaining misses are target-capped: the responses do not expose the existence signal the oracle reads, so those cases are undetectable by it rather than unimplemented. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-036), are in the code; on Track A they add no detection the existence oracle does not already make (Amendments 31 and 32).
+- **Path traversal recall is 0.541** (72 of 133), up from 0.414 at Amendment 38, 0.331 at Amendment 30 and 0.075 at baseline; the not-found divergence signal (ADR-038) added 11 and the path-echo versus empty-body signal (ADR-054) added 17. Most remaining misses are target-capped: the responses do not expose the existence signal the oracle reads, so those cases are undetectable by it rather than unimplemented. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-036), are in the code; on Track A they add no detection the existence oracle does not already make (Amendments 31 and 32).
 - **The depth-convergence oracle needs a stable baseline.** Since ADR-040 it fires only when the page answers identical requests identically, which fixed its false alarm on pages that print a changing number (Amendment 32). On an endpoint whose baseline varies it stays silent. On Track A it adds no path-traversal detection the not-found signal does not already make; if that is still true at the first M89 corpus measurement or on 31 March 2027, it is removed.
 - **Precision scope, repeatability and attribution** are stated in the note under [Benchmark](#benchmark).
 

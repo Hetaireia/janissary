@@ -199,6 +199,8 @@ Needs: opt-in behind an explicit flag, because it writes to the target; upload-e
 
 Refs: D-52; ADR-038; ADR-040
 
+Extension (2026-12-02 review): hardening. The request layer is handed only the planted path and the SHA-256 of the marker, never the plaintext, which stays with the planner, so the requester cannot forge a match; the marker carries a per-scan arithmetic tag; a confirmation needs exactly one occurrence across three repeats; plants go outside the document root where a writable directory allows it. Writing to the target stays opt-in.
+
 ### BL-33 -- Emitted-versus-arrived payload assertion (D-53)
 
 Status: Done 2026-12-03 (queue item 18, ADR-053, Amendment 38; client-side slice: the path handed to the client against the request line; the arrived path and the denominator rule stay open). Minted 2026-12-02.
@@ -209,6 +211,8 @@ Needs: first check which requester path of the scanner can normalise a path-posi
 
 Refs: D-53; src/janissary/harness/probe_evidence.py; src/janissary/harness/pathtraver.py
 
+Extension (2026-12-02 review): a harness-only audit inside the Track A container, showing which file opens actually happen for the executed-silent path-traversal cases, would tell a missing read from a read the page does not phrase. It is a measurement aid for the benchmark, not a product mode, and the container's available tooling is unchecked. Update 2026-12-03: the committed run records alone settled most of the question (Amendments 38 and 39: 17 cases recovered by ADR-054, 42 that only echo the path, 5 whose two probes differ in an error template, 14 `header_any` cases the runner skips), so the audit would now matter only for the 42, as evidence for the documented ceiling.
+
 ### BL-34 -- Three-valued case verdict (D-54)
 
 Status: Candidate (Tier 1, not queued), minted 2026-12-02.
@@ -218,6 +222,8 @@ Gap: the case records separate verified findings from candidates, but a case tha
 Needs: an explicit inconclusive verdict beside verified and no signal; inconclusive records neither a promotion nor a rejection; the schema lands first and nothing is wired to score against it; the 49 executed-silent cases of the pathtraver census are the first population to re-read under it. ADR; no change to scan output.
 
 Refs: D-54; src/janissary/harness/pathtraver.py; docs/pathtraver_audit_amendment.md
+
+Extension (2026-12-02 review): decide in the ADR whether a rejected state (a candidate a confirmer examined and refused) is separate from no signal; and make a baseline answered from a cache (Age, X-Cache, CF-Cache-Status) resolve to inconclusive for every traversal oracle, not only for the write oracle of D-52. A cache-shadowed or unstable baseline never resolves to a finding.
 
 ### BL-35 -- Self-referential normalization probe stability precondition (D-55)
 
@@ -243,6 +249,108 @@ Open: the 32 reflecting write sinks cannot be proved from a response and are a d
 
 Refs: D-64; ADR-036; ADR-038; ADR-053; src/janissary/detection/analyzer.py
 
+### BL-36 -- Measurement statistics in the scorer (D-56)
+
+Status: [Era: 2026 (current, ready now)] Candidate (Tier 1, not queued), minted 2026-12-02 from the statistics review. Tooling, no ADR needed (no detection shape changes).
+
+Gap: every headline is a point value from one run. A reader cannot tell whether "+5 true positives" exceeds run noise, and the 95% interval of the recall is not printed. ADR-001 requires a 3-run baseline with mean and standard deviation for every published number; the headlines of Amendments 30 to 36 are single runs and say so under "Does not claim", which is a disclosure gap against that protocol, not a pass.
+
+Needs: in the scorer, Wilson intervals for precision, recall and per-category recall; McNemar's exact test on the paired per-case outcomes of any two runs; a per-case flip table (cases that differ between two runs of one commit); all in one report printed with every amendment. A dozen lines each, standard library only.
+
+Not claimed: that the intervals fix the single-run limit; they state it.
+
+Refs: D-56; ADR-001; benchmark/track_a/score_dast_aware.py
+
+### BL-37 -- Per-oracle attribution from the findings (D-57)
+
+Status: [Era: 2026 (current, ready now)] Candidate (Tier 1, not queued), minted 2026-12-02. Feeds the ADR-040 removal trigger.
+
+Gap: attribution is read by diffing runs of different commits. Measured by hand on the Amendment 36 run: of 133 vulnerable path-traversal cases, 55 are true positives; the existence oracle finds all 55, the convergence oracle 10 (all also found by existence, so 0 unique), the normalization probe none.
+
+Needs: a script that reports, per oracle, the true positives found, the unique true positives and the marginal loss if the oracle is removed, computed from one run's findings. That is exact only if the oracles are additive (the scanner comments say the Phase 5 oracles run whatever the existence oracle returned); the ADR or the script must state the check of additivity, and where an oracle suppresses another, leave-one-out runs (about 13 runs) are the next step. Value function: true positives minus a high weight times false positives, or recall at fixed precision; F1 is degenerate at zero false positives. Shapley values only by sampled permutations, because every coalition is a full run.
+
+Refs: D-57; ADR-040; ADR-036; docs/decisions/ADR-040-convergence-baseline-stability.md
+
+### BL-38 -- Run-level determinism record (D-58)
+
+Status: [Era: 2026 (current, ready now)] Candidate (Tier 2, not queued), minted 2026-12-02. Modest value.
+
+Gap: the scanner draws its own randomness per scan (the traversal nonce, the trustbound nonce, the command-injection factors) and nothing records it, so a run cannot replay the same payloads. Server-side randomness (a page that prints a random number) cannot be seeded by the scanner, so a replay still differs on those pages: the Amendment 35 chance match is not removed by this item.
+
+Needs: record the per-scan nonces and factors in the run's case records; an option to fix them from a seed; each Track A case is already an independent scan, so slice order does not change a case.
+
+Refs: D-58; src/janissary/engine/scanner.py (the nonces in Scanner.__init__)
+
+### BL-39 -- Computed-proof payloads beyond command injection (D-59)
+
+Status: [Era: 2027 gateway (modern; also usable today)] Candidate (Tier 1, not queued), minted 2026-12-02. ADR before code (rule 4).
+
+Gap: ADR-050 proves execution with a per-scan product that the payload text does not contain. SQL injection and template injection have no such proof; their confirmers rest on error text, differentials and reflection.
+
+Needs: an ADR per class. SQL: a result the database computes from a per-scan value (a small product, or a hash of a per-scan nonce); a hash match has a chance probability of 2^-128, a product of two 4-digit numbers about 1 in 10^7. Template: small primes or short products, because large ones render in exponent form; syntax per engine. Portability decides the payload set (LENGTH versus LEN, integer versus boolean results), so each backend is a separate payload with its own gate. It is a confirmer and never a detector. No Track A gain is expected (sqli, xss, cmdi are at 1.000); the gain is for real targets and cannot be measured there.
+
+Refs: D-59; ADR-050; docs/decisions/ADR-050-cmdi-computed-echo-payload.md; src/janissary/engine/scanner.py
+
+### BL-40 -- Baseline-distance diagnostic (D-60)
+
+Status: [Era: 2026 (diagnostic only)] Candidate (Tier 2, not queued), minted 2026-12-02. Diagnostic only.
+
+Gap: ADR-040 and ADR-051 use exact equality of the normalised hash, so a page whose baseline varies in any way is silent for those oracles. A distance with a spread-based threshold would return recall there, but it needs a constant, which ADR-001 treats as tuning on the benchmark.
+
+Needs: log, per baseline, the distribution of a distance between the baseline bodies (SimHash Hamming distance, shingle Jaccard or a compression distance) in the case records, with no change to any decision. Promotion to a threshold needs its own ADR with the constant fixed before measurement, the Hamming ceiling of 64 respected (clamp) and a floor for a spread of zero.
+
+Refs: D-60; ADR-040; ADR-051; ADR-001; src/janissary/engine/dom_hash.py
+
+### BL-41 -- E-value ledger for computed-proof oracles (D-61)
+
+Status: [Era: 2027 (modern)] Candidate (Tier 1, not queued; depends on D-59), minted 2026-12-02. Preferred over the p-value route.
+
+Gap: a scan has no stated false-alarm probability per oracle and no scan-level error control. P-value methods need a null distribution per evaluation, which a boolean exact-match oracle does not have. A computed-proof oracle does: the chance that a random response contains a per-scan product of two 4-digit numbers is about 1 in 10^7, and a hash of a per-scan nonce about 2^-128. That stated probability gives an e-value (its reciprocal), and e-values combine across oracles and across dependent probes with false-discovery-rate control under any dependence (the e-BH procedure), without the penalty a dependence correction would add.
+
+Needs: first D-59, so that at least one oracle family has an exact null; then an ADR for a ledger that records each verified finding's stated probability and e-value and reports the scan-level false-discovery bound. Advisory only: it never upgrades a grade and never suppresses a finding (the advisory-only rule recorded for probabilistic scoring applies). Oracles with no stated null (existence, convergence, normalisation) stay outside the ledger until they have one; inventing one for them is the work of a later item.
+
+Refs: D-61; D-59; BL-39; BL-34
+
+### BL-42 -- Real-application positive corpus (D-62)
+
+Status: [Era: 2026 (current, ready now)] Candidate (Tier 1, not queued), minted 2026-12-02. Highly valuable: it measures recall off the benchmark.
+
+Gap: Track A is synthetic Java servlets, so recall on real applications, on path values carried in JSON bodies and API fields, and on non-Java stacks is unmeasured. A public vendor list for October 2026 names path-traversal detections for IBM WebSphere, Langflow, Ollama, Apache Camel and several WordPress plugins, which shows where real traversal currently sits.
+
+Needs: pinned vulnerable versions in containers (Langflow, Ollama and Apache Camel first; a WordPress plugin with a local-file-inclusion advisory for the PHP side), each with its advisory read from the project or the NVD before use: the CVE identifiers on that vendor page were not checked, the page was truncated and it does not say how its detections work. A slice definition per target with a recall floor and a named false-candidate ceiling written before the first run. It shares the M89 negative-corpus gate: the same containers at fixed versions give the negatives.
+
+Refs: D-62; M89; BL-35; benchmark/track_a/
+
+### BL-43 -- PHP-aware local-file-inclusion confirmers and bypass families (D-63)
+
+Status: [Era: 2026 (current, ready now)] Candidate (Tier 1, not queued), minted 2026-12-02. ADR before code (rule 4). Extends BL-6 (D-29).
+
+Gap: the traversal chain assumes a Java-style read of a host file. Real local-file-inclusion findings are mostly PHP, and the chain has no payload or confirmer for PHP stream wrappers or for validators that strip or prefix-check.
+
+Needs: a source-disclosure confirmer: a `php://filter` base64 read of a known file whose decoded body begins with PHP source (the decoded text is not in the payload, so reflection cannot fire it); further known-file shapes (`/proc/self` status files); the bypass families a validator misses (non-recursive stripping such as `....//`, a base directory followed by traversal, trailing-slash quirks, double encoding, fullwidth solidus) as part of the BL-6 matrix; a canonicalisation differential between `file.php` and `file.php/`. Not included: the null-byte and extension-trim tricks (legacy, closed with BL-3), log and process poisoning, filter-chain RCE and the execution wrappers, which execute or write on the target. No Track A change is expected (no PHP target); it needs D-62's PHP slice before any claim.
+
+Refs: D-63; BL-6; D-29; src/janissary/detection/lfi_oracle.py
+
+### BL-45 -- Header-name-delivered path-traversal payloads (D-65)
+
+Status: Candidate (Tier 1, not queued), minted 2026-12-03 from the Amendment 39 run records. ADR before code (rule 4).
+
+Gap: 14 of the 61 vulnerable path-traversal cases still missed after Amendment 39 are `header_any` cases, which the Track A runner skips (benchmark/track_a/runner.py: "needs header-name-safe payloads"). The extractor assigns that mode to servlets that read `getHeaderNames()`, so the tainted text is a header name and not a header value. The 20 vulnerable `header_self` cases, where a named header carries the value, are already scanned. A path payload contains characters that are not allowed in a header name, so a conforming client refuses to send it and a raw socket would be needed.
+
+Needs: before any code, the ADR settles whether the item has real-world reach: which servers accept a header name carrying a path payload at all, whether a parser would normalise or reject it before the application reads it, and what a loopback false-positive floor would look like. If it has none, the ADR records the 14 as a documented benchmark-only ceiling and nothing is built. If it has some: a raw-socket sender behind an explicit flag, the existing existence oracles unchanged, a request cost stated per case, and one Track A run. The most it can add on Track A is 14 findings (72 to 86 of 133); that figure is an upper bound and a reading of the server is needed before it is a prediction.
+
+Refs: D-65; BL-44; benchmark/track_a/runner.py; benchmark/track_a/extract_vectors.py
+
+### BL-46 -- Regression test for the encoded-reflection variants of the SSRF response oracle (D-66)
+
+Status: Candidate (Tier 1, not queued), minted 2026-12-03. Test only, no ADR needed.
+
+Gap: the 7.8.0 fix for the SSRF false positive made the response oracle strip the URL-encoded variants of the payload before it looks for markers (src/janissary/detection/ssrf_response_oracle.py). tests/unit/test_ssrf_response_oracle.py covers a plainly reflected payload and has no case for a payload reflected in encoded form, so nothing fails if the stripping is removed. Earlier session notes called this the corpus regression gap, and it has stayed deferred.
+
+Needs: unit tests for each encoded variant the oracle strips (full percent-encoding, double encoding, the form that keeps the slash and colon, the form that encodes only those two) and one near miss that must still fire (a marker that occurs outside the encoded payload); no detection change.
+
+Refs: D-66; src/janissary/detection/ssrf_response_oracle.py; tests/unit/test_ssrf_response_oracle.py; CHANGELOG.md (7.8.0)
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
@@ -251,6 +359,44 @@ From the same review of published techniques. Figures that had no primary source
 - Kernel-level file-open tap. Not minted: the hook is an unmerged proposal, Linux-only and grey-box, and the scanner has no grey-box mode. An audit-log fallback would need that mode first.
 - Static call-graph reachability. Not minted: source analysis, outside an HTTP scanner.
 - Symlink-chain corpus cases. Not minted: no target class in scope reads through links.
+
+### Reviewed and not implemented (2026-12-02, statistics and arithmetic)
+
+Eras used in the entries above: 2026 is established method that fits the code today; 2027 is the modern direction (e-values, anytime-valid inference, conformal coverage), preferred where its input exists. Era labels are a judgement of fit, not a measured claim; none of the 2027 items has been run here.
+
+The bottleneck is recall, not precision: 78 of the 90 DAST-applicable false negatives were path traversal at Amendment 35, and precision is 1.000 because the confirmers emit only on exact matches. A second reading attributed the 78 to three causes and cited an equivalence control from ADR-041; ADR-041 is not on main, so those figures are unverified and not relied on. Statistics over oracle output cannot reach any of the 78.
+
+Replaced by the modern route:
+- The p-value family (Benjamini-Hochberg and Benjamini-Yekutieli, Higher Criticism, Berk-Jones, and a fixed-sample sequential probability ratio test): the scanner produces booleans, so there is no p-value to feed them. The replacement is the e-value ledger of D-61, which takes its null from computed-proof oracles (D-59).
+- Calibrated posteriors with Brier scoring: replaced by distribution-free conformal coverage on findings, deferred until the real-application negative corpus (M89) exists. Advisory only, as D-54 and the probabilistic-scoring note record.
+- Fixed-sample timing and blind statistics: replaced by anytime-valid confidence sequences, deferred until the request-accounting contract allows a run length that varies per parameter.
+
+Not implemented, with the reason:
+- The `multitest` package and any scoring dependency: the needed formulas are short and the package is obscure.
+- An online budget allocator for probes: the cited fuzzing study found every online policy trailed uniform allocation on aggregate triage; its gain came from an offline allocator, and this scanner has no input for one.
+- Full Shapley over oracle coalitions: each coalition is a full run (about 50 minutes) and F1 is degenerate at zero false positives. D-57 reads attribution from one run's findings instead.
+- Learned or embedding-based similarity for baseline stability: it adds non-determinism to a pipeline whose precision rests on deterministic oracles. D-60 logs a deterministic distance as a diagnostic.
+- A distance threshold in baseline stability, now: a tuned constant (ADR-001); diagnostic first.
+- Metamorphic equivalence for blind SQL injection: waits for ADR-041 on main; a pair not equivalent on a backend yields false negatives, so it would be a confirmer with per-backend pairs.
+- Removing the depth-convergence oracle before its trigger (the first M89 measurement or 2027-03-31): the Amendment 36 run shows 0 unique true positives of 55, which supports the trigger and is not a reason to act earlier.
+
+### Second review, 2026-12-02 (an analysis upload and two public pages)
+
+Judged against recall, which is the binding constraint (55 of 133 path-traversal true positives at the time, 72 since Amendment 39; precision 1.000). Minted: D-62, D-63, and the extensions recorded under BL-32, BL-33 and BL-34.
+
+Considered, not minted yet:
+- Four-outcome retest (reproduced, partly reproduced, not reproduced, inconclusive): useful, but check what the existing replay already reports first.
+- A health check between phases that slows or skips a class when the target degrades, and a protected-path table for authenticated scans (logout, password reset): check the existing pacer, abort policy and scope code first.
+- A sink-portable read primitive dispatched at every path or URL sink: plausible and unproven; it needs a slice, after D-62.
+- A published tier column and a cooperation tier recorded on each finding: the evidence grade already records how a finding was proved; revisit with D-54.
+
+Not implemented, with the reason:
+- Null-byte, extension-trim, short-name and overlong-encoding tricks: legacy; overlong forms are closed under BL-3.
+- Log and process poisoning, filter-chain remote code execution, `php://input`, `data://` and `expect://`: exploitation that writes to or executes on the target, not detection.
+- Race-effect counting: intrusive, needs an operation proven to have a one-time effect, and no corpus case exists.
+- A decoy pair planted inside the scanner's own container: the scanner is not co-located with the target.
+- A model judge of verdicts, call-graph reachability, symlink-chain cases and a kernel file-open hook: already recorded above as not minted (non-deterministic, outside an HTTP scanner, or grey-box).
+- Product-CVE and version detections as such: Janissary is not a version scanner; the vendor list is used only as a source of real targets.
 
 ## Tier 3 addendum — 2026-11-23 (never queued)
 

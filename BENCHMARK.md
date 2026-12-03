@@ -100,9 +100,9 @@
 > cases (482 excluded via `dast_excluded.txt`); 93 structurally skipped
 > (89 header_any, 3 out_of_scope_stream, 1 out_of_scope_uri).
 >
-> **Path traversal:** recall 0.414 at the current headline (55 TP /
-> 78 FN / 133 total), up from 0.331 at Amendment 30 and 0.075 at
-> Amendment 29; still the lowest-recall class. See `docs/pathtraver.md`
+> **Path traversal:** recall 0.541 at the current headline (72 TP /
+> 61 FN / 133 total), up from 0.414 at Amendment 38, 0.331 at
+> Amendment 30 and 0.075 at Amendment 29; still the lowest-recall class. See `docs/pathtraver.md`
 > for the oracle-ceiling analysis.
 
 ---
