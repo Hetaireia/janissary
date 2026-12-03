@@ -32,17 +32,22 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness 98adb22, janissary 7.11.8, Amendment 40,
+> **Current headline (harness fc0118b, janissary 7.11.8, Amendment 41,
 > 2026-12-03):** DAST-applicable F1 **0.967** (TP 1083, FP 0, FN 73,
 > TN 1102; P 1.000, R 0.937); full-corpus F1 **0.867** (TP 1083, FP 0,
 > FN 332, TN 1325); supported-classes F1 **0.994**. Single complete
 > corpus run, baseline-only, native Windows, runner exit 0.
-> wrong_family 0. Every finding of Amendment 39 is present and nothing
-> is added: the run measures the SQL computed-pair proof (ADR-056),
-> which marks 401 of 623 SQL findings and moves no score. Source run:
-> `benchmark/track_a/runs/20261203T062252Z-janissary-r1` (committed).
+> wrong_family 0. Every finding of Amendment 40 is present and nothing
+> is added: the run measures the template-injection probe (ADR-058),
+> which reports no finding on a corpus with no template case and moves
+> no score. Source run:
+> `benchmark/track_a/runs/20261203T114155Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 40 (harness 98adb22, v7.11.8, 2026-12-03): DAST-applicable
+> F1 0.967 (TP 1083, FP 0, FN 73), wrong_family 0; the SQL computed-pair
+> marker on 401 of 623 SQL findings; source run
+> `benchmark/track_a/runs/20261203T062252Z-janissary-r1` (committed).
 > Amendment 39 (harness 075fb16, v7.11.8, 2026-12-03): DAST-applicable
 > F1 0.967 (TP 1083, FP 0, FN 73), wrong_family 0; 17 path-traversal
 > true positives gained against Amendment 38; source run
@@ -2917,6 +2922,56 @@ Files referenced:
   - docs/decisions/ADR-056-sql-computed-pair-confirmer.md - the decision, its amendments and the replay table.
   - src/janissary/detection/sqli_computed_pair.py - the code measured, unchanged since b523611.
   - benchmark/track_a/runs/20261202T235834Z-janissary-r1/ - Amendment 39 run, unchanged.
+
+
+### Amendment 41 -- 2026-12-03 -- Template-injection computed echo (ADR-058); DAST-applicable F1 0.967 unchanged; no template finding, as predicted
+
+One Track A run at harness commit fc0118b. The source, benchmark and pyproject files at fc0118b are those of 37c67a8, the commit that added the template-injection probe of ADR-058, the per-scan value record (D-58) and the baseline-distance log (D-60); the later commits changed documents, one test file and run records only, and the launch script checked that. For each scanned parameter the probe sends the bare expression A*B with two per-scan four-digit factors; a page that prints the product evaluates arithmetic with no template and is left alone, and a page that shows neither factor ends the probe after that one request. Otherwise it sends one request per template syntax (braces, dollar, hash, erb, razor), and a reply that prints the product, when no baseline and not the bare reply does, is confirmed with a second pair. The corpus has no template-injection case, so any finding of type ssti_computed_echo_oracle here is a false positive.
+
+Environment:
+  - Host: the same native Windows machine as Amendments 33 to 40, Python 3.14.7. Host and Python are unchanged; the commit is the only change.
+  - Tool: janissary 7.11.8 from the repository checkout at fc0118b, run as the venv Python module
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, the same image as Amendments 33 to 40 (target_version 20cbf3d in the manifest)
+  - Harness commit: fc0118b
+  - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 40
+
+Launch command, from the repository root:
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv
+
+A one-case smoke run with --seed 7 and --record-case-dir preceded it and wrote the value record and the distance log for that case; it is not part of the scores.
+
+Result on benchmark/track_a/runs/20261203T114155Z-janissary-r1 (51.2 minutes, runner exit code 0, 28 safe-case aborts with rc=2, expected):
+
+  DAST-APPLICABLE   TP 1083  FP 0  FN  73  TN 1102  P 1.000  R 0.937  F1 0.967
+  FULL CORPUS       TP 1083  FP 0  FN 332  TN 1325  P 1.000  R 0.765  F1 0.867
+  SUPPORTED-CLASSES TP 1011  FP 0  FN  12  TN  967  P 1.000  R 0.988  F1 0.994
+
+  wrong_family 0, orphan 0, out_of_scope 738.
+
+Against Amendment 40: a comparison of the (case, finding type) pairs of the two runs gives 0 gained and 0 lost (2,182 pairs in each run), and none gained on a non-vulnerable case. The findings by class are identical in the two runs (ssrf 738, sqli 523, xss 246, weakrand 218, cmdi 126, sqli_blind 100, traversal 82, trustbound 79, securecookie 28, ldapi 27, xpathi 15).
+
+ADR-058 predicted, before this run, that TP, FP, FN and F1 would not change, that wrong_family would stay 0, and that no finding of type ssti would appear. All of that held: the run has 0 ssti findings.
+
+Cost: the request-path assertion of ADR-053 counted 142,405 requests checked against 135,061 in Amendment 40, with 0 altered and 0 write failures. The 7,344 extra requests (5.4 percent) come with the probe; the Track A runner configures no collaborator, so the --ssrf-headers default of ADR-045 Amendment 1 did not apply, and the value record and the distance log send nothing. ADR-058 estimated about one request per scanned parameter plus six for each parameter whose page shows the numbers; the number of scanned parameters was not totalled for this amendment, so the 7,344 is not compared with that estimate here. The run took 51.2 minutes against 76.2 in Amendment 40 and 51.1 in Amendment 39; one run cannot attribute either difference.
+
+Records: scan_randomness.json is present in 2,647 of the 2,740 case folders and baseline_distance.json in 2,619. 2,647 is the number of cases with a wire-status file, 93 fewer than the case count, and the Amendment 40 run skipped 93 cases (skipped.jsonl); this run's skipped file was not counted here. The launch script expected the first count to equal 2,740, which was wrong: a case that is skipped writes no scan. 2,619 is 28 fewer than 2,647, the number of safe-case aborts; that was not checked case by case.
+
+Reported as: no change to any finding or score. The run shows that the probe adds no false positive on this corpus and what it costs in requests; it shows nothing about whether the probe detects template injection. That is measured on the nine loopback pages of benchmark/fp_floor/template_echo/ and, later, on real applications (D-62).
+
+Does not claim:
+  - Template-injection detection on any real target, a false-positive rate, or a false-alarm probability (ADR-058 D6; D-61 stays blocked).
+  - That --seed reproduces a scan; the smoke run shows only that the value record and the seed are written on a live case.
+  - Repeatability. One run at fc0118b.
+
+Supersedes:
+  - Amendment 40 as the current headline (same scores). Amendment 40 remains the historical record at 98adb22.
+
+Files referenced:
+  - benchmark/track_a/runs/20261203T114155Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts). The per-case status files are in the untracked case_raw directory and are not committed.
+  - docs/decisions/ADR-058-template-computed-echo.md - the decision and its prediction.
+  - src/janissary/detection/template_computed_echo.py - the code measured, unchanged since 37c67a8.
+  - benchmark/track_a/runs/20261203T062252Z-janissary-r1/ - Amendment 40 run, unchanged.
 
 
 ## Repeatability (Stage 1)

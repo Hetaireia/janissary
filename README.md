@@ -77,7 +77,7 @@ The full record carries the exact request and response, so the finding can be re
 
 ## Benchmark
 
-OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `98adb22` (the `075fb16` code plus the SQL computed-pair proof of ADR-056; every finding of that run is unchanged): 2,740 cases, 76 minutes, native Windows under Python 3.14.7, runner exit 0.
+OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `fc0118b` (the `98adb22` code plus the template probe of ADR-058; every finding of that run is unchanged): 2,740 cases, 51 minutes, native Windows under Python 3.14.7, runner exit 0.
 
 <table align="center" width="100%">
 <tr>
@@ -96,12 +96,13 @@ OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicab
 | Previous run, `efa7bea` (Amendment 38), DAST-applicable | 1,066 | 0 | 90 | | 1.000 | 0.922 | 0.959 |
 
 > [!NOTE]
-> **Attribution.** Against the previous run (`efa7bea`, Amendment 38, F1 0.959) 17 path-traversal true positives are gained and none is lost, all from the new path-echo versus empty-body signal (ADR-054) on pages that print the path they open and return nothing for a missing file; none is on a non-vulnerable case. The request-path assertion (ADR-053) found 0 of 135,061 requests altered (0 of 132,367 in the earlier `075fb16` run, whose 34 extra requests over Amendment 38 are the confirmations of those 17 findings; the 2,694 more here are the computed-pair probes). The static-asset check (ADR-052) still did not run, because the benchmark container serves none of the public files it looks for. The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 are carried over. This fits the benchmark servlets and is not a general capability jump: 32 write sinks that only print the path they were given cannot be separated by response alone, and 14 header-only cases are not sent.<br>
+> **Attribution.** Against the previous run (`efa7bea`, Amendment 38, F1 0.959) 17 path-traversal true positives are gained and none is lost, all from the new path-echo versus empty-body signal (ADR-054) on pages that print the path they open and return nothing for a missing file; none is on a non-vulnerable case. The request-path assertion (ADR-053) found 0 of 142,405 requests altered (0 of 135,061 in the `98adb22` run and 0 of 132,367 in the `075fb16` run, whose 34 extra requests over Amendment 38 are the confirmations of those 17 findings; the 2,694 more at `98adb22` are the computed-pair probes and the 7,344 more here come with the template probe). The static-asset check (ADR-052) still did not run, because the benchmark container serves none of the public files it looks for. The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 are carried over. This fits the benchmark servlets and is not a general capability jump: 32 write sinks that only print the path they were given cannot be separated by response alone, and 14 header-only cases are not sent.<br>
 > **Repeatability.** On 2026-11-30 three complete runs at `e61afd5` gave identical TP / FP / FN (1,022 / 0 / 134). The `efa7bea` and `075fb16` runs are two runs at different commits on one host and agree on every finding except the 17 the new signal adds, which is a consistency check, not a repeatability measurement.<br>
 > **Scope.** FP 0 and wrong_family 0 on this corpus. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.<br>
-> **Computed-pair proof.** In this run 401 of 623 SQL findings, in 122 of the 272 cases that have one, carry the `[sqli proof=computed_pair]` marker (ADR-056). It adds no true positive and changes no verdict, and no non-vulnerable case carries it. The other cases are pages that answer the same whatever the condition says, or reject every wrapper, so a response cannot show the proof.
+> **Computed-pair proof.** In the Amendment 40 run 401 of 623 SQL findings, in 122 of the 272 cases that have one, carry the `[sqli proof=computed_pair]` marker (ADR-056). It adds no true positive and changes no verdict, and no non-vulnerable case carries it. The other cases are pages that answer the same whatever the condition says, or reject every wrapper, so a response cannot show the proof.<br>
+> **Template probe.** The ADR-058 probe reported no finding in this run, as predicted: the benchmark has no template-injection case, so no gain is possible here. It sent 7,344 more requests than the Amendment 40 run (142,405 against 135,061) and changed no finding, score or case band. Its detection is measured on loopback pages, not here.
 
-Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 40.
+Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 41.
 
 <a id="architecture"></a>
 
@@ -128,7 +129,7 @@ Thirteen baseline-gated oracle functions plus protocol, identity and recon probe
 | LDAP injection | Paired wildcard probe | verified | shipped |
 | Path traversal | Existence divergence (including a not-found error naming the probe), collapse, convergence on a stable baseline, normalisation; two reflection-guarded | verified | partial, 0.541 recall |
 | Local file inclusion | Content-injection oracle | verified | shipped |
-| Template injection | Per-scan product printed through five template delimiters, confirmed with a second pair; a page that evaluates bare arithmetic is left alone | verified (P1) | implemented, Track A run pending |
+| Template injection | Per-scan product printed through five template delimiters, confirmed with a second pair; a page that evaluates bare arithmetic is left alone | verified (P1) | shipped; silent on Track A, as predicted |
 | SSRF | Out-of-band collaborator, response-body oracle | verified (P1) on an HTTP callback; DNS-only is a candidate | shipped |
 | Weak randomness | RNG class leaked into the response | verified | shipped |
 | Trust boundary | Marker echoed into a session sink | verified | shipped |
