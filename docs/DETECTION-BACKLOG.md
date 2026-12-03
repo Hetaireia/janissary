@@ -251,7 +251,7 @@ Refs: D-64; ADR-036; ADR-038; ADR-053; src/janissary/detection/analyzer.py
 
 ### BL-36 -- Measurement statistics in the scorer (D-56)
 
-Status: [Era: 2026 (current, ready now)] Candidate (Tier 1, not queued), minted 2026-12-02 from the statistics review. Tooling, no ADR needed (no detection shape changes).
+Status: [Era: 2026 (current, ready now)] Done 2026-12-03 as benchmark/track_a/measurement_stats.py (minted 2026-12-02 from the statistics review; tooling, no ADR). It prints Wilson 95% intervals for precision, recall and per-category recall, and for two runs the per-case flip table and McNemar's exact test; on Amendments 38 to 39 it reports 17 vulnerable cases gained, none lost (p = 1.5e-05) and the same categories as the amendment. The intervals state the uncertainty of a rate over the cases, not run-to-run noise; three runs per commit (ADR-001) remain undone.
 
 Gap: every headline is a point value from one run. A reader cannot tell whether "+5 true positives" exceeds run noise, and the 95% interval of the recall is not printed. ADR-001 requires a 3-run baseline with mean and standard deviation for every published number; the headlines of Amendments 30 to 36 are single runs and say so under "Does not claim", which is a disclosure gap against that protocol, not a pass.
 
@@ -341,9 +341,17 @@ Outcome: a field name cannot contain a slash under RFC 9110, Tomcat 9 answers su
 
 Refs: D-65; ADR-055; BL-44; benchmark/track_a/runner.py; benchmark/track_a/extract_vectors.py
 
+### BL-47 -- The SSRF response oracle strips every copy of the reflected payload (D-67)
+
+Status: Done 2026-12-03 (minted and done the same day; ADR-057). Found by the D-66 tests: the oracle removed the first copy of each spelling of the payload before its marker search, so a page that printed the payload twice (a link and its text) drew a critical SSRF finding from the payload's own text.
+
+Outcome: every copy of every spelling is removed, longest first; five unit tests fail on the previous code and pass now; the scorer does not score the class, so no Track A run is needed.
+
+Refs: D-67; ADR-057; D-66; BL-46; src/janissary/detection/ssrf_response_oracle.py; tests/unit/test_ssrf_response_oracle.py
+
 ### BL-46 -- Regression test for the encoded-reflection variants of the SSRF response oracle (D-66)
 
-Status: Done 2026-12-03 (minted 2026-12-03; test only, no ADR). tests/unit/test_ssrf_response_oracle.py now has one case per encoded spelling (full percent-encoding, double encoding, slash and colon kept, only slash and colon encoded) that must stay silent, and one near miss per spelling (a marker outside the encoded payload) that must fire; with the stripping removed four of them fail. Observed and not changed: the stripping removes each spelling once, so a page that reflects the payload twice in the same spelling still fires (checked on a plain-reflection page); a fix changes detection and is left to its own decision.
+Status: Done 2026-12-03 (minted 2026-12-03; test only, no ADR). tests/unit/test_ssrf_response_oracle.py now has one case per encoded spelling (full percent-encoding, double encoding, slash and colon kept, only slash and colon encoded) that must stay silent, and one near miss per spelling (a marker outside the encoded payload) that must fire; with the stripping removed four of them fail. The stripping removed each spelling once, so a page that reflected the payload twice in the same spelling still fired; that is fixed under D-67 / BL-47 (ADR-057).
 
 Gap: the 7.8.0 fix for the SSRF false positive made the response oracle strip the URL-encoded variants of the payload before it looks for markers (src/janissary/detection/ssrf_response_oracle.py). tests/unit/test_ssrf_response_oracle.py covers a plainly reflected payload and has no case for a payload reflected in encoded form, so nothing fails if the stripping is removed. Earlier session notes called this the corpus regression gap, and it has stayed deferred.
 
