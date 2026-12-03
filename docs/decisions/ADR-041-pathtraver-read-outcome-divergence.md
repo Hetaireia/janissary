@@ -7,9 +7,9 @@
 
 ## Context
 
-Line references are at `c4e06a9` (`main`, after ADR-040 and Amendment 32).
+Line references are at `54a82d7` (`main`, after ADR-040 and Amendment 32).
 
-`check_pathtraver_oracle` (`src/janissary/detection/analyzer.py:880-950`) fires only when the two probe responses carry `file already exists` and `file doesn't exist yet` in opposite directions; ADR-038 added `_pathtraver_notfound_signal` (`:799`), a not-found error that names the nonexistent probe, with the execution-failure exclusion `_PATHTRAVER_EXEC_FAILURE` (`:791`). On Track A at `e8de129` (BENCHMARK.md Amendment 32) these detect 55 of 133 vulnerable path-traversal cases (recall 0.414) and account for 78 of the 123 DAST-applicable false negatives. Precision is 1.000 in every category.
+`check_pathtraver_oracle` (`src/janissary/detection/analyzer.py:880-950`) fires only when the two probe responses carry `file already exists` and `file doesn't exist yet` in opposite directions; ADR-038 added `_pathtraver_notfound_signal` (`:799`), a not-found error that names the nonexistent probe, with the execution-failure exclusion `_PATHTRAVER_EXEC_FAILURE` (`:791`). On Track A at `71a0096` (BENCHMARK.md Amendment 32) these detect 55 of 133 vulnerable path-traversal cases (recall 0.414) and account for 78 of the 123 DAST-applicable false negatives. Precision is 1.000 in every category.
 
 **Where the 78 misses are (committed run `20261130T102610Z-janissary-r1`, read-only dry runs steps 79-81, 2026-11-30).** The scanner captures the `traversal_passwd` response (`../../../etc/passwd`, `src/janissary/engine/scanner.py:2339`), builds the noexist probe as that payload + `_janissary_noexist_` + `self._traversal_nonce` (`:2629-2633`), sends it, calls the oracle (`:2644`) and hands both responses to the M83 recorder (`:2652-2660`, `_maybe_record_observation` at `:1709`). The recorder (`src/janissary/harness/pathtraver.py`) stores each body up to `BODY_STORE_LIMIT` = 4,096 bytes (`:22`, `:254`, `:263`); the scanner itself compares full bodies. After decoding HTML entities and deleting the `_janissary_noexist_<hex>` token from the noexist response:
 
@@ -88,7 +88,7 @@ If the confirming probes drop any of the 22, the per-check record names the chec
 
 ## Gates
 
-1. **Failing tests first** (a new `tests/unit/test_pathtraver_read_outcome.py`, plus recorder tests in `tests/unit/test_harness_pathtraver_recorder.py`): masking (each form; altered echo; all tokens; cross-masking for *equiv*); every exclusion; each confirming check failing alone; token placement with and without an extension; same-encoding construction; the signal not running when an existing signal fired; the recorded verdicts. Real Track A response pairs from the committed run are used as fixtures: a read-outcome pair that fires, and one pair per silenced family.
+1. **Failing tests first** (a new `test_pathtraver_read_outcome.py` (a planned test module, not yet written), plus recorder tests in `tests/unit/test_harness_pathtraver_recorder.py`): masking (each form; altered echo; all tokens; cross-masking for *equiv*); every exclusion; each confirming check failing alone; token placement with and without an extension; same-encoding construction; the signal not running when an existing signal fired; the recorded verdicts. Real Track A response pairs from the committed run are used as fixtures: a read-outcome pair that fires, and one pair per silenced family.
 2. **Full suite** passes, with the new tests counted.
 3. **Track A run** at the amended commit: the manifest check; TP, FP and FN as predicted on all three scopes; the new mechanism on exactly the predicted cases; `wrong_family` 0, every wrong-family finding attributed by `finding_type` and mechanism; payload form unchanged.
 4. **Reporting.** BENCHMARK.md Amendment 33 cites the run. README, ARCHITECTURE (path-traversal row) and WORKFLOW updated; the M37 dashboard row stays open unless its target is met.
