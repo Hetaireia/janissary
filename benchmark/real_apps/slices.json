@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "defined": "2026-12-03",
+  "status": "defined, not run: no image has been pulled, no scan has been made",
+  "rules": [
+    "A target enters the slice only with an advisory read from a primary or database page, an affected range, a fixed version and an entry point the scanner can reach with a request value.",
+    "Each target has a vulnerable pin (the positive) and a fixed pin (the negative). The floor and the ceiling below were written before any run and are not relaxed after one.",
+    "recall_floor is pass or fail per target: the scanner reports a verified finding of the named class on the named parameter of the vulnerable pin.",
+    "false_candidate_ceiling is read on the fixed pin with the same command: no verified finding, and no more candidates than the number given.",
+    "A tag that is marked unverified has not been pulled; the first run starts with docker manifest inspect and stops on a missing tag."
+  ],
+  "targets": [
+    {
+      "id": "langflow-profile-picture",
+      "project": "Langflow",
+      "class": "path_traversal",
+      "advisory": {
+        "cve": "CVE-2026-33497",
+        "ghsa": "GHSA-ph9w-r52h-28p7",
+        "read_from": "https://advisories.gitlab.com/pypi/langflow/CVE-2026-33497/",
+        "read_on": "2026-12-03",
+        "affected": "all versions before 1.7.1",
+        "fixed": "1.7.1",
+        "authentication": "none"
+      },
+      "entry_point": {
+        "method": "GET",
+        "path": "/api/v1/files/profile_pictures/{folder_name}/{file_name}",
+        "position": "url path segment",
+        "note": "the advisory names the unsanitised join of folder_name and file_name; a read of the JWT signing secret is the stated impact"
+      },
+      "vulnerable": {"version": "1.7.0", "image": "langflowai/langflow:1.7.0", "image_verified": false},
+      "fixed": {"version": "1.7.1", "image": "langflowai/langflow:1.7.1", "image_verified": false},
+      "scanner_mode": "--inject-in path against the templated URL, parameter folder_name and then file_name",
+      "positive_cases": 1,
+      "recall_floor": 1,
+      "false_candidate_ceiling": {"verified_on_fixed": 0, "candidates_on_fixed": 2},
+      "open_points": [
+        "1.7.0 is taken as the newest affected release because the advisory says all versions before 1.7.1; confirm the tag exists",
+        "the path-position request must reach the handler without the HTTP client collapsing dot segments (ADR-053 checks the emitted path)"
+      ]
+    },
+    {
+      "id": "wordpress-shield-security-lfi",
+      "project": "WordPress with the Shield Security plugin",
+      "class": "local_file_inclusion",
+      "advisory": {
+        "cve": "CVE-2023-6989",
+        "ghsa": null,
+        "read_from": "https://www.wordfence.com/blog/2024/02/local-file-inclusion-vulnerability-patched-in-shield-security-wordpress-plugin/",
+        "read_on": "2026-12-03",
+        "affected": "plugin wp-simple-firewall, all versions up to and including 18.5.9",
+        "fixed": "the release after 18.5.9; read it from the plugin changelog before the first run",
+        "authentication": "none (the advisory title says unauthenticated)"
+      },
+      "entry_point": {
+        "method": "request",
+        "path": "the request parameter render_action_template",
+        "position": "named request parameter",
+        "note": "the advisory says the template path is set from the parameter and included; the HTTP method and the route that carries it are to be read from the advisory before the first run"
+      },
+      "vulnerable": {"version": "18.5.9", "image": null, "image_verified": false},
+      "fixed": {"version": null, "image": null, "image_verified": false},
+      "scanner_mode": "named parameter; this is the PHP slice that ADR-059 waits for",
+      "positive_cases": 1,
+      "recall_floor": 1,
+      "false_candidate_ceiling": {"verified_on_fixed": 0, "candidates_on_fixed": 2},
+      "open_points": [
+        "choose a WordPress and PHP image pair that runs plugin 18.5.9 and pin it by digest",
+        "the plugin archive for 18.5.9 must be fetched from the wordpress.org plugin archive; the script that builds the image must record its SHA-256",
+        "the CVSS (9.8) and the parameter name come from the vendor blog and the Wordfence database; the NVD entry was not read"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "project": "Ollama",
+      "advisory": "CVE-2024-37032",
+      "reason": "affected versions are before 0.1.34 (NVD, GitLab advisory database, Go vulnerability database), but the traversal sits in the digest field of a manifest the server fetches from a registry during a pull. No request value of the scanner reaches it: it needs a hostile registry, which is a different test rig. It stays a candidate for a negative-only role (the fixed image 0.1.34 as a clean page set), not for recall."
+    },
+    {
+      "project": "Apache Camel",
+      "advisory": "several component advisories in 2026 (storage, FTP and document-conversion components)",
+      "reason": "Camel is a library of components, not an application with an HTTP surface; the advisories describe file writes caused by remote object names or headers inside a route. A slice would need an application written for the test, which would make the positive our own code. Camel Karavan (a web application) has a file-name traversal on commit to Git, but it is a write and is not in scope for a read oracle."
+    }
+  ]
+}

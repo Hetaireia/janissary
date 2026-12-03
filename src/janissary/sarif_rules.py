@@ -146,6 +146,14 @@ _SPECS: list[tuple[str, str, str, tuple[int, ...], str]] = [
     # Command injection
     ("cmdi", "command_output", "Command Injection", (78,), "critical"),
     ("cmdi", "output_region", "Command Output in Response", (78,), "critical"),
+    # Template injection (ADR-058)
+    (
+        "ssti",
+        "ssti_computed_echo_oracle",
+        "Server-Side Template Injection (computed echo)",
+        (1336, 94),
+        "critical",
+    ),
     # LDAP injection
     ("ldapi", "ldap_injection", "LDAP Injection", (90,), "critical"),
     # XPath injection

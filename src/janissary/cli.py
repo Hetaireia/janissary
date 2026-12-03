@@ -360,6 +360,18 @@ def _merge_host_bypass_into_scan(summary, hb_summary):
     return summary
 
 
+def _ssrf_headers_enabled(requested: bool | None, has_collaborator: bool) -> bool:
+    """Whether the header-sink phase runs (ADR-045 Amendment 1).
+
+    Unset means on whenever a collaborator is configured; --ssrf-headers and
+    --no-ssrf-headers say so explicitly. Without a collaborator the phase never
+    runs, and an explicit --ssrf-headers there is refused before this point.
+    """
+    if requested is None:
+        return has_collaborator
+    return requested and has_collaborator
+
+
 def _build_scanner(
     args: argparse.Namespace,
     *,
@@ -401,13 +413,16 @@ def _build_scanner(
         collaborator=collaborator,
         ssrf_timeout=getattr(args, "ssrf_timeout", 10.0),
         ssrf_redirector=getattr(args, "ssrf_redirector", None),
-        ssrf_headers=getattr(args, "ssrf_headers", False),
+        ssrf_headers=_ssrf_headers_enabled(
+            getattr(args, "ssrf_headers", None), collaborator is not None
+        ),
         json_template=json_template,
         baseline_value=args.baseline_value or "",
         collect_observations=getattr(args, "heuristic", False)
         or getattr(args, "idor", False),
         verbose=getattr(args, "verbose", False),
         record_case_dir=getattr(args, "record_case_dir", None),
+        seed=getattr(args, "seed", None),
     )
 
 
@@ -525,7 +540,9 @@ def _resolve_scan_deps(args: argparse.Namespace) -> ScanDeps | None:
             file=sys.stderr,
         )
         return None
-    if getattr(args, "ssrf_headers", False) and not (_collab_url or _use_interactsh):
+    if getattr(args, "ssrf_headers", None) is True and not (
+        _collab_url or _use_interactsh
+    ):
         print(
             "[!] --ssrf-headers requires --collaborator or --interactsh",
             file=sys.stderr,
@@ -2211,11 +2228,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument(
         "--ssrf-headers",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=None,
         help=(
-            "Also carry a collaborator host in ten request headers "
+            "Carry a collaborator host in ten request headers "
             "(X-Forwarded-Host, Referer, ...), once per scan (ADR-045). "
-            "Needs --collaborator or --interactsh."
+            "On by default whenever --collaborator or --interactsh is set "
+            "(ADR-045 Amendment 1); --no-ssrf-headers turns it off. "
+            "Naming --ssrf-headers without a collaborator is an error."
+        ),
+    )
+    scan.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "Fix the scanner's per-scan random values (nonces, arithmetic "
+            "factors) so a run can be replayed (D-58). Replay and diagnosis "
+            "only: a seed makes the nonces predictable, so do not seed a scan "
+            "of a host you do not control."
         ),
     )
     scan.add_argument(

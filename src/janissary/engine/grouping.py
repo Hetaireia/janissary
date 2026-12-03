@@ -29,6 +29,7 @@ _ROOT_CAUSE_MAP: dict[tuple[str, str], str] = {
     ("traversal", "length_anomaly"): "path_traversal",
     ("cmdi", "timing_anomaly"): "command_injection",
     ("cmdi", "status_change"): "command_injection",
+    ("ssti", "ssti_computed_echo_oracle"): "template_injection",
     ("ssrf", "collaborator_hit"): "server_side_request_forgery",
     ("ssrf", "dns_only_resolution"): "server_side_request_forgery",
 }

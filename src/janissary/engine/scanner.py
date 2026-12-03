@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import secrets
 import sys
 import time
 from dataclasses import dataclass, field
@@ -77,8 +76,37 @@ from janissary.detection.sqli_computed_pair import (
     build_payloads as build_sqli_pair_payloads,
 )
 from janissary.detection.ssrf_response_oracle import check_ssrf_response_oracle
+from janissary.detection.template_computed_echo import (
+    CATEGORY as TEMPLATE_CATEGORY,
+)
+from janissary.detection.template_computed_echo import (
+    FINDING_TYPE as TEMPLATE_FINDING_TYPE,
+)
+from janissary.detection.template_computed_echo import (
+    SYNTAXES as TEMPLATE_SYNTAXES,
+)
+from janissary.detection.template_computed_echo import (
+    contains_product as template_contains_product,
+)
+from janissary.detection.template_computed_echo import (
+    evaluated as template_evaluated,
+)
+from janissary.detection.template_computed_echo import (
+    mark_detail as template_detail,
+)
+from janissary.detection.template_computed_echo import (
+    new_factors as new_template_factors,
+)
+from janissary.detection.template_computed_echo import (
+    payload as template_payload,
+)
+from janissary.detection.template_computed_echo import (
+    reflected as template_reflected,
+)
+from janissary.engine.baseline_distance import distance_profile
 from janissary.engine.baseline_struct import compute_arming_state
 from janissary.engine.param_carry import MAX_CARRIED, missing_param_names
+from janissary.engine.scan_random import ScanRandom
 from janissary.finding_identity import compute_fingerprint
 from janissary.heuristic.provider import (
     ObservationProvider,
@@ -924,6 +952,7 @@ class Scanner:
         verbose: bool = False,
         auth_sessions: list | None = None,
         record_case_dir: Path | None = None,
+        seed: int | None = None,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1010,17 +1039,33 @@ class Scanner:
             cfg.min_delay = delay
         self.pacer_config = cfg
 
-        self._traversal_nonce = secrets.token_hex(6)
+        # D-58: every per-scan random value is drawn by name from one source, so
+        # a run can record them and a seed can fix them (src/janissary/engine/
+        # scan_random.py). With no seed the draws are the secrets draws as before.
+        self.seed = seed
+        self._rand = ScanRandom(seed)
+        self._traversal_nonce = self._rand.token_hex("traversal_nonce", 6)
         # ADR-052 (D-51): the public asset of the scan, fetched once on first use.
         self._static_asset_state: tuple[bool, object] = (False, None)
-        self._trustbound_nonce = "JNSRY_TB_" + secrets.token_hex(10)
+        self._trustbound_nonce = "JNSRY_TB_" + self._rand.token_hex(
+            "trustbound_nonce", 10
+        )
         # ADR-050 (D-50): a per-scan computed-echo command-injection payload.
         # The output-region oracle accepts it only when the shell printed the
         # product, which the payload text itself does not contain.
         # ADR-056 (D-59): the per-scan numbers of the SQL computed-pair confirmer.
-        self._sqli_pair = new_pair(secrets.randbelow)
-        _cmdi_a = 1000 + secrets.randbelow(9000)
-        _cmdi_b = 1000 + secrets.randbelow(9000)
+        self._sqli_pair = new_pair(lambda n: self._rand.randbelow("sqli_pair", n))
+        _cmdi_a = 1000 + self._rand.randbelow("cmdi_a", 9000)
+        _cmdi_b = 1000 + self._rand.randbelow("cmdi_b", 9000)
+        self._cmdi_factors = (_cmdi_a, _cmdi_b)
+        # ADR-058 (D-59): two pairs of factors for the template computed echo;
+        # the second confirms a hit of the first.
+        self._template_factors = (
+            new_template_factors(lambda n: self._rand.randbelow("template_1", n)),
+            new_template_factors(lambda n: self._rand.randbelow("template_2", n)),
+        )
+        self._template_enabled = True
+        self._write_scan_randomness()
         self._payloads = [
             *DEFAULT_PAYLOADS,
             ("trustbound_marker", self._trustbound_nonce, "trustbound", "high"),
@@ -1068,6 +1113,7 @@ class Scanner:
                 if isinstance(_declared, list) and _declared:
                     _json_cats = [str(cc) for cc in _declared]
             self._payloads = [p for p in self._payloads if p[2] in _json_cats]
+            self._template_enabled = TEMPLATE_CATEGORY in _json_cats
         self.waf_profile: WAFProfile | None = None
         self._pacer: AdaptivePacer | None = None
 
@@ -1448,6 +1494,90 @@ class Scanner:
                 f.detail = mark_detail(f.detail)
             if not quiet:
                 _say(f"  [{param}] sqli -> computed_pair confirmed ({family})")
+            return
+
+    def _template_request(self, param: str, value: str, summary: ScanSummary):
+        """One template-probe request: (response, snapshot), or None on failure."""
+        # D-7 audit: MEASURED -- one per template-probe request (ADR-058).
+        summary.requests_measured += 1
+        try:
+            reply = self._paced_request(self.target, param, value)
+        except requests.RequestException:
+            return None
+        if reply is None:
+            return None
+        return reply, ResponseSnapshot.from_response(reply, normalizer=self.normalizer)
+
+    def _probe_template(
+        self, param: str, baseline: Baseline, summary: ScanSummary, quiet: bool
+    ) -> None:
+        """ADR-058 (D-59): does the page evaluate a template expression?
+
+        One request carries the bare expression A*B. A page that prints the
+        product of that is evaluating arithmetic with no template at all, and
+        the probe stops; so does a page that shows neither factor, because a
+        value that never reaches the response cannot come back evaluated.
+        Otherwise one request per syntax carries A*B inside
+        the engine's delimiters; a reply that holds the product, when no
+        baseline and not the bare reply do, is confirmed once with a second
+        pair of factors in the same syntax. A confirmed hit is one finding for
+        the parameter and the probe stops. A failed request ends the probe.
+        """
+        if not self._template_enabled or summary.halted:
+            return
+        first, second = self._template_factors
+        references = [snap.body for snap in baseline.snapshots]
+        bare = self._template_request(param, first.bare, summary)
+        if bare is None:
+            return
+        if template_contains_product(bare[1].body, first.product):
+            return
+        if not template_reflected(bare[1].body, first):
+            return
+        references_first = [*references, bare[1].body]
+        for syntax in TEMPLATE_SYNTAXES:
+            sent = template_payload(first, syntax)
+            got = self._template_request(param, sent, summary)
+            if got is None:
+                return
+            if not template_evaluated(first, got[1].body, references_first):
+                continue
+            again = self._template_request(
+                param, template_payload(second, syntax), summary
+            )
+            if again is None:
+                return
+            if not template_evaluated(second, again[1].body, references):
+                continue
+            response, snapshot = got
+            req = getattr(response, "request", None)
+            candidate = CandidateFinding(
+                param=param,
+                payload_name=f"ssti_echo_{syntax[0]}",
+                payload_value=sent,
+                category=TEMPLATE_CATEGORY,
+                severity="critical",
+                finding_type=TEMPLATE_FINDING_TYPE,
+                detail=template_detail(syntax[0], first),
+                response_status=response.status_code,
+                response_length=len(response.text or ""),
+                response_time=snapshot.elapsed,
+                response_content_type=snapshot.content_type,
+                url=getattr(req, "url", None) or self.target,
+                method=self.method,
+                raw_request=serialize_request(req),
+                raw_response=serialize_response(response),
+            )
+            result = _ENGINE.verify(candidate)
+            if isinstance(result, VerifiedFinding):
+                finding = _to_scan_finding(result)
+                summary.record(finding)
+                if not quiet:
+                    _say(
+                        f"  [{param}] {finding.payload_name} -> "
+                        f"{finding.severity.upper()}: {finding.finding_type} "
+                        f"| {finding.detail[:80]}"
+                    )
             return
 
     def _sqli_pair_request(
@@ -2316,6 +2446,57 @@ class Scanner:
                 f"| {finding.detail[:80]}"
             )
 
+    def scan_randomness(self) -> dict:
+        """The per-scan random values and the seed that fixed them (D-58)."""
+        from dataclasses import asdict
+
+        from janissary.engine.scan_random import SCHEMA_VERSION
+
+        return {
+            "schema": SCHEMA_VERSION,
+            "seed": self.seed,
+            "traversal_nonce": self._traversal_nonce,
+            "trustbound_nonce": self._trustbound_nonce,
+            "cmdi_factors": list(self._cmdi_factors),
+            "sqli_pair": asdict(self._sqli_pair),
+            "template_factors": [asdict(f) for f in self._template_factors],
+        }
+
+    def _write_scan_randomness(self) -> None:
+        """Write scan_randomness.json beside the case records. Never raises."""
+        if self._record_case_dir is None:
+            return
+        try:
+            import json as _json
+
+            self._record_case_dir.mkdir(parents=True, exist_ok=True)
+            (self._record_case_dir / "scan_randomness.json").write_text(
+                _json.dumps(self.scan_randomness(), sort_keys=True),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+
+    def _record_baseline_distance(self, param: str, baseline) -> None:
+        """Add one parameter's baseline-distance profile (D-60). Never raises.
+
+        Diagnostic only: no decision reads it, and nothing is written unless a
+        case directory is set.
+        """
+        if self._record_case_dir is None:
+            return
+        try:
+            import json as _json
+
+            path = self._record_case_dir / "baseline_distance.json"
+            profiles = {}
+            if path.exists():
+                profiles = _json.loads(path.read_text(encoding="utf-8"))
+            profiles[param] = distance_profile([s.body for s in baseline.snapshots])
+            path.write_text(_json.dumps(profiles, sort_keys=True), encoding="utf-8")
+        except Exception:
+            pass
+
     def _write_wire_assertion_status(self) -> None:
         """Write wire_assertion_status.json (ADR-053). Never raises."""
         if self._wire_log is None or self._record_case_dir is None:
@@ -2447,6 +2628,7 @@ class Scanner:
             }
             if self._carried:
                 summary.baselines[param]["carried_params"] = sorted(self._carried)
+            self._record_baseline_distance(param, baseline)
 
             arming = compute_arming_state(baseline)
             summary.baselines[param]["arming"] = {
@@ -2992,6 +3174,9 @@ class Scanner:
             # ADR-056 (D-59): computed-pair confirmation of this parameter's
             # SQL findings. Annotation only; a failure changes nothing.
             self._confirm_sqli_computed_pair(param, summary, quiet)
+
+            # ADR-058 (D-59): template-injection computed echo for this parameter.
+            self._probe_template(param, baseline, summary, quiet)
 
             # Paired-probe: xpathi error oracle. Reuses the bare-quote
             # and balanced snapshots captured for the sqli quote oracle.

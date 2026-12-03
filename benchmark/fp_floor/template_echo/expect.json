@@ -1,0 +1,11 @@
+{
+  "braces": {"findings": 1, "payload_name": "ssti_echo_braces"},
+  "dollar": {"findings": 1, "payload_name": "ssti_echo_dollar"},
+  "reflect": {"findings": 0},
+  "encode": {"findings": 0},
+  "calc": {"findings": 0},
+  "fixed": {"findings": 0},
+  "volatile": {"findings": 0},
+  "error": {"findings": 0},
+  "inert": {"findings": 0}
+}

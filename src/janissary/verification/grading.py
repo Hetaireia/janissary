@@ -18,6 +18,9 @@ from __future__ import annotations
 # finding_type -> grade. Only rows with evidence belong here.
 _GRADES: dict[str, str] = {
     "collaborator_hit": "P1",
+    # ADR-058: the response holds a product the request did not contain, and a
+    # second pair of numbers agreed. In-band proof of evaluation.
+    "ssti_computed_echo_oracle": "P1",
     "dns_only_resolution": "P4",
 }
 

@@ -33,6 +33,7 @@ ORACLE_TYPES = (
     "pathtraver_normalization_oracle",
     "pathtraver_convergence_oracle",
     "pathtraver_static_asset_oracle",
+    "ssti_computed_echo_oracle",
 )
 
 # (label, candidate overrides, expected status, expected reason) for every
