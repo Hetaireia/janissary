@@ -19,6 +19,8 @@ from urllib.parse import parse_qs, urlsplit
 from janissary.detection.sqli_computed_pair import DETAIL_MARKER
 from janissary.engine.scanner import Scanner
 
+# A stacked statement raises sqlite3.Warning before Python 3.11 and an Error after.
+SQL_ERRORS = (sqlite3.Error, sqlite3.Warning)
 ARITH = re.compile(r"\d+\*\d+=\d+|\d+=\d+\*\d+")
 PAD = " Please check the spelling of your input and try again later."
 ERROR_PAGE = (
@@ -107,7 +109,7 @@ def string_select():
         )
         try:
             rows = con.execute(sql).fetchall()
-        except sqlite3.Error as err:
+        except SQL_ERRORS as err:
             return Resp(500, ERROR_PAGE.format(err=html.escape(str(err))))
         body = "<html><body><p>Your results are:<br>"
         body += "".join(f"{r[0]}, {r[1]}, {r[2]}<br>" for r in rows) * 3
@@ -124,7 +126,7 @@ def expression_context():
     def handler(value):
         try:
             row = con.execute(f"SELECT {value}").fetchone()
-        except sqlite3.Error as err:
+        except SQL_ERRORS as err:
             return Resp(500, ERROR_PAGE.format(err=html.escape(str(err))))
         return Resp(
             200,
@@ -143,7 +145,7 @@ def insert_echo():
         sql = f"INSERT INTO log (msg) VALUES ('{value}')"
         try:
             con.execute(sql)
-        except sqlite3.Error as err:
+        except SQL_ERRORS as err:
             return Resp(500, ERROR_PAGE.format(err=html.escape(str(err))))
         return Resp(
             200,
