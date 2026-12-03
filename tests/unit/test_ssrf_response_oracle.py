@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from janissary.detection import Baseline, ResponseSnapshot
 from janissary.detection.ssrf_response_oracle import check_ssrf_response_oracle
 
@@ -121,3 +123,48 @@ def test_no_fire_on_no_markers_list():
         fetch_markers=[],
     )
     assert out == []
+
+
+# The payload carries a space so that the four encoded spellings below
+# differ from one another (the 7.8.0 fix strips each of them).
+ENC_PAYLOAD = "http://mailhog:8025/x y"
+ENCODED_SPELLINGS = {
+    "full percent-encoding": "http%3A%2F%2Fmailhog%3A8025%2Fx%20y",
+    "double encoding": "http%253A%252F%252Fmailhog%253A8025%252Fx%2520y",
+    "slash and colon kept": "http://mailhog:8025/x%20y",
+    "only slash and colon encoded": "http%3A%2F%2Fmailhog%3A8025%2Fx y",
+}
+
+
+def _ssrf(body, payload=ENC_PAYLOAD):
+    return check_ssrf_response_oracle(
+        baseline=_baseline_of(CLEAN_BODY),
+        snapshot=_snap(body),
+        response_status=200,
+        payload_value=payload,
+        payload_name="ssrf_mailhog_canary",
+        fetch_markers=["mailhog"],
+    )
+
+
+@pytest.mark.parametrize("spelling", sorted(ENCODED_SPELLINGS))
+def test_no_fire_when_only_the_encoded_payload_is_reflected(spelling):
+    body = f'<a href="/go?redirect_to={ENCODED_SPELLINGS[spelling]}">back</a>'
+    assert _ssrf(body) == []
+
+
+@pytest.mark.parametrize("spelling", sorted(ENCODED_SPELLINGS))
+def test_fires_when_a_marker_sits_outside_the_encoded_payload(spelling):
+    body = (
+        f'<a href="/go?redirect_to={ENCODED_SPELLINGS[spelling]}">back</a>'
+        "<title>MailHog</title>"
+    )
+    out = _ssrf(body)
+    assert len(out) == 1
+    assert out[0]["markers"] == ["mailhog"]
+
+
+def test_spellings_are_distinct_and_each_is_checked_against_the_payload():
+    # Guards the table above: if two spellings collapse into one the
+    # parametrised cases stop covering separate stripping paths.
+    assert len(set(ENCODED_SPELLINGS.values())) == 4
