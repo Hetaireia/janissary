@@ -105,7 +105,7 @@ Statuses are evidence-derived from code, tests, benchmark artefacts, and commit 
 - **Evidence:** `5dd06a8` — `ScanSummary.candidates` + `_CandidatesList`. `scan_host_bypass` routes there. `finding_count = len(findings)` strictly.
 - **Remaining Gap:** Category/evidence contract at the emission boundary still open (Issue #4, deferred).
 - **Next Action:** Close Issue #4 — enforce per-category evidence contracts in `_VerifiedFindingsList.append`.
-- **Closure Criterion:** Rule 1 / Rule 3 violation closed. (Category contract remains tracked under L11).
+- **Closure Criterion:** Rule 1 / Rule 3 violation closed. (The category contract is not part of this closure; it stays open as Issue #4, deferred, and is the gap noted in the Evidence row of the table at the top of this file.)
 
 ### JAN-L10 — Scan Completeness and Negative Results
 - **Status:** Resolved
