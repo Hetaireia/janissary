@@ -263,7 +263,7 @@ Refs: D-56; ADR-001; benchmark/track_a/score_dast_aware.py
 
 ### BL-37 -- Per-oracle attribution from the findings (D-57)
 
-Status: [Era: 2026 (current, ready now)] Candidate (Tier 1, not queued), minted 2026-12-02. Feeds the ADR-040 removal trigger.
+Status: [Era: 2026 (current, ready now)] Done 2026-12-03 as benchmark/track_a/attribute_oracles.py (minted 2026-12-02; feeds the ADR-040 removal trigger). It reads one run's findings, applies the scorer's true-positive rule (it imports score_dast_aware.py, so the totals agree) and reports per finding type the cases found, the unique cases, the false positives and the wrong-family findings. On the Amendment 36 run it reproduces the figures below (existence 55, convergence 10, none of them unique to convergence); on the Amendment 40 run the convergence oracle still finds 10 and none are unique, the existence oracle finds 72 of which 62 are unique, and the three SQL oracles sqli_quote_oracle (156), blind_sqli_oracle (100) and sql_result_rows (95) have no unique case beside db_error. Unique counts are exact losses only if the oracles are additive, which one run cannot prove; leave-one-out runs remain the check and are not done.
 
 Gap: attribution is read by diffing runs of different commits. Measured by hand on the Amendment 36 run: of 133 vulnerable path-traversal cases, 55 are true positives; the existence oracle finds all 55, the convergence oracle 10 (all also found by existence, so 0 unique), the normalization probe none.
 
