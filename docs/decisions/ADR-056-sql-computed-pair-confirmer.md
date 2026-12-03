@@ -1,6 +1,6 @@
 # ADR-056 -- A computed-pair confirmer for SQL injection findings (D-59, SQL class)
 
-**Status:** Accepted (2026-12-03); implemented 2026-12-03 (queue item 20); the Track A measurement is pending.
+**Status:** Accepted (2026-12-03); implemented 2026-12-03 (queue item 20); the first Track A run marked none of 623 SQL findings and Amendment 2 redesigns the probe; its second Track A run is pending.
 **Defects:** D-59 / BL-39 (the SQL injection findings rest on error text and on payload pairs that differ in text as well as in truth)
 **Related:** ADR-050 (the computed-echo payload for command injection), ADR-035 (shared oracle driver), ADR-039 (a confirmer that reads parse evidence), D-61 / BL-41 (the e-value ledger that waits on this item)
 
@@ -69,6 +69,35 @@ Choices the design left open, made while writing the code and tests; none is mea
 2. **The marker** is one fixed suffix of the finding detail, `[sqli proof=computed_pair]`, the same way the SSRF delivery record is carried (ADR-046). Fingerprints do not use the detail, so finding identity is unchanged.
 3. **Where it runs:** once per parameter, after the payload loop and the bare-quote oracle, when at least one verified finding of category `sqli` or `sqli_blind` exists for that parameter. A pass marks every such finding of that parameter. A request error or a missing response ends the confirmation with nothing changed.
 4. **Cost** is the five requests counted as measured requests. They use the injection vector the scan already uses, so a JSON-body or header scan is covered the same way.
+
+## Amendment 2 (2026-12-03, after the first Track A run)
+
+**Measurement.** Run 20261203T034730Z-janissary-r1, harness e64d136 (the ADR-056 code of 7724f9c; nothing else in code changed): TP 1,083, FP 0, FN 73, F1 0.967, wrong_family 0, no (case, finding type) pair gained or lost against the Amendment 39 run, 0 of 133,727 requests altered by the path assertion, and 1,360 extra requests (272 parameters, five each). The marker went on **0 of 623** SQL findings and on no case. The prediction above ("above zero") was wrong. The annotation-only rule held: nothing moved.
+
+**Cause.** A read-only replay of the five requests on three of the cases, and the committed findings of the Amendment 39 run, show four reasons. They are properties of the statements the benchmark builds, not of the arithmetic.
+
+1. *The control.* D3.4 required the true group to equal the control. BenchmarkTest00024 runs `WHERE username='foo' AND password='<input>'`; the base value `1` matches no row, and an AND can only narrow an empty result, so all five requests returned the same 246-byte page. A condition can only show on such a page if the true arm widens the result.
+2. *The statement.* BenchmarkTest00008 places the value after `CALL` and BenchmarkTest00018 inside an `INSERT`. The string wrapper is a syntax error there, so every request answered 500.
+3. *The echo.* Those error pages (and any page of the "update complete for query" kind) print the statement. The two true requests differ in spelling, and masking only the five numbers left `#*#=#` against `#=#*#`.
+4. *The floor.* The control page of BenchmarkTest00008 is 81 bytes, below the 100-byte coherence floor of D3.1, although it is a stable page that answers 1 or 2.
+
+**Revised decisions** (D1, D4 and the no-false-alarm statement stand).
+
+D2'. Up to three wrappers, tried in order, around the same four conditions of the table. `and`: `1' AND <cond> AND '1'='1`. `or`: `1' OR <cond> AND '1'='1`. `case`: `CASE WHEN <cond> THEN 1 ELSE 2 END` for a value that lands in an expression (a `CALL`, a numeric comparison). One control request is shared. The scan stops at the first wrapper that passes; a wrapper that draws a 5xx response drops its remaining requests. The `or` wrapper widens a result in the same way as the `' OR '1'='1` probe the scanner already sends, so it adds no kind of exposure that scan does not already have.
+
+D3'. The confirmation holds only if all of these do.
+1. Every response has a status below 500, a body of at least 20 bytes (the floor of the length path of the blind oracle) and no SQL error signature.
+2. Each body is masked before hashing: every printed copy of the four condition payloads (raw, HTML-escaped in both apostrophe spellings, and URL-encoded) is replaced, then the five numbers. In the control body, the base value printed where the other bodies print their payload is replaced the same way.
+3. The two true responses are equal under the oracle hash, so are the two false ones, and the two groups differ.
+4. The control equals the group the wrapper anchors it to: the true group for `and` and `case` (the AND narrows, the CASE returns its base answer when the condition holds), the false group for `or` (the OR widens, and the base value matches nothing).
+
+D5'. One control request and at most four requests per wrapper: 13 in the worst case, 5 when the first wrapper passes, once per candidate parameter.
+
+**What stays unprovable, correctly.** A page that prints the statement and nothing else (the insert echo) gives the same page for the true and the false condition once the echo is masked, so it gets no marker. A page that reacts to the payload text gets none either. A statement the three wrappers do not fit (a `LIKE` pattern, a parenthesised condition, an `ORDER BY`) is not covered.
+
+**Evidence for the redesign.** The scanner-level tests now run on sqlite, so a real engine evaluates the arithmetic: a select page (the `or` wrapper passes), an expression page (the `case` wrapper passes, the quote wrappers draw a 500 on their first request each), an insert echo (no marker) and a text-reactive page (no marker). The first design was tested only on pages that evaluated the condition in test code, which is how it passed there and marked nothing on the benchmark.
+
+**Prediction (stated before the second run).** TP, FP and F1 unchanged, wrong_family 0, nothing gained or lost, and no marker on a non-vulnerable case or a non-SQL finding. The marker count should be above zero on the cases where the page prints rows (95 findings have that evidence). If it is zero again, the claim for this confirmer shrinks to "implemented and tested on sqlite; no positive measured on any corpus", and the first positive rate waits for the real-application corpus (D-62).
 
 ## Alternatives considered
 
