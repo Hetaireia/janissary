@@ -8,7 +8,7 @@ the fetched service counts.
 Requires:
   - Response status 2xx or 3xx
   - At least one fetch_marker present in the response body OUTSIDE
-    the reflected payload (once stripped)
+    the reflected payload (every copy stripped)
   - That marker absent from every baseline snapshot
 
 Pure. No I/O.
@@ -49,7 +49,7 @@ def check_ssrf_response_oracle(
     if not fetch_markers:
         return []
 
-    # Strip reflected payload once before marker search. A marker that
+    # Strip the reflected payload before marker search. A marker that
     # appears only inside the payload URL is XSS evidence, not SSRF.
     # Markers still present after stripping must have come from
     # somewhere else - typically the fetched response body.
@@ -67,9 +67,13 @@ def check_ssrf_response_oracle(
             urllib.parse.quote(payload_value, safe="/:"),
             payload_value.replace("/", "%2F").replace(":", "%3A"),
         }
-        for _v in _encoded_variants:
-            if _v and _v in body_for_markers:
-                body_for_markers = body_for_markers.replace(_v, "", 1)
+        # Every copy of every spelling is removed (ADR-057): a page that
+        # prints the payload twice, in a link and in its text, is still a
+        # reflection. Longest spelling first, so a spelling that contains a
+        # shorter one is removed whole.
+        for _v in sorted(_encoded_variants, key=len, reverse=True):
+            if _v:
+                body_for_markers = body_for_markers.replace(_v, "")
 
     body_lower = body_for_markers.lower()
     hits = [m for m in fetch_markers if m and m.lower() in body_lower]

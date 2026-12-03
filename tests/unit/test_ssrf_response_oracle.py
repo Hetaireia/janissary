@@ -168,3 +168,31 @@ def test_spellings_are_distinct_and_each_is_checked_against_the_payload():
     # Guards the table above: if two spellings collapse into one the
     # parametrised cases stop covering separate stripping paths.
     assert len(set(ENCODED_SPELLINGS.values())) == 4
+
+
+@pytest.mark.parametrize("spelling", sorted(ENCODED_SPELLINGS))
+def test_no_fire_when_the_payload_is_reflected_twice_in_one_spelling(spelling):
+    copy = ENCODED_SPELLINGS[spelling]
+    body = f'<a href="/go?redirect_to={copy}">/go?redirect_to={copy}</a>'
+    assert _ssrf(body) == []
+
+
+def test_no_fire_when_the_raw_payload_is_reflected_twice():
+    body = f'<a href="{URL_PAYLOAD}">{URL_PAYLOAD}</a>'
+    assert _ssrf(body, payload=URL_PAYLOAD) == []
+
+
+def test_no_fire_when_the_payload_is_reflected_in_two_spellings():
+    spellings = ENCODED_SPELLINGS
+    body = (
+        f"<a href='{spellings['full percent-encoding']}'>{ENC_PAYLOAD}</a>"
+        f"<i>{spellings['double encoding']}</i>"
+    )
+    assert _ssrf(body) == []
+
+
+def test_a_marker_outside_two_reflected_copies_still_fires():
+    body = f'<a href="{URL_PAYLOAD}">{URL_PAYLOAD}</a><title>MailHog</title>'
+    out = _ssrf(body, payload=URL_PAYLOAD)
+    assert len(out) == 1
+    assert out[0]["markers"] == ["mailhog"]
