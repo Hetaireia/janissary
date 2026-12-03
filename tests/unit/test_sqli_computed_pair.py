@@ -5,6 +5,7 @@ from __future__ import annotations
 from janissary.detection import ResponseSnapshot
 from janissary.detection.sqli_computed_pair import (
     DETAIL_MARKER,
+    FAMILIES,
     ComputedPair,
     build_payloads,
     check_computed_pair,
@@ -66,14 +67,44 @@ def test_numbers_and_offsets_are_in_range_and_fresh():
     assert len(seen) > 30
 
 
-def test_silent_when_the_page_echoes_the_payload_text():
-    p = build_payloads(PAIR)
-    replies = {
-        name: _snap(ROWS + " You searched for: " + value) for name, value in p.items()
+def _echo(replies, family="and"):
+    p = build_payloads(PAIR, family)
+    return {
+        name: _snap(snap.body + " You searched for: " + p[name])
+        for name, snap in replies.items()
     }
-    replies["false1"] = _snap(EMPTY + " You searched for: " + p["false1"])
-    replies["false2"] = _snap(EMPTY + " You searched for: " + p["false2"])
+
+
+def test_silent_when_the_page_only_echoes_the_payload_text():
+    same = {n: _snap(ROWS) for n in ("control", "true1", "true2", "false1", "false2")}
+    assert check_computed_pair(PAIR, _echo(same)) is False
+
+
+def test_passes_when_an_echoing_page_also_evaluates_the_condition():
+    assert check_computed_pair(PAIR, _echo(_replies())) is True
+
+
+def test_the_echo_is_masked_in_its_escaped_forms():
+    import html
+
+    p = build_payloads(PAIR)
+    for form in (
+        html.escape,
+        lambda v: html.escape(v).replace("&#x27;", "&#39;"),
+        lambda v: html.escape(v, quote=False),
+    ):
+        replies = {
+            name: _snap(snap.body + " query: " + form(p[name]))
+            for name, snap in _replies().items()
+        }
+        assert check_computed_pair(PAIR, replies) is True
+
+
+def test_silent_when_the_page_reacts_to_the_spelling():
+    p = build_payloads(PAIR)
+    replies = _replies(true2=ROWS + " extra", control=ROWS)
     assert check_computed_pair(PAIR, replies) is False
+    assert p["true1"] != p["true2"]
 
 
 def test_masking_removes_only_the_payload_numbers():
@@ -103,8 +134,34 @@ def test_silent_when_the_groups_are_equal():
     assert check_computed_pair(PAIR, replies) is False
 
 
-def test_silent_when_the_true_group_differs_from_the_control():
-    assert check_computed_pair(PAIR, _replies(control=EMPTY)) is False
+def test_silent_when_the_control_matches_neither_group():
+    assert check_computed_pair(PAIR, _replies(control=ROWS + " other")) is False
+
+
+def test_and_wrapper_needs_the_control_in_the_true_group():
+    assert check_computed_pair(PAIR, _replies(control=EMPTY), "and") is False
+
+
+def test_or_wrapper_needs_the_control_in_the_false_group():
+    assert check_computed_pair(PAIR, _replies(control=EMPTY), "or") is True
+    assert check_computed_pair(PAIR, _replies(control=ROWS), "or") is False
+
+
+def test_case_wrapper_needs_the_control_in_the_true_group():
+    assert check_computed_pair(PAIR, _replies(), "case") is True
+    assert check_computed_pair(PAIR, _replies(control=EMPTY), "case") is False
+
+
+def test_the_three_wrappers_state_their_conditions():
+    prod = 1234 * 5678
+    assert FAMILIES == ("and", "or", "case")
+    o = build_payloads(PAIR, "or")
+    assert o["true1"] == f"1' OR 1234*5678={prod} AND '1'='1"
+    assert o["false2"] == f"1' OR {prod + 42}=5678*1234 AND '1'='1"
+    c = build_payloads(PAIR, "case")
+    assert c["true1"] == f"CASE WHEN 1234*5678={prod} THEN 1 ELSE 2 END"
+    assert c["false1"] == f"CASE WHEN 1234*5678={prod + 11} THEN 1 ELSE 2 END"
+    assert c["control"] == "1"
 
 
 def test_silent_on_a_server_error_in_any_response():
@@ -121,6 +178,17 @@ def test_silent_on_a_sql_error_signature_in_any_response():
 
 def test_silent_on_a_tiny_body():
     assert check_computed_pair(PAIR, _replies(false1="no", false2="no")) is False
+
+
+def test_a_short_page_that_differs_by_the_answer_still_passes():
+    short = {
+        "control": _snap("The result you asked for is: 1"),
+        "true1": _snap("The result you asked for is: 1"),
+        "true2": _snap("The result you asked for is: 1"),
+        "false1": _snap("The result you asked for is: 2"),
+        "false2": _snap("The result you asked for is: 2"),
+    }
+    assert check_computed_pair(PAIR, short, "case") is True
 
 
 def test_silent_when_a_reply_is_missing():

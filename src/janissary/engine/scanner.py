@@ -65,6 +65,9 @@ from janissary.detection.pathtraver_static_asset_oracle import (
     static_asset_candidate,
 )
 from janissary.detection.sqli_computed_pair import (
+    FAMILIES as SQL_PAIR_FAMILIES,
+)
+from janissary.detection.sqli_computed_pair import (
     SQL_CATEGORIES,
     check_computed_pair,
     mark_detail,
@@ -1406,11 +1409,16 @@ class Scanner:
     def _confirm_sqli_computed_pair(
         self, param: str, summary: ScanSummary, quiet: bool
     ) -> None:
-        """ADR-056 (D-59): five requests for a parameter with a SQL finding.
+        """ADR-056 (D-59, Amendment 2): the computed-pair proof for a SQL finding.
 
-        Sent only when a verified SQL finding exists for the parameter. A pass
-        appends the computed-pair marker to the detail of those findings; a
-        request failure or a failed check leaves them untouched.
+        Sent only when a verified SQL finding exists for the parameter. One
+        control request, then up to four requests in each of three wrappers (a
+        string AND, a string OR and a CASE expression), stopping at the first
+        wrapper whose responses group by truth alone or when a request fails.
+        A wrapper that draws a server error or a SQL error text is dropped
+        without its remaining requests. A pass appends the marker to the
+        detail of the SQL findings of the parameter; anything else leaves them
+        untouched.
         """
         targets = [
             f
@@ -1419,26 +1427,42 @@ class Scanner:
         ]
         if not targets:
             return
-        payloads = build_sqli_pair_payloads(self._sqli_pair)
-        replies = {}
-        for name, value in payloads.items():
-            # D-7 audit: MEASURED -- one per computed-pair request (ADR-056).
-            summary.requests_measured += 1
-            try:
-                reply = self._paced_request(self.target, param, value)
-            except requests.RequestException:
-                return
-            if reply is None:
-                return
-            replies[name] = ResponseSnapshot.from_response(
-                reply, normalizer=self.normalizer
-            )
-        if not check_computed_pair(self._sqli_pair, replies):
+        control = self._sqli_pair_request(param, "1", summary)
+        if control is None:
             return
-        for f in targets:
-            f.detail = mark_detail(f.detail)
-        if not quiet:
-            _say(f"  [{param}] sqli -> computed_pair confirmed")
+        for family in SQL_PAIR_FAMILIES:
+            payloads = build_sqli_pair_payloads(self._sqli_pair, family)
+            replies = {"control": control}
+            failed = False
+            for name in ("true1", "true2", "false1", "false2"):
+                snap = self._sqli_pair_request(param, payloads[name], summary)
+                if snap is None:
+                    return
+                replies[name] = snap
+                if snap.status >= 500:
+                    failed = True
+                    break
+            if failed or not check_computed_pair(self._sqli_pair, replies, family):
+                continue
+            for f in targets:
+                f.detail = mark_detail(f.detail)
+            if not quiet:
+                _say(f"  [{param}] sqli -> computed_pair confirmed ({family})")
+            return
+
+    def _sqli_pair_request(
+        self, param: str, value: str, summary: ScanSummary
+    ) -> ResponseSnapshot | None:
+        """One computed-pair request; None when it cannot be completed."""
+        # D-7 audit: MEASURED -- one per computed-pair request (ADR-056).
+        summary.requests_measured += 1
+        try:
+            reply = self._paced_request(self.target, param, value)
+        except requests.RequestException:
+            return None
+        if reply is None:
+            return None
+        return ResponseSnapshot.from_response(reply, normalizer=self.normalizer)
 
     def preflight(self) -> tuple[bool, str]:
         """One request to confirm the endpoint responds.
