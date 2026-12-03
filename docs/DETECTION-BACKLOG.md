@@ -333,13 +333,13 @@ Refs: D-63; BL-6; D-29; src/janissary/detection/lfi_oracle.py
 
 ### BL-45 -- Header-name-delivered path-traversal payloads (D-65)
 
-Status: Candidate (Tier 1, not queued), minted 2026-12-03 from the Amendment 39 run records. ADR before code (rule 4).
+Status: Declined 2026-12-03 by ADR-055 (minted the same day from the Amendment 39 run records). No scanner change; the 14 cases stay a documented benchmark-only ceiling.
 
 Gap: 14 of the 61 vulnerable path-traversal cases still missed after Amendment 39 are `header_any` cases, which the Track A runner skips (benchmark/track_a/runner.py: "needs header-name-safe payloads"). The extractor assigns that mode to servlets that read `getHeaderNames()`, so the tainted text is a header name and not a header value. The 20 vulnerable `header_self` cases, where a named header carries the value, are already scanned. A path payload contains characters that are not allowed in a header name, so a conforming client refuses to send it and a raw socket would be needed.
 
-Needs: before any code, the ADR settles whether the item has real-world reach: which servers accept a header name carrying a path payload at all, whether a parser would normalise or reject it before the application reads it, and what a loopback false-positive floor would look like. If it has none, the ADR records the 14 as a documented benchmark-only ceiling and nothing is built. If it has some: a raw-socket sender behind an explicit flag, the existing existence oracles unchanged, a request cost stated per case, and one Track A run. The most it can add on Track A is 14 findings (72 to 86 of 133); that figure is an upper bound and a reading of the server is needed before it is a prediction.
+Outcome: a field name cannot contain a slash under RFC 9110, Tomcat 9 answers such a request with a 400 by default (the Track A target is Tomcat 9.0.120 with the stock connector), Tomcat 8.5 ignores the header and nginx drops it, and a scanner mode that sends such names is a parsing-divergence probe against production hosts. Nothing is built. The item reopens only on the conditions in ADR-055.
 
-Refs: D-65; BL-44; benchmark/track_a/runner.py; benchmark/track_a/extract_vectors.py
+Refs: D-65; ADR-055; BL-44; benchmark/track_a/runner.py; benchmark/track_a/extract_vectors.py
 
 ### BL-46 -- Regression test for the encoded-reflection variants of the SSRF response oracle (D-66)
 
