@@ -18,7 +18,11 @@ def test_identical_bodies_are_at_distance_zero():
     assert p["distinct_hashes"] == 1
     for key in ("jaccard", "simhash_hamming"):
         assert p[key] == {"min": 0, "median": 0, "mean": 0, "max": 0}
-    assert p["ncd"]["max"] < 0.1
+    # zlib builds differ in overhead on short inputs (0.137 on one runner), so
+    # compare with unrelated pages instead of pinning an absolute value.
+    other = distance_profile([PAGE, " ".join(f"omega{i}" for i in range(300))])
+    assert p["ncd"]["max"] < 0.25
+    assert p["ncd"]["max"] < other["ncd"]["max"] / 2
 
 
 def test_a_varying_page_has_positive_distances():
