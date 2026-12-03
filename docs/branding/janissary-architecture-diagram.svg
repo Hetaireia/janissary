@@ -71,11 +71,11 @@
 <rect x="316" y="400" width="392" height="252" rx="6" fill="url(#fill)" stroke="#8A7658" stroke-width="1.5"/>
 <text x="512" y="426" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#DCC9A0">Specialised signals · 13 baseline-gated oracles</text>
 <text x="332" y="448" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EDEDED">Path traversal</text>
-<text x="332" y="465" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#A19D94">existence · collapse · convergence ·</text>
+<text x="332" y="465" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#A19D94">existence · path echo · collapse · convergence ·</text>
 <text x="332" y="480" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#A19D94">self-referential normalisation · reflection guard</text>
 <text x="332" y="499" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EDEDED">Injection</text>
 <text x="332" y="516" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#A19D94">SQLi bare-quote · blind SQLi · XPath ·</text>
-<text x="332" y="531" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#A19D94">LDAP wildcard · LFI content</text>
+<text x="332" y="531" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#A19D94">LDAP wildcard · LFI content · SQLi computed-pair proof</text>
 <text x="332" y="550" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EDEDED">Session &amp; state</text>
 <text x="332" y="567" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#A19D94">weak randomness · trust boundary ·</text>
 <text x="332" y="582" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#A19D94">insecure cookie</text>
