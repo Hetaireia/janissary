@@ -2,6 +2,7 @@
   "schema": 1,
   "defined": "2026-12-03",
   "status": "defined, not run: no image has been pulled, no scan has been made",
+  "revised": "2026-12-04, from a second reading of the advisories and the public detection template; nothing was run",
   "rules": [
     "A target enters the slice only with an advisory read from a primary or database page, an affected range, a fixed version and an entry point the scanner can reach with a request value.",
     "Each target has a vulnerable pin (the positive) and a fixed pin (the negative). The floor and the ceiling below were written before any run and are not relaxed after one.",
@@ -21,23 +22,29 @@
         "read_on": "2026-12-03",
         "affected": "all versions before 1.7.1",
         "fixed": "1.7.1",
-        "authentication": "none"
+        "authentication": "none",
+        "read_again_on": "2026-12-04",
+        "also_read": ["https://www.crowdsec.net/vulntracking-report/cve-2026-33497-langflow-path-traversal", "https://nvd.nist.gov/vuln/detail/CVE-2026-33497"]
       },
       "entry_point": {
         "method": "GET",
         "path": "/api/v1/files/profile_pictures/{folder_name}/{file_name}",
         "position": "url path segment",
-        "note": "the advisory names the unsanitised join of folder_name and file_name; a read of the JWT signing secret is the stated impact"
+        "note": "the advisory names the unsanitised join of folder_name and file_name; a read of the JWT signing secret (the file secret_key) is the stated impact. The reported proof of concept sends .. as the folder and secret_key as the file, as a raw path (curl --path-as-is)"
       },
       "vulnerable": {"version": "1.7.0", "image": "langflowai/langflow:1.7.0", "image_verified": false},
       "fixed": {"version": "1.7.1", "image": "langflowai/langflow:1.7.1", "image_verified": false},
+      "hardened": {"version": "1.9.0", "image": "langflowai/langflow:1.9.0", "image_verified": false, "why": "1.7.1 rejects .. and compares a string prefix of the resolved path; 1.9.0 (PR #12263, released 2026-04-14) replaced that with Path.is_relative_to and typed validation, so a finding on 1.7.1 may be a real residual and is not a fair false-candidate test"},
+      "ceiling_read_on": "hardened",
       "scanner_mode": "--inject-in path against the templated URL, parameter folder_name and then file_name",
       "positive_cases": 1,
       "recall_floor": 1,
       "false_candidate_ceiling": {"verified_on_fixed": 0, "candidates_on_fixed": 2},
       "open_points": [
-        "1.7.0 is taken as the newest affected release because the advisory says all versions before 1.7.1; confirm the tag exists",
-        "the path-position request must reach the handler without the HTTP client collapsing dot segments (ADR-053 checks the emitted path)"
+        "1.7.0 is taken as the newest affected release because the advisory says all versions before 1.7.1, but the project yanked 1.7.0 (a state-loss bug) and replaced it with 1.7.1; the image tag may not exist, and docker manifest inspect decides. If it is missing the vulnerable pin becomes the newest earlier tag that exists, chosen then and recorded",
+        "the first run records the result on 1.7.1 as well, as information only; the ceiling is read on the hardened pin 1.9.0, whose tag is also unverified",
+        "the path-position request must reach the handler without the HTTP client collapsing dot segments (ADR-053 checks the emitted path). The proof of concept needs a raw .. segment; the Python client stack probably removes literal dot segments, in which case only an encoded form (%2e%2e) can reach the route, and a recall miss on this target is a possible and reportable outcome",
+        "the target needs an OpenAPI import or a hand-written template for the --inject-in path mode; the route is reachable without authentication, so no session is needed"
       ]
     },
     {
@@ -50,25 +57,29 @@
         "read_from": "https://www.wordfence.com/blog/2024/02/local-file-inclusion-vulnerability-patched-in-shield-security-wordpress-plugin/",
         "read_on": "2026-12-03",
         "affected": "plugin wp-simple-firewall, all versions up to and including 18.5.9",
-        "fixed": "the release after 18.5.9; read it from the plugin changelog before the first run",
-        "authentication": "none (the advisory title says unauthenticated)"
+        "fixed": "18.5.10 (Wordfence advisory and blog; patched 2023-12-23)",
+        "authentication": "none (the advisory title says unauthenticated)",
+        "read_again_on": "2026-12-04",
+        "also_read": ["https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-plugins/wp-simple-firewall/shield-security-smart-bot-blocking-intrusion-prevention-security-1859-unauthenticated-local-file-inclusion", "https://nvd.nist.gov/vuln/detail/CVE-2023-6989", "the public detection template for CVE-2023-6989 in the nuclei-templates repository"]
       },
       "entry_point": {
-        "method": "request",
-        "path": "the request parameter render_action_template",
-        "position": "named request parameter",
-        "note": "the advisory says the template path is set from the parameter and included; the HTTP method and the route that carries it are to be read from the advisory before the first run"
+        "method": "POST",
+        "path": "/wp-admin/admin-ajax.php",
+        "position": "form body parameter render_action_template",
+        "note": "the public detection template sends the form fields action=shield_action, ex=generic_render and exnonce (a fixed value in that template; whether the plugin checks it was not read) together with render_action_template=../../icwp-wpsf.php, the plugin main file. A hit is a 200 JSON reply that names dashboard_shield, shield_action and search_shield. The vendor write-up says the plugin joins the template path and includes it after checking that it is an existing file, so a php://filter wrapper would probably fail that check"
       },
-      "vulnerable": {"version": "18.5.9", "image": null, "image_verified": false},
-      "fixed": {"version": null, "image": null, "image_verified": false},
-      "scanner_mode": "named parameter; this is the PHP slice that ADR-059 waits for",
+      "vulnerable": {"version": "18.5.9", "image": "build: wordpress + wp-simple-firewall 18.5.9", "image_verified": false},
+      "fixed": {"version": "18.5.10", "image": "build: wordpress + wp-simple-firewall 18.5.10", "image_verified": false},
+      "scanner_mode": "--method POST --inject-in body --params render_action_template; the body mode posts only the named field, so the fixed fields (action, ex, exnonce) travel in the target URL query string, which works only if the plugin reads them from there (unread). This is the PHP slice that ADR-059 waits for",
       "positive_cases": 1,
       "recall_floor": 1,
       "false_candidate_ceiling": {"verified_on_fixed": 0, "candidates_on_fixed": 2},
       "open_points": [
-        "choose a WordPress and PHP image pair that runs plugin 18.5.9 and pin it by digest",
+        "choose a WordPress and PHP image pair that runs the plugin and pin it by digest; the site needs a database container and a completed install, and the plugin must be active",
         "the plugin archive for 18.5.9 must be fetched from the wordpress.org plugin archive; the script that builds the image must record its SHA-256",
-        "the CVSS (9.8) and the parameter name come from the vendor blog and the Wordfence database; the NVD entry was not read"
+        "the CVSS (9.8) and the parameter name come from the vendor blog and the Wordfence database; the NVD entry was not read",
+        "the plugin archive for 18.5.10 is fetched the same way and its SHA-256 recorded; neither archive URL was fetched in this reading",
+        "ADR-059 (the php://filter source proof) waits on this slice, but the sink checks that the named file exists before including it, so the proof may not be measurable here; the first run decides and the result goes into ADR-059"
       ]
     }
   ],
