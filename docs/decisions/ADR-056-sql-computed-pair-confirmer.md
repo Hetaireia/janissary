@@ -1,6 +1,6 @@
 # ADR-056 -- A computed-pair confirmer for SQL injection findings (D-59, SQL class)
 
-**Status:** Accepted (2026-12-03); implemented 2026-12-03 (queue item 20); the first Track A run marked none of 623 SQL findings and Amendment 2 redesigns the probe; its second Track A run is pending.
+**Status:** Accepted (2026-12-03); implemented 2026-12-03 (queue item 20); the first Track A run marked none of 623 SQL findings and Amendment 2 redesigned the probe; the second Track A run marked 401 of 623 findings (Amendment 3, BENCHMARK.md Amendment 40).
 **Defects:** D-59 / BL-39 (the SQL injection findings rest on error text and on payload pairs that differ in text as well as in truth)
 **Related:** ADR-050 (the computed-echo payload for command injection), ADR-035 (shared oracle driver), ADR-039 (a confirmer that reads parse evidence), D-61 / BL-41 (the e-value ledger that waits on this item)
 
@@ -98,6 +98,29 @@ D5'. One control request and at most four requests per wrapper: 13 in the worst 
 **Evidence for the redesign.** The scanner-level tests now run on sqlite, so a real engine evaluates the arithmetic: a select page (the `or` wrapper passes), an expression page (the `case` wrapper passes, the quote wrappers draw a 500 on their first request each), an insert echo (no marker) and a text-reactive page (no marker). The first design was tested only on pages that evaluated the condition in test code, which is how it passed there and marked nothing on the benchmark.
 
 **Prediction (stated before the second run).** TP, FP and F1 unchanged, wrong_family 0, nothing gained or lost, and no marker on a non-vulnerable case or a non-SQL finding. The marker count should be above zero on the cases where the page prints rows (95 findings have that evidence). If it is zero again, the claim for this confirmer shrinks to "implemented and tested on sqlite; no positive measured on any corpus", and the first positive rate waits for the real-application corpus (D-62).
+
+## Amendment 3 (2026-12-03, after the second Track A run)
+
+**Measurement.** Run 20261203T062252Z-janissary-r1, harness 98adb22 (the probe of b523611; 98adb22 changed one test file): TP 1,083, FP 0, FN 73, F1 0.967, wrong_family 0, no (case, finding type) pair gained or lost against Amendment 39, and 0 of 135,061 requests altered by the path assertion (132,367 in the Amendment 39 run; the 2,694 extra are the probes). The marker is on 401 of 623 SQL findings (db_error 122, sql_result_rows 95, blind_sqli_oracle 89, sqli_quote_oracle 95), in 122 of the 272 cases that have a SQL finding, on no non-vulnerable case and on no finding outside the SQL classes. The prediction of Amendment 2 held: all 95 cases whose page prints rows are marked.
+
+**Replay.** A read-only replay of the probe on all 272 cases against a fresh container grouped them by what each wrapper saw. It agreed with the run's marker on 272 of 272 cases.
+
+| Cases | Marker in the run | and | or | case | Reading |
+|---:|---|---|---|---|---|
+| 95 | yes | same page | passes | same page | the page prints rows; the OR widens an empty result |
+| 27 | yes | 500 | 500 | passes | the value lands in an expression (a `CALL`) |
+| 63 | no | same page | same page | same page | the statement runs and the page ignores the condition |
+| 34 | no | 500 | 500 | same page | the quote wrappers are syntax errors; the page ignores the condition |
+| 20 | no | same page | 500 | same page | as above, with one quote wrapper accepted |
+| 18 | no | same page | unanchored | same page | the groups differ by truth, but the control matches neither |
+| 11 | no | same page | spelling | same page | two spellings of one condition gave different pages |
+| 4 | no | 500 | 500 | 500 | no wrapper fits the statement |
+
+**The 29 (18 and 11) and the candidate fix.** Their pages print the statement through an HTML encoder that writes every character outside letters, digits and `,.-_ ` as a numeric entity (`=` becomes `&#x3d;`, `'` becomes `&#x27;`), so the echoed payload of the two spellings of one condition differs after the masking of D3'.2. A change was written that also masks the numeric-entity spellings of each payload (lower-case hex, upper-case hex, decimal, with the space left alone and encoded), with unit and sqlite scanner tests, and replayed on all 272 cases: all 122 cases marked in the run still passed, and no further case passed. The change was dropped. A diagnostic on four of these pages (BenchmarkTest00032, 00194, 00195 and 00196) showed that the true, the true-second-spelling and the false request return pages of the same length, and that the two true pages differ only in the echoed statement, which says that no results were found. Once the echo is set aside the page does not depend on the condition, so these pages belong with the same-page group. The 18 unanchored pages were not examined one by one; the replay shows only that masking the encoding does not change their outcome.
+
+**D3' is unchanged.** No code changed in this amendment.
+
+**What stays unmarked.** 150 of 272 cases: 117 give the same page whatever the condition says in every wrapper the statement accepts (an update or a write, a statement whose result is not printed), 4 reject every wrapper, and 29 print the statement HTML-encoded, of which the four examined answer alike for true and false. A response cannot show the proof on the first two groups. Their SQL findings are untouched; the marker was never a condition of a finding. The measured marker rate is 122 of 272 cases, 401 of 623 findings; a further Track A run would repeat it up to the random numbers chosen per scan, and none is planned.
 
 ## Alternatives considered
 
