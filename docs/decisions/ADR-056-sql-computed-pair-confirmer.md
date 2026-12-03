@@ -1,6 +1,6 @@
 # ADR-056 -- A computed-pair confirmer for SQL injection findings (D-59, SQL class)
 
-**Status:** Accepted (2026-12-03). Design only; implementation is the next promotion.
+**Status:** Accepted (2026-12-03); implemented 2026-12-03 (queue item 20); the Track A measurement is pending.
 **Defects:** D-59 / BL-39 (the SQL injection findings rest on error text and on payload pairs that differ in text as well as in truth)
 **Related:** ADR-050 (the computed-echo payload for command injection), ADR-035 (shared oracle driver), ADR-039 (a confirmer that reads parse evidence), D-61 / BL-41 (the e-value ledger that waits on this item)
 
@@ -60,6 +60,15 @@ On Track A, Track B and Track C no true positive and no false positive changes, 
 - Scanner-level test with a fake session: the five requests are sent only after an SQL candidate and once per parameter; a failed confirmation leaves the finding byte-identical.
 - The full suite, ruff and hooks clean; CI, Benchmark Gate and Self-Scan green.
 - One Track A run, then a BENCHMARK.md amendment with the count of findings that gained the marker and any disagreement with the prediction.
+
+## Amendment 1 (2026-12-03, at implementation)
+
+Choices the design left open, made while writing the code and tests; none is measured on a target yet.
+
+1. **The oracle hash** in D3 is the normalised hash the path-traversal oracles already compare (strip dynamic tokens, collapse white space), applied after the five payload numbers (A, B, the product and the two false numbers) are replaced by one placeholder in each body.
+2. **The marker** is one fixed suffix of the finding detail, `[sqli proof=computed_pair]`, the same way the SSRF delivery record is carried (ADR-046). Fingerprints do not use the detail, so finding identity is unchanged.
+3. **Where it runs:** once per parameter, after the payload loop and the bare-quote oracle, when at least one verified finding of category `sqli` or `sqli_blind` exists for that parameter. A pass marks every such finding of that parameter. A request error or a missing response ends the confirmation with nothing changed.
+4. **Cost** is the five requests counted as measured requests. They use the injection vector the scan already uses, so a JSON-body or header scan is covered the same way.
 
 ## Alternatives considered
 

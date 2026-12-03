@@ -10,7 +10,7 @@ Thirteen oracle functions in `src/janissary/detection/`, each gated by a baselin
 
 | Class | Mechanism | Result | Status |
 |---|---|---|---|
-| SQL injection | Bare-quote paired differential: the unbalanced quote breaks the query (5xx) and the balanced repair restores it (2xx). Blind SQLi oracle. Gated UNION extractor (`attack sqli-union`). | verified | shipped |
+| SQL injection | Bare-quote paired differential: the unbalanced quote breaks the query (5xx) and the balanced repair restores it (2xx). Blind SQLi oracle. Gated UNION extractor (`attack sqli-union`). A computed-pair confirmation (ADR-056) marks findings on a page that evaluates injected arithmetic. | verified | shipped |
 | Reflected XSS | Context-aware payloads | verified | shipped |
 | Command injection | Shell and argument forms | verified | shipped |
 | XPath injection | Bare-quote 5xx carrying an XPath parser error | verified | shipped |

@@ -64,6 +64,15 @@ from janissary.detection.pathtraver_static_asset_oracle import (
     select_public_asset,
     static_asset_candidate,
 )
+from janissary.detection.sqli_computed_pair import (
+    SQL_CATEGORIES,
+    check_computed_pair,
+    mark_detail,
+    new_pair,
+)
+from janissary.detection.sqli_computed_pair import (
+    build_payloads as build_sqli_pair_payloads,
+)
 from janissary.detection.ssrf_response_oracle import check_ssrf_response_oracle
 from janissary.engine.baseline_struct import compute_arming_state
 from janissary.engine.param_carry import MAX_CARRIED, missing_param_names
@@ -1005,6 +1014,8 @@ class Scanner:
         # ADR-050 (D-50): a per-scan computed-echo command-injection payload.
         # The output-region oracle accepts it only when the shell printed the
         # product, which the payload text itself does not contain.
+        # ADR-056 (D-59): the per-scan numbers of the SQL computed-pair confirmer.
+        self._sqli_pair = new_pair(secrets.randbelow)
         _cmdi_a = 1000 + secrets.randbelow(9000)
         _cmdi_b = 1000 + secrets.randbelow(9000)
         self._payloads = [
@@ -1391,6 +1402,43 @@ class Scanner:
         return r
 
     # ---------------------------------------------------------------
+
+    def _confirm_sqli_computed_pair(
+        self, param: str, summary: ScanSummary, quiet: bool
+    ) -> None:
+        """ADR-056 (D-59): five requests for a parameter with a SQL finding.
+
+        Sent only when a verified SQL finding exists for the parameter. A pass
+        appends the computed-pair marker to the detail of those findings; a
+        request failure or a failed check leaves them untouched.
+        """
+        targets = [
+            f
+            for f in summary.findings
+            if f.param == param and f.category in SQL_CATEGORIES
+        ]
+        if not targets:
+            return
+        payloads = build_sqli_pair_payloads(self._sqli_pair)
+        replies = {}
+        for name, value in payloads.items():
+            # D-7 audit: MEASURED -- one per computed-pair request (ADR-056).
+            summary.requests_measured += 1
+            try:
+                reply = self._paced_request(self.target, param, value)
+            except requests.RequestException:
+                return
+            if reply is None:
+                return
+            replies[name] = ResponseSnapshot.from_response(
+                reply, normalizer=self.normalizer
+            )
+        if not check_computed_pair(self._sqli_pair, replies):
+            return
+        for f in targets:
+            f.detail = mark_detail(f.detail)
+        if not quiet:
+            _say(f"  [{param}] sqli -> computed_pair confirmed")
 
     def preflight(self) -> tuple[bool, str]:
         """One request to confirm the endpoint responds.
@@ -2916,6 +2964,10 @@ class Scanner:
                     quiet=quiet,
                     announce=False,
                 )
+
+            # ADR-056 (D-59): computed-pair confirmation of this parameter's
+            # SQL findings. Annotation only; a failure changes nothing.
+            self._confirm_sqli_computed_pair(param, summary, quiet)
 
             # Paired-probe: xpathi error oracle. Reuses the bare-quote
             # and balanced snapshots captured for the sqli quote oracle.
