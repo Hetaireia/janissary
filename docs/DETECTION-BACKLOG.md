@@ -283,13 +283,13 @@ Refs: D-58; src/janissary/engine/scanner.py (the nonces in Scanner.__init__)
 
 ### BL-39 -- Computed-proof payloads beyond command injection (D-59)
 
-Status: [Era: 2027 gateway (modern; also usable today)] Candidate (Tier 1, not queued), minted 2026-12-02. ADR before code (rule 4).
+Status: [Era: 2027 gateway (modern; also usable today)] Candidate (Tier 1, not queued), minted 2026-12-02. ADR before code (rule 4). SQL class: ADR-056 Accepted 2026-12-03 (a computed-pair confirmer, annotation only, no stated false-alarm probability); template class: ADR still to be written.
 
 Gap: ADR-050 proves execution with a per-scan product that the payload text does not contain. SQL injection and template injection have no such proof; their confirmers rest on error text, differentials and reflection.
 
 Needs: an ADR per class. SQL: a result the database computes from a per-scan value (a small product, or a hash of a per-scan nonce); a hash match has a chance probability of 2^-128, a product of two 4-digit numbers about 1 in 10^7. Template: small primes or short products, because large ones render in exponent form; syntax per engine. Portability decides the payload set (LENGTH versus LEN, integer versus boolean results), so each backend is a separate payload with its own gate. It is a confirmer and never a detector. No Track A gain is expected (sqli, xss, cmdi are at 1.000); the gain is for real targets and cannot be measured there.
 
-Refs: D-59; ADR-050; docs/decisions/ADR-050-cmdi-computed-echo-payload.md; src/janissary/engine/scanner.py
+Refs: D-59; ADR-050; ADR-056; docs/decisions/ADR-050-cmdi-computed-echo-payload.md; src/janissary/engine/scanner.py
 
 ### BL-40 -- Baseline-distance diagnostic (D-60)
 
