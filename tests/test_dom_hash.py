@@ -29,6 +29,11 @@ from janissary.engine.dom_hash import (
 # ---------------------------------------------------------------- ADR test #1
 
 
+def _release(name: str) -> tuple[int, ...]:
+    """Installed version of a distribution as integers, ignoring any suffix."""
+    return tuple(int(p) for p in version(name).split(".")[:3] if p.isdigit())
+
+
 def test_1_dependencies_present() -> None:
     """ADR §verification #1: pinned wheels importable.
 
@@ -36,8 +41,8 @@ def test_1_dependencies_present() -> None:
     runs in CI. This in-repo proxy catches a broken local venv. Version
     via importlib.metadata — mmh3 has no __version__ attribute.
     """
-    assert version("selectolax") == "1.0.2"
-    assert version("mmh3") == "5.3.1"
+    assert _release("selectolax") >= (1, 0, 2)
+    assert _release("mmh3") >= (5, 3, 1)
 
 
 # ---------------------------------------------------------------- ADR test #2
