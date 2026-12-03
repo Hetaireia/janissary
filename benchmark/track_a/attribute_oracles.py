@@ -40,13 +40,18 @@ from benchmark.track_a.score_dast_aware import (
 )
 
 
-def attribute(run_dir, cases_csv):
+def correct_family_types(run_dir, cases_csv):
+    """Return (cases, types_on_path, wrong, excluded) for one run.
+
+    types_on_path maps a case path to the finding types that emitted a
+    correct-family finding there; wrong counts findings of the wrong family
+    per finding type. This is the scorer's rule, shared with measurement_stats.
+    """
     with open(cases_csv, encoding="utf-8", newline="") as fh:
         cases = list(csv.DictReader(fh))
     by_path = {c["urlpath"]: c for c in cases}
     excluded = load_excluded()
 
-    # path -> finding types that emitted a correct-family finding
     types_on_path = collections.defaultdict(set)
     wrong = collections.Counter()
     for line in (Path(run_dir) / "findings.jsonl").read_text("utf-8").splitlines():
@@ -65,6 +70,11 @@ def attribute(run_dir, cases_csv):
             types_on_path[p].add(ftype)
         else:
             wrong[ftype] += 1
+    return cases, types_on_path, wrong, excluded
+
+
+def attribute(run_dir, cases_csv):
+    cases, types_on_path, wrong, excluded = correct_family_types(run_dir, cases_csv)
 
     rows = collections.defaultdict(
         lambda: {"found": 0, "unique": 0, "fp": 0, "cats": collections.Counter()}
