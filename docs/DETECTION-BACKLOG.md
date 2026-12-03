@@ -343,7 +343,7 @@ Refs: D-65; ADR-055; BL-44; benchmark/track_a/runner.py; benchmark/track_a/extra
 
 ### BL-46 -- Regression test for the encoded-reflection variants of the SSRF response oracle (D-66)
 
-Status: Candidate (Tier 1, not queued), minted 2026-12-03. Test only, no ADR needed.
+Status: Done 2026-12-03 (minted 2026-12-03; test only, no ADR). tests/unit/test_ssrf_response_oracle.py now has one case per encoded spelling (full percent-encoding, double encoding, slash and colon kept, only slash and colon encoded) that must stay silent, and one near miss per spelling (a marker outside the encoded payload) that must fire; with the stripping removed four of them fail. Observed and not changed: the stripping removes each spelling once, so a page that reflects the payload twice in the same spelling still fires (checked on a plain-reflection page); a fix changes detection and is left to its own decision.
 
 Gap: the 7.8.0 fix for the SSRF false positive made the response oracle strip the URL-encoded variants of the payload before it looks for markers (src/janissary/detection/ssrf_response_oracle.py). tests/unit/test_ssrf_response_oracle.py covers a plainly reflected payload and has no case for a payload reflected in encoded form, so nothing fails if the stripping is removed. Earlier session notes called this the corpus regression gap, and it has stayed deferred.
 
