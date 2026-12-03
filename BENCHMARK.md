@@ -32,17 +32,21 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness 075fb16, janissary 7.11.8, Amendment 39,
+> **Current headline (harness 98adb22, janissary 7.11.8, Amendment 40,
 > 2026-12-03):** DAST-applicable F1 **0.967** (TP 1083, FP 0, FN 73,
 > TN 1102; P 1.000, R 0.937); full-corpus F1 **0.867** (TP 1083, FP 0,
 > FN 332, TN 1325); supported-classes F1 **0.994**. Single complete
 > corpus run, baseline-only, native Windows, runner exit 0.
-> wrong_family 0. 17 path-traversal true positives are gained against
-> Amendment 38 and none is lost: the path-echo versus empty-body signal
-> (ADR-054). Source run:
-> `benchmark/track_a/runs/20261202T235834Z-janissary-r1` (committed).
+> wrong_family 0. Every finding of Amendment 39 is present and nothing
+> is added: the run measures the SQL computed-pair proof (ADR-056),
+> which marks 401 of 623 SQL findings and moves no score. Source run:
+> `benchmark/track_a/runs/20261203T062252Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 39 (harness 075fb16, v7.11.8, 2026-12-03): DAST-applicable
+> F1 0.967 (TP 1083, FP 0, FN 73), wrong_family 0; 17 path-traversal
+> true positives gained against Amendment 38; source run
+> `benchmark/track_a/runs/20261202T235834Z-janissary-r1` (committed).
 > Amendment 38 (harness efa7bea, v7.11.8, 2026-12-03): DAST-applicable
 > F1 0.959 (TP 1066, FP 0, FN 90), wrong_family 0; source run
 > `benchmark/track_a/runs/20261202T142454Z-janissary-r1` (committed).
@@ -2862,6 +2866,57 @@ Files referenced:
   - docs/decisions/ADR-054-echo-empty-divergence.md - the decision, its prediction, its amendment and its measurement.
   - src/janissary/detection/pathtraver_echo_empty_oracle.py, tests/unit/test_pathtraver_echo_empty_oracle.py and tests/integration/test_scanner_echo_empty.py - the code and tests of the change.
   - benchmark/track_a/runs/20261202T142454Z-janissary-r1/ - Amendment 38 run, unchanged.
+
+
+### Amendment 40 -- 2026-12-03 -- SQL computed-pair proof (ADR-056); DAST-applicable F1 0.967 unchanged; marker on 401 of 623 SQL findings
+
+One Track A run at harness commit 98adb22, which contains the computed-pair confirmer of ADR-056 as redesigned by its Amendment 2 (commit b523611; 98adb22 changed one test file only). For a parameter with a verified SQL finding, the scanner sends a control and, in up to three wrappers (a string AND, a string OR and a CASE expression), two true and two false spellings of an arithmetic condition built from two numbers chosen at random per scan. When the responses group by truth alone, the finding's detail gains `[sqli proof=computed_pair]`. The confirmer only annotates: it adds, removes and demotes nothing.
+
+Environment:
+  - Host: the same native Windows machine as Amendments 33 to 39, Python 3.14.7. Host and Python are unchanged; the commit is the only change.
+  - Tool: janissary 7.11.8 from the repository checkout at 98adb22, run as the venv Python module
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, the same image as Amendments 33 to 39
+  - Harness commit: 98adb22
+  - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 39
+
+Launch command, from the repository root:
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv
+
+Result on benchmark/track_a/runs/20261203T062252Z-janissary-r1 (76.2 minutes, runner exit code 0):
+
+  DAST-APPLICABLE   TP 1083  FP 0  FN  73  TN 1102  P 1.000  R 0.937  F1 0.967
+  FULL CORPUS       TP 1083  FP 0  FN 332  TN 1325  P 1.000  R 0.765  F1 0.867
+  SUPPORTED-CLASSES TP 1011  FP 0  FN  12  TN  967  P 1.000  R 0.988  F1 0.994
+
+  wrong_family 0.
+
+Against Amendment 39: a comparison of the (case, finding type) pairs of the two runs gives 0 gained and 0 lost (2,182 pairs in Amendment 39), and none gained on a non-vulnerable case.
+
+The marker: 623 findings are of the SQL classes (272 cases); 401 carry the marker, in 122 cases. By finding type: db_error 122, sql_result_rows 95, blind_sqli_oracle 89, sqli_quote_oracle 95. By category: sqli-00 50, sqli-01 69, sqli-02 67, sqli-03 66, sqli-04 59, sqli-05 75, sqli-06 15. On vulnerable cases 401, on non-vulnerable cases 0, on a finding outside the SQL classes 0. The Amendment 39 run carries it on none.
+
+ADR-056 predicted, before this run, that TP, FP and F1 would not change, that wrong_family would stay 0, that no non-vulnerable case would carry the marker, and that the count would be above zero where the page prints rows. All of that held: 95 of 95 cases whose page prints the rows are marked. The first run of the first design (20261203T034730Z-janissary-r1, harness e64d136) marked none of the 623 findings against the same prediction of a count above zero; ADR-056 Amendment 2 records the four causes and the redesign.
+
+Why 150 cases carry no marker. A read-only replay of the probe on all 272 cases grouped them by what each wrapper saw, and agreed with this run's marker on 272 of 272 (table in ADR-056 Amendment 3). 117 give the same page whatever the condition says in every wrapper the statement accepts, and 4 reject every wrapper; a response cannot show the proof there. 29 print the statement HTML-encoded and differ between spellings only in that echo. A masking of that encoding was replayed on all 272 cases (ADR-056 Amendment 3); it kept the 122 marked cases, marked no other and was dropped, and the four pages examined answer alike for true and false.
+
+Cost: the request-path assertion of ADR-053 counted 135,061 requests checked against 132,367 in Amendment 39 and 0 altered. The 2,694 extra are the computed-pair probes (at most 13 per parameter with a SQL finding). The run took 76.2 minutes against 51.1; the extra requests are 2 percent of the total, so the difference is not explained by them and one run cannot attribute it.
+
+Reported as: an annotation that is present on 401 findings and changes no score. It is evidence that the injected expression was evaluated on pages whose answer depends on the condition; it is not a detection gain.
+
+Does not claim:
+  - A real-world false-positive rate, or a false-alarm probability. A response comparison has no exact null (ADR-056). The marker's absence does not demote a finding.
+  - That the marker's rate carries over to other applications. Every marked case is a servlet of this corpus that prints its rows or a value; the benchmark does not say how often real applications do.
+  - Repeatability. One run at 98adb22.
+
+Supersedes:
+  - Amendment 39 as the current headline. Amendment 39 remains the historical record at 075fb16.
+
+Files referenced:
+  - benchmark/track_a/runs/20261203T062252Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts). The per-case status files are in the untracked case_raw directory and are not committed.
+  - benchmark/track_a/runs/20261203T034730Z-janissary-r1/ - the first run of the first design (no marker), committed for the record.
+  - docs/decisions/ADR-056-sql-computed-pair-confirmer.md - the decision, its amendments and the replay table.
+  - src/janissary/detection/sqli_computed_pair.py - the code measured, unchanged since b523611.
+  - benchmark/track_a/runs/20261202T235834Z-janissary-r1/ - Amendment 39 run, unchanged.
 
 
 ## Repeatability (Stage 1)

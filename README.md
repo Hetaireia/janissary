@@ -77,7 +77,7 @@ The full record carries the exact request and response, so the finding can be re
 
 ## Benchmark
 
-OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `075fb16` (the ADR-054 code; nothing else changed): 2,740 cases, 51 minutes, native Windows under Python 3.14.7, runner exit 0.
+OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `98adb22` (the `075fb16` code plus the SQL computed-pair proof of ADR-056; every finding of that run is unchanged): 2,740 cases, 76 minutes, native Windows under Python 3.14.7, runner exit 0.
 
 <table align="center" width="100%">
 <tr>
@@ -96,12 +96,12 @@ OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicab
 | Previous run, `efa7bea` (Amendment 38), DAST-applicable | 1,066 | 0 | 90 | | 1.000 | 0.922 | 0.959 |
 
 > [!NOTE]
-> **Attribution.** Against the previous run (`efa7bea`, Amendment 38, F1 0.959) 17 path-traversal true positives are gained and none is lost, all from the new path-echo versus empty-body signal (ADR-054) on pages that print the path they open and return nothing for a missing file; none is on a non-vulnerable case. The request-path assertion (ADR-053) found 0 of 132,367 requests altered, and the 34 extra requests are the confirmations of those 17 findings. The static-asset check (ADR-052) still did not run, because the benchmark container serves none of the public files it looks for. The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 are carried over. This fits the benchmark servlets and is not a general capability jump: 32 write sinks that only print the path they were given cannot be separated by response alone, and 14 header-only cases are not sent.<br>
+> **Attribution.** Against the previous run (`efa7bea`, Amendment 38, F1 0.959) 17 path-traversal true positives are gained and none is lost, all from the new path-echo versus empty-body signal (ADR-054) on pages that print the path they open and return nothing for a missing file; none is on a non-vulnerable case. The request-path assertion (ADR-053) found 0 of 135,061 requests altered (0 of 132,367 in the earlier `075fb16` run, whose 34 extra requests over Amendment 38 are the confirmations of those 17 findings; the 2,694 more here are the computed-pair probes). The static-asset check (ADR-052) still did not run, because the benchmark container serves none of the public files it looks for. The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 are carried over. This fits the benchmark servlets and is not a general capability jump: 32 write sinks that only print the path they were given cannot be separated by response alone, and 14 header-only cases are not sent.<br>
 > **Repeatability.** On 2026-11-30 three complete runs at `e61afd5` gave identical TP / FP / FN (1,022 / 0 / 134). The `efa7bea` and `075fb16` runs are two runs at different commits on one host and agree on every finding except the 17 the new signal adds, which is a consistency check, not a repeatability measurement.<br>
 > **Scope.** FP 0 and wrong_family 0 on this corpus. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.<br>
-> **Not in these figures.** The SQL computed-pair proof (ADR-056) landed after this run. It adds a marker to a finding's detail and changes no verdict, so the counts above are expected to hold; its own Track A run is pending and nothing is claimed for it yet.
+> **Computed-pair proof.** In this run 401 of 623 SQL findings, in 122 of the 272 cases that have one, carry the `[sqli proof=computed_pair]` marker (ADR-056). It adds no true positive and changes no verdict, and no non-vulnerable case carries it. The other cases are pages that answer the same whatever the condition says, or reject every wrapper, so a response cannot show the proof.
 
-Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 39.
+Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 40.
 
 <a id="architecture"></a>
 
@@ -185,7 +185,7 @@ Governing law is Victoria, Australia. IDOR stays in the Apache-2.0 core, not beh
 
 - **Path traversal recall is 0.541** (72 of 133), up from 0.414 at Amendment 38, 0.331 at Amendment 30 and 0.075 at baseline; the not-found divergence signal (ADR-038) added 11 and the path-echo versus empty-body signal (ADR-054) added 17. Most remaining misses are target-capped: the responses do not expose the existence signal the oracle reads, so those cases are undetectable by it rather than unimplemented. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-036), are in the code; on Track A they add no detection the existence oracle does not already make (Amendments 31 and 32).
 - **The depth-convergence oracle needs a stable baseline.** Since ADR-040 it fires only when the page answers identical requests identically, which fixed its false alarm on pages that print a changing number (Amendment 32). On an endpoint whose baseline varies it stays silent. On Track A it adds no path-traversal detection the not-found signal does not already make; if that is still true at the first M89 corpus measurement or on 31 March 2027, it is removed.
-- **The computed-pair proof marks only pages that evaluate the arithmetic.** A page that reports an error for injected arithmetic, or returns the same page for every spelling, gets no marker, and the missing marker does not demote a finding. The marker is evidence that the injected expression was evaluated; it is not a false-alarm rate, and none is claimed.
+- **The computed-pair proof marks only pages whose answer depends on the condition.** In the run it marked 122 of 272 cases, including all 95 whose page prints the rows. A page that answers the same whatever the condition says (a write, a constant page), or that rejects every wrapper with a server error, gets no marker, and the missing marker does not demote a finding. The marker is evidence that the injected expression was evaluated; it is not a false-alarm rate, and none is claimed.
 - **Precision scope, repeatability and attribution** are stated in the note under [Benchmark](#benchmark).
 
 ---
