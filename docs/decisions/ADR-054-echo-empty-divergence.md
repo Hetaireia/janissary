@@ -67,6 +67,10 @@ Two changes to the design above, both found while writing the tests and neither 
 
 Tests added for both: a page blank at baseline can trigger; a length-limited page stays silent.
 
+## Measurement (2026-12-03)
+
+Track A at 075fb16 (BENCHMARK.md, Amendment 39; run 20261202T235834Z-janissary-r1): 17 findings gained, none lost, none on a non-vulnerable case. DAST-applicable TP 1083, FP 0, FN 73, F1 0.967 (from 1066 / 0 / 90 / 0.959); wrong_family 0; every other category identical. The 17 gained findings are exactly the 17 cases of the two empty-body shapes (6 in pathtraver-00, 5 in pathtraver-01, 3 in pathtraver-02, 3 in pathtraver-03), so the upper bound of the prediction was reached and each case passed both confirmations. The request-path assertion counted 34 more requests than in the previous run, the two confirmations per finding. The run took 51.1 minutes against 49.3 and 47.2 in the two previous runs; one run cannot attribute that difference. Still open: a real-world false-positive rate, a page keyed by path text that is not the file system, the 32 reflecting write sinks and the 14 header-only cases.
+
 ## Alternatives considered
 
 - **Fire on the trigger alone.** Cheaper, but a page that blanks for unknown input would be reported. The confirmations cost two requests only when the trigger holds.

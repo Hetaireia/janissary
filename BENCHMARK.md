@@ -32,17 +32,20 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> **Current headline (harness efa7bea, janissary 7.11.8, Amendment 38,
-> 2026-12-03):** DAST-applicable F1 **0.959** (TP 1066, FP 0, FN 90,
-> TN 1102; P 1.000, R 0.922); full-corpus F1 **0.859** (TP 1066, FP 0,
-> FN 349, TN 1325); supported-classes F1 **0.994**. Single complete
+> **Current headline (harness 075fb16, janissary 7.11.8, Amendment 39,
+> 2026-12-03):** DAST-applicable F1 **0.967** (TP 1083, FP 0, FN 73,
+> TN 1102; P 1.000, R 0.937); full-corpus F1 **0.867** (TP 1083, FP 0,
+> FN 332, TN 1325); supported-classes F1 **0.994**. Single complete
 > corpus run, baseline-only, native Windows, runner exit 0.
-> wrong_family 0. Every finding is identical to Amendment 37. The new
-> request-path assertion (ADR-053) checked 132,333 requests and found
-> none altered. Source run:
-> `benchmark/track_a/runs/20261202T142454Z-janissary-r1` (committed).
+> wrong_family 0. 17 path-traversal true positives are gained against
+> Amendment 38 and none is lost: the path-echo versus empty-body signal
+> (ADR-054). Source run:
+> `benchmark/track_a/runs/20261202T235834Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 38 (harness efa7bea, v7.11.8, 2026-12-03): DAST-applicable
+> F1 0.959 (TP 1066, FP 0, FN 90), wrong_family 0; source run
+> `benchmark/track_a/runs/20261202T142454Z-janissary-r1` (committed).
 > Amendment 37 (harness d270540, v7.11.8, 2026-12-03): DAST-applicable
 > F1 0.959 (TP 1066, FP 0, FN 90), wrong_family 0; source run
 > `benchmark/track_a/runs/20261202T125557Z-janissary-r1` (committed).
@@ -72,7 +75,7 @@
 > `benchmark/track_a/runs/20261112T180530Z-janissary-r1` (committed).
 >
 > **Gate status.** The pre-registration gate is `--min-f1 0.92`. The
-> current headline clears it (F1 0.959), as did Amendments 37 (0.959), 36 (0.959), 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
+> current headline clears it (F1 0.967), as did Amendments 38 (0.959), 37 (0.959), 36 (0.959), 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
 > 30 (0.938) and 29 (0.922). The v7.11.0
 > baseline (0.913) and the historical v7.3.0 baseline (0.903 mean, three
 > runs) did not; both versions required the recovery protocol to clear
@@ -2813,6 +2816,52 @@ Files referenced:
   - docs/decisions/ADR-053-emitted-path-assertion.md - the decision, its prediction and its measurement.
   - tests/unit/test_wire_assertion.py and tests/integration/test_scanner_wire_assertion.py - the tests of the change.
   - benchmark/track_a/runs/20261202T125557Z-janissary-r1/ - Amendment 37 run, unchanged.
+
+### Amendment 39 -- 2026-12-03 -- Path-echo versus empty-body existence signal (ADR-054); DAST-applicable F1 0.967; wrong_family 0
+
+One Track A run at harness commit 075fb16, which contains ADR-054: a third signal of the path-traversal existence oracle, evaluated only when the phrase and not-found signals are silent. The existing-path response must contain its payload and the missing-path response must be empty, at the same status and content type, with a stable baseline; two confirmation requests then run (a second spelling of the existing path that must echo, a random missing name of the same length that must be empty). 075fb16 is the code commit itself; the run script checked that HEAD was origin/main and contained it, that nothing under src, tests, benchmark or pyproject.toml differed from it, and that the tree was clean.
+
+Environment:
+  - Host: the same native Windows machine as Amendments 33 to 38, Python 3.14.7. Host and Python are unchanged; the commit is the only change.
+  - Tool: janissary 7.11.8 from the repository checkout at 075fb16, run as the venv Python module (tools.env, JANISSARY_USE_MODULE=1)
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, a fresh container started for the run (the previous container was removed first). The readiness check was HTTP 200 on the ldapi probe and port 10389 open.
+  - Harness commit: 075fb16
+  - Scorer: benchmark/track_a/score_dast_aware.py, the same file that scored Amendments 30 to 38
+
+Launch command, from the repository root (the default tools.env next to the runner):
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv
+
+Result on benchmark/track_a/runs/20261202T235834Z-janissary-r1 (51.1 minutes, started 23:58:34 UTC on 2026-12-02, finished 00:49:41 UTC on 2026-12-03, runner exit code 0):
+
+  DAST-APPLICABLE   TP 1083  FP 0  FN  73  TN 1102  P 1.000  R 0.937  F1 0.967
+  FULL CORPUS       TP 1083  FP 0  FN 332  TN 1325  P 1.000  R 0.765  F1 0.867
+  SUPPORTED-CLASSES TP 1011  FP 0  FN  12  TN  967  P 1.000  R 0.988  F1 0.994
+
+  Findings 2,182 (2,165 in Amendment 38). out_of_scope 738. wrong_family 0. orphan 0. The runner reported 28 safe-case aborts (rc 2, expected, not failures), as in earlier runs.
+
+Against Amendment 38: a comparison of the (case, finding type) pairs of the two runs gives 2,165 and 2,182, 17 gained, 0 lost. All 17 are `pathtraver_existence_oracle` on vulnerable cases (pathtraver-00: BenchmarkTest00045, 00133, 00363, 00455, 00456, 00529; pathtraver-01: 00953, 00956, 01496, 01498, 01645; pathtraver-02: 02032, 02034, 02304; pathtraver-03: 02561, 02562, 02565). Existence-oracle pairs went from 55 to 72. No pair was gained on a non-vulnerable case. Every other category is identical in TP, FP and FN. Path traversal by category (TP / FN): pathtraver-00 22 / 24, pathtraver-01 25 / 15, pathtraver-02 18 / 18, pathtraver-03 7 / 4; 72 of 133 vulnerable cases are now found (55 before).
+
+ADR-054 predicted, before the run, at most 17 findings gained, all on the 17 cases of the two empty-body shapes, none on a non-vulnerable case, FP 0 and wrong_family 0. All of that held, and the upper bound (TP 1083, FN 73, F1 about 0.967) was reached exactly: every one of the 17 passed both confirmations on this target.
+
+Cost: the request-path assertion of ADR-053 counted 132,367 requests checked against 132,333 in Amendment 38. The difference of 34 is the two confirmation requests for each of the 17 findings, and only those are sent after a trigger. The run took 51.1 minutes against 49.3 in Amendment 38 and 47.2 in Amendment 37; one run cannot attribute that difference to the change, and 34 requests cannot account for it.
+
+Reported as: a measured gain on the cases the signal was built for. It is a response-shape rule that fits how these benchmark servlets print the path they open; this is not a general capability jump, and the benchmark does not say how often real applications look like this.
+
+Does not claim:
+  - A real-world false-positive rate. The oracle fires on a page that prints the path it was given for an existing file and returns nothing for a missing one. The two confirmations rule out a page that echoes only one fixed payload, a page that blanks traversal-looking input and a length limit, but a page keyed by path text that is not the file system would pass, and the finding reports that observation, not proof of file system access. The M89 negative corpus targets the false-positive rate.
+  - That the remaining path-traversal false negatives are all reachable by response alone. 32 write sinks print only the path they were given; their two probe bodies differ by exactly the added suffix length, so no response-only check can separate an existing from a missing file there. 14 header-only cases are not sent by any scanner mode.
+  - Repeatability. One run at 075fb16.
+
+Supersedes:
+  - Amendment 38 as the current headline. Amendment 38 remains the historical record at efa7bea.
+  - The README description and figures of the efa7bea run.
+
+Files referenced:
+  - benchmark/track_a/runs/20261202T235834Z-janissary-r1/ - this run, committed (manifest, findings, case_attempts, case_records, recording_summary, recording_status, skipped, timeouts), as for Amendment 38. The per-case status files are in the untracked case_raw directory and are not committed.
+  - docs/decisions/ADR-054-echo-empty-divergence.md - the decision, its prediction, its amendment and its measurement.
+  - src/janissary/detection/pathtraver_echo_empty_oracle.py, tests/unit/test_pathtraver_echo_empty_oracle.py and tests/integration/test_scanner_echo_empty.py - the code and tests of the change.
+  - benchmark/track_a/runs/20261202T142454Z-janissary-r1/ - Amendment 38 run, unchanged.
 
 
 ## Repeatability (Stage 1)

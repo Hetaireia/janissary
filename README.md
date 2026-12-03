@@ -7,7 +7,7 @@
 <p align="center">
 <a href="https://pypi.org/project/janissary/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/janissary?style=flat-square&label=PyPI&color=4B5057&labelColor=0B0B0F"></a>
 <a href="https://github.com/Hetaireia/janissary/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Hetaireia/janissary/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0B0B0F"></a>
-<img alt="OWASP F1 0.959" src="https://img.shields.io/badge/OWASP_F1-0.959-D4AF37?style=flat-square&labelColor=0B0B0F">
+<img alt="OWASP F1 0.967" src="https://img.shields.io/badge/OWASP_F1-0.967-D4AF37?style=flat-square&labelColor=0B0B0F">
 <img alt="Precision 1.000" src="https://img.shields.io/badge/precision-1.000-12141A?style=flat-square&labelColor=0B0B0F">
 <img alt="Licence Apache-2.0 core" src="https://img.shields.io/badge/licence-Apache--2.0_core-12141A?style=flat-square&labelColor=0B0B0F">
 </p>
@@ -25,7 +25,7 @@
 
 - **Baseline-gated detection.** Thirteen oracle functions, each compared against a baseline or a paired control probe. Nothing emits from a single response.
 - **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream, never dropped and never promoted. Both carry an evidence grade from P1 to P4.
-- **Measured, with the limits stated.** Precision 1.000 and F1 0.959 on the OWASP Benchmark, alongside what those figures do not show.
+- **Measured, with the limits stated.** Precision 1.000 and F1 0.967 on the OWASP Benchmark, alongside what those figures do not show.
 
 <a id="quickstart"></a>
 
@@ -77,30 +77,30 @@ The full record carries the exact request and response, so the finding can be re
 
 ## Benchmark
 
-OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `efa7bea` (the ADR-053 code; nothing else changed): 2,740 cases, 49 minutes, native Windows under Python 3.14.7, runner exit 0.
+OWASP Benchmark at `20cbf3d`: 2,740 test cases, of which 2,258 are DAST-applicable and 1,156 of those vulnerable. One run at harness commit `075fb16` (the ADR-054 code; nothing else changed): 2,740 cases, 51 minutes, native Windows under Python 3.14.7, runner exit 0.
 
 <table align="center" width="100%">
 <tr>
-<td align="center" width="25%"><h2><b>0.959</b></h2><sub>F1 · DAST-APPLICABLE</sub></td>
+<td align="center" width="25%"><h2><b>0.967</b></h2><sub>F1 · DAST-APPLICABLE</sub></td>
 <td align="center" width="25%"><h2><b>1.000</b></h2><sub>PRECISION</sub></td>
-<td align="center" width="25%"><h2><b>0.922</b></h2><sub>RECALL</sub></td>
-<td align="center" width="25%"><h2><b>1,066 / 0</b></h2><sub>TP / FP</sub></td>
+<td align="center" width="25%"><h2><b>0.937</b></h2><sub>RECALL</sub></td>
+<td align="center" width="25%"><h2><b>1,083 / 0</b></h2><sub>TP / FP</sub></td>
 </tr>
 </table>
 
 | Scope | TP | FP | FN | TN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| DAST-applicable | 1,066 | 0 | 90 | | 1.000 | 0.922 | **0.959** |
-| Full corpus | 1,066 | 0 | 349 | 1,325 | 1.000 | 0.753 | 0.859 |
+| DAST-applicable | 1,083 | 0 | 73 | | 1.000 | 0.937 | **0.967** |
+| Full corpus | 1,083 | 0 | 332 | 1,325 | 1.000 | 0.765 | 0.867 |
 | Supported classes (excludes path traversal) | 1,011 | 0 | 12 | 967 | 1.000 | 0.988 | 0.994 |
-| Previous run, `d270540` (Amendment 37), DAST-applicable | 1,066 | 0 | 90 | | 1.000 | 0.922 | 0.959 |
+| Previous run, `efa7bea` (Amendment 38), DAST-applicable | 1,066 | 0 | 90 | | 1.000 | 0.922 | 0.959 |
 
 > [!NOTE]
-> **Attribution.** Every finding is identical to the previous run (`d270540`, Amendment 37, F1 0.959). The new request-path assertion (ADR-053) checked 132,333 requests and found none altered, as it must on this corpus, where no payload travels in a URL path; this run is a guard check and shows no gain. The static-asset check for path traversal (ADR-052) still did not run, because the benchmark container serves none of the public files it looks for. The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 are carried over. This fits the benchmark servlets and is not a general capability jump.<br>
-> **Repeatability.** On 2026-11-30 three complete runs at `e61afd5` gave identical TP / FP / FN (1,022 / 0 / 134). The `d270540` and `efa7bea` runs are two runs at different commits on one host and agree on every finding, which is a consistency check, not a repeatability measurement.<br>
+> **Attribution.** Against the previous run (`efa7bea`, Amendment 38, F1 0.959) 17 path-traversal true positives are gained and none is lost, all from the new path-echo versus empty-body signal (ADR-054) on pages that print the path they open and return nothing for a missing file; none is on a non-vulnerable case. The request-path assertion (ADR-053) found 0 of 132,367 requests altered, and the 34 extra requests are the confirmations of those 17 findings. The static-asset check (ADR-052) still did not run, because the benchmark container serves none of the public files it looks for. The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 are carried over. This fits the benchmark servlets and is not a general capability jump: 32 write sinks that only print the path they were given cannot be separated by response alone, and 14 header-only cases are not sent.<br>
+> **Repeatability.** On 2026-11-30 three complete runs at `e61afd5` gave identical TP / FP / FN (1,022 / 0 / 134). The `efa7bea` and `075fb16` runs are two runs at different commits on one host and agree on every finding except the 17 the new signal adds, which is a consistency check, not a repeatability measurement.<br>
 > **Scope.** FP 0 and wrong_family 0 on this corpus. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
 
-Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 38.
+Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 39.
 
 <a id="architecture"></a>
 
