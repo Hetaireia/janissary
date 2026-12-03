@@ -283,7 +283,7 @@ Refs: D-58; src/janissary/engine/scanner.py (the nonces in Scanner.__init__)
 
 ### BL-39 -- Computed-proof payloads beyond command injection (D-59)
 
-Status: [Era: 2027 gateway (modern; also usable today)] Candidate (Tier 1, not queued), minted 2026-12-02. ADR before code (rule 4). SQL class: ADR-056 Accepted 2026-12-03 and implemented as queue item 20 (a computed-pair confirmer, annotation only, no stated false-alarm probability; Done 2026-12-03 as queue item 20, BENCHMARK.md Amendment 40: the marker is on 401 of 623 SQL findings, scores unchanged); template class: ADR-058 Accepted 2026-12-03 and implemented as queue item 21 (a computed-echo probe, which is itself the signal because no template detector existed; code in, waiting for its Track A run).
+Status: [Era: 2027 gateway (modern; also usable today)] Candidate (Tier 1, not queued), minted 2026-12-02. ADR before code (rule 4). SQL class: ADR-056 Accepted 2026-12-03 and implemented as queue item 20 (a computed-pair confirmer, annotation only, no stated false-alarm probability; Done 2026-12-03 as queue item 20, BENCHMARK.md Amendment 40: the marker is on 401 of 623 SQL findings, scores unchanged); template class: ADR-058 Accepted 2026-12-03 and implemented as queue item 21 (a computed-echo probe, which is itself the signal because no template detector existed; Done 2026-12-03 as queue item 21, BENCHMARK.md Amendment 41: no ssti finding on Track A, scores unchanged, 7,344 extra requests).
 
 Gap: ADR-050 proves execution with a per-scan product that the payload text does not contain. SQL injection and template injection have no such proof; their confirmers rest on error text, differentials and reflection.
 
