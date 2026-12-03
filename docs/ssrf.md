@@ -32,7 +32,7 @@ Flags on `scan`:
 - `--interactsh` - use an Interactsh server instead of `--collaborator` (the two are mutually exclusive); `--interactsh-server` and `--interactsh-token` select a self-hosted one.
 - `--ssrf-timeout N` - outer wait for collaborator hits (default 10s).
 - `--ssrf-redirector URL` - a redirector you host, so the target is also asked to follow a redirect to the collaborator (ADR-029).
-- `--ssrf-headers` - also test request headers as SSRF sinks (below).
+- `--ssrf-headers` / `--no-ssrf-headers` - test request headers as SSRF sinks (below). On by default whenever a collaborator is set.
 
 ### Example
 ```bash
@@ -41,9 +41,9 @@ janissary scan -u "https://target.example/api/fetch?url=https://example.com" -p 
 
 ### Request headers (`--ssrf-headers`)
 
-Some servers build a URL or run a lookup from a request header the application never presents as an input. With `--ssrf-headers` and a collaborator, `scan` sends one extra request per header in a fixed set of ten, each carrying a unique collaborator host: `X-Forwarded-Host`, `X-Forwarded-Server`, `X-Forwarded-For`, `X-Real-IP`, `True-Client-IP`, `Forwarded`, `Referer`, `Origin`, `X-Original-URL` and `X-Rewrite-URL`. It runs once per scan, not once per parameter, so it adds ten requests and one poll cycle.
+Some servers build a URL or run a lookup from a request header the application never presents as an input. With a collaborator, `scan` sends one extra request per header in a fixed set of ten, each carrying a unique collaborator host: `X-Forwarded-Host`, `X-Forwarded-Server`, `X-Forwarded-For`, `X-Real-IP`, `True-Client-IP`, `Forwarded`, `Referer`, `Origin`, `X-Original-URL` and `X-Rewrite-URL`. It runs once per scan, not once per parameter, so it adds ten requests and one poll cycle.
 
-Results are graded as above, per header. A fetch is a verified critical finding whose parameter is shown as `header:<Name>`; a DNS-only hit is an unproven P4 candidate. A fetch can come from an intermediary such as a proxy or log shipper rather than the application, so the finding says the payload was delivered in a request header. The flag needs `--collaborator` or `--interactsh` and exits 64 without one. It is off by default (ADR-045).
+Results are graded as above, per header. A fetch is a verified critical finding whose parameter is shown as `header:<Name>`; a DNS-only hit is an unproven P4 candidate. A fetch can come from an intermediary such as a proxy or log shipper rather than the application, so the finding says the payload was delivered in a request header. The phase runs whenever `--collaborator` or `--interactsh` is set; `--no-ssrf-headers` turns it off, and naming `--ssrf-headers` without a collaborator exits 64. It was opt-in until the loopback false-positive floor was measured (ADR-045 Amendment 1).
 
 ### Delivery record
 

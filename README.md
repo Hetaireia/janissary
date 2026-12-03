@@ -128,6 +128,7 @@ Thirteen baseline-gated oracle functions plus protocol, identity and recon probe
 | LDAP injection | Paired wildcard probe | verified | shipped |
 | Path traversal | Existence divergence (including a not-found error naming the probe), collapse, convergence on a stable baseline, normalisation; two reflection-guarded | verified | partial, 0.541 recall |
 | Local file inclusion | Content-injection oracle | verified | shipped |
+| Template injection | Per-scan product printed through five template delimiters, confirmed with a second pair; a page that evaluates bare arithmetic is left alone | verified (P1) | implemented, Track A run pending |
 | SSRF | Out-of-band collaborator, response-body oracle | verified (P1) on an HTTP callback; DNS-only is a candidate | shipped |
 | Weak randomness | RNG class leaked into the response | verified | shipped |
 | Trust boundary | Marker echoed into a session sink | verified | shipped |

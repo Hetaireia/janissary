@@ -273,7 +273,7 @@ Refs: D-57; ADR-040; ADR-036; docs/decisions/ADR-040-convergence-baseline-stabil
 
 ### BL-38 -- Run-level determinism record (D-58)
 
-Status: [Era: 2026 (current, ready now)] Candidate (Tier 2, not queued), minted 2026-12-02. Modest value.
+Status: [Era: 2026 (current, ready now)] Done 2026-12-03 (Tier 2, minted 2026-12-02): `engine/scan_random.py` draws every per-scan value by name, `scan_randomness.json` records them beside the case records and `--seed` fixes them. The collaborator ids and the admin-probe control path stay unseeded. Modest value.
 
 Gap: the scanner draws its own randomness per scan (the traversal nonce, the trustbound nonce, the command-injection factors) and nothing records it, so a run cannot replay the same payloads. Server-side randomness (a page that prints a random number) cannot be seeded by the scanner, so a replay still differs on those pages: the Amendment 35 chance match is not removed by this item.
 
@@ -283,7 +283,7 @@ Refs: D-58; src/janissary/engine/scanner.py (the nonces in Scanner.__init__)
 
 ### BL-39 -- Computed-proof payloads beyond command injection (D-59)
 
-Status: [Era: 2027 gateway (modern; also usable today)] Candidate (Tier 1, not queued), minted 2026-12-02. ADR before code (rule 4). SQL class: ADR-056 Accepted 2026-12-03 and implemented as queue item 20 (a computed-pair confirmer, annotation only, no stated false-alarm probability; Done 2026-12-03 as queue item 20, BENCHMARK.md Amendment 40: the marker is on 401 of 623 SQL findings, scores unchanged); template class: ADR still to be written.
+Status: [Era: 2027 gateway (modern; also usable today)] Candidate (Tier 1, not queued), minted 2026-12-02. ADR before code (rule 4). SQL class: ADR-056 Accepted 2026-12-03 and implemented as queue item 20 (a computed-pair confirmer, annotation only, no stated false-alarm probability; Done 2026-12-03 as queue item 20, BENCHMARK.md Amendment 40: the marker is on 401 of 623 SQL findings, scores unchanged); template class: ADR-058 Accepted 2026-12-03 and implemented as queue item 21 (a computed-echo probe, which is itself the signal because no template detector existed; code in, waiting for its Track A run).
 
 Gap: ADR-050 proves execution with a per-scan product that the payload text does not contain. SQL injection and template injection have no such proof; their confirmers rest on error text, differentials and reflection.
 
@@ -293,7 +293,7 @@ Refs: D-59; ADR-050; ADR-056; docs/decisions/ADR-050-cmdi-computed-echo-payload.
 
 ### BL-40 -- Baseline-distance diagnostic (D-60)
 
-Status: [Era: 2026 (diagnostic only)] Candidate (Tier 2, not queued), minted 2026-12-02. Diagnostic only.
+Status: [Era: 2026 (diagnostic only)] Done 2026-12-03 (Tier 2, minted 2026-12-02): `engine/baseline_distance.py` writes `baseline_distance.json` beside the case records, with three distances per baseline (Jaccard of word 3-shingles, zlib compression distance, SimHash Hamming) as min, median, mean and max over all pairs; no decision reads it. A threshold stays a separate ADR.
 
 Gap: ADR-040 and ADR-051 use exact equality of the normalised hash, so a page whose baseline varies in any way is silent for those oracles. A distance with a spread-based threshold would return recall there, but it needs a constant, which ADR-001 treats as tuning on the benchmark.
 
@@ -313,7 +313,7 @@ Refs: D-61; D-59; BL-39; BL-34
 
 ### BL-42 -- Real-application positive corpus (D-62)
 
-Status: [Era: 2026 (current, ready now)] Candidate (Tier 1, not queued), minted 2026-12-02. Highly valuable: it measures recall off the benchmark.
+Status: [Era: 2026 (current, ready now)] Defined 2026-12-03, not run (Tier 1, minted 2026-12-02). Highly valuable: it measures recall off the benchmark. `benchmark/real_apps/slices.json` names Langflow (CVE-2026-33497, read from the GitLab advisory database) and the WordPress Shield Security plugin (CVE-2023-6989, read from the vendor blog) with a recall floor and a false-candidate ceiling written before any run. Ollama CVE-2024-37032 is excluded for recall (the traversal is in a manifest a registry supplies, out of reach of a request value) and Apache Camel is excluded (a library, no HTTP surface). Image tags are unverified; the first run needs Docker.
 
 Gap: Track A is synthetic Java servlets, so recall on real applications, on path values carried in JSON bodies and API fields, and on non-Java stacks is unmeasured. A public vendor list for October 2026 names path-traversal detections for IBM WebSphere, Langflow, Ollama, Apache Camel and several WordPress plugins, which shows where real traversal currently sits.
 
@@ -323,7 +323,7 @@ Refs: D-62; M89; BL-35; benchmark/track_a/
 
 ### BL-43 -- PHP-aware local-file-inclusion confirmers and bypass families (D-63)
 
-Status: [Era: 2026 (current, ready now)] Candidate (Tier 1, not queued), minted 2026-12-02. ADR before code (rule 4). Extends BL-6 (D-29).
+Status: [Era: 2026 (current, ready now)] Partly done 2026-12-03 (Tier 1, minted 2026-12-02). ADR-059 Accepted; the `php://filter` source-disclosure proof is `detection/lfi_php_source.py` with 18 tests and is not wired into the traversal chain, because Track A has no PHP target to measure it. The bypass matrix and the `file.php` differential stay open. Extends BL-6 (D-29).
 
 Gap: the traversal chain assumes a Java-style read of a host file. Real local-file-inclusion findings are mostly PHP, and the chain has no payload or confirmer for PHP stream wrappers or for validators that strip or prefix-check.
 

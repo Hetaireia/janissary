@@ -77,3 +77,15 @@ SVG, WebSocket and CRLF parameter sinks stay under D-36 and need their own ADRs.
 - Run the phase per parameter. Rejected: the sink does not depend on a parameter, so it would multiply requests by the parameter count for no new coverage.
 - Default on. Rejected until the floor is measured (D6).
 - Take all of D-36 in one ADR. Rejected: SVG, WebSocket and CRLF each need their own delivery path and oracle, and bundling them would delay the part that needs no new infrastructure.
+
+## Amendment 1 (2026-12-03): the header phase is on whenever a collaborator is set
+
+D6 kept the phase off until the false-positive floor had been measured, and Alternatives considered rejected "default on" for the same reason. The floor has been measured (`benchmark/fp_floor/ssrf_header_sinks/`, `tests/integration/test_fp_floor_ssrf_header_sinks.py`): the fetcher gives one verified finding, the resolver gives one unproven candidate, the reflector (which prints the collaborator host into its body) and the inert backend give nothing, three runs in a row each.
+
+**Decision.** `--ssrf-headers` and `--no-ssrf-headers` are a pair; the flag is unset by default. Unset means on whenever `--collaborator` or `--interactsh` is set, and off otherwise. `--no-ssrf-headers` turns it off. `--ssrf-headers` named without a collaborator still exits 64. The `Scanner` constructor keeps `ssrf_headers=False` as its default, so a caller that builds a scanner directly is unchanged; the command-line layer decides.
+
+**Why this is safe to flip.** The phase already needs a collaborator, so no scan without one changes. With one it adds ten requests and one poll cycle per scan, a cost the operator accepted by supplying a collaborator. The floor shows no false positive on the two backends that do not fetch, and a DNS-only hit stays an unproven P4 candidate (ADR-034). SSRF is outside Track A scoring, so Track A is unaffected.
+
+**What does not change.** The header set, the classification, the finding identity and the detail text that says the payload travelled in a request header (D5). A fetch by an intermediary in front of the application is still reported as a header-delivered fetch, not an application fetch.
+
+**Cost to a user who does not want it.** One flag, `--no-ssrf-headers`.
