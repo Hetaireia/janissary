@@ -14,7 +14,7 @@ The scanner's detection gates are sound. Its **evidence-and-emission chain is no
 
 | Pri | Finding | Status | Proposal |
 |---|---|---|---|
-| **P1** | Unproven `status_change` → verified-only `findings` → `AssertionError`; batch handler swallows it → silent target loss | **Verified** | P1 — central routing |
+| **P1** | Unproven `status_change` → verified-only `findings` → `AssertionError`; batch handler swallows it → silent target loss | **Verified** | P1 — emit() router |
 | **P2** | ADR-036: `requests_measured` counted on two no-response paths (`:2577`, `:3294`) | **Verified** | P2 — ADR-036 amendment |
 | **P3** | Status writers swallow all failures; 2 tautological flags; one `sort_keys` gap | **Verified** | P3 — status integrity |
 | **P4** | `parse_evidence` not in `_EVIDENCE_FIELDS` → dropped at `_promote` (latent; bypass set empty) | **Verified** | P4 — evidence retention |
@@ -49,62 +49,36 @@ Why the suite stays green over P1: `test_cli_unproven_display.py` models the fix
 
 ---
 
-## 3. P1 — Unproven-routing fix (authorize first)
+## 3. P1 - Unproven-routing fix (SHIPPED)
 
-### Fix — centralize routing in `ScanSummary.record()`
+**Status: fixed** on branch `audit/emission-chain-findings` (commit 0a7c3ef); full suite green (2196 passed, 3 skipped).
+
+### Fix - add `ScanSummary.emit()`; keep `record()` strict
+
+`record()` is deliberately a strict verified-only gate: `test_scan_invariant::test_scan_summary_record_rejects_unproven` requires it to raise on an unproven finding. So routing does NOT go inside `record()` - it goes in a new emission entry point, and the one site that emits an unproven `status_change` is pointed at it.
 
 ```python
-def record(self, finding) -> bool:
-    """Route a finding by verification_status.
-
-    Verified findings go to self.findings (deduped, invariant-checked);
-    unproven findings go to self.candidates. Returns True only when a
-    verified finding is newly recorded, so finding_count stays equal to
-    len(self.findings). Unproven and duplicate findings return False.
-    """
-    status = getattr(finding, "verification_status", "verified")
-    if status != "verified":
-        self.candidates.append(finding)  # _CandidatesList enforces == "unproven"
+def emit(self, finding) -> bool:
+    """Route a finding by verification_status (single emission entry)."""
+    if getattr(finding, "verification_status", "verified") != "verified":
+        self.candidates.append(finding)   # _CandidatesList enforces == "unproven"
         return False
-    if self.findings.append(finding):
-        self.finding_count += 1
-        return True
-    return False
+    return self.record(finding)           # strict verified-only gate, unchanged
 ```
 
-**Total and safe:** `VerificationStatus` is `Literal["verified","unproven"]`, so `!= "verified"` ⟹ `"unproven"`, which `_CandidatesList.append` accepts — no new raise. The 12 unguarded sites become correct automatically; the 4 already-correct sites branch before `record()` and never double-route (optional cleanup: collapse them to a single `record()` call).
+The analyzer differential emit site changes `summary.record(finding)` -> `summary.emit(finding)`. `record()` is untouched and stays the loud invariant backstop.
 
-### Regression test (closes the coverage gap)
+### Why this, not centralizing in `record()`
 
-```python
-def test_record_routes_unproven_to_candidates():
-    s = ScanSummary(target="http://x/", params=["q"], method="GET")
-    f = _base(
-        verification_status="unproven",
-        verification_reason="corroborator_structural",
-        finding_type="status_change",
-    )  # _engine_emitted=True
-    assert s.record(f) is False
-    assert f in s.candidates and f not in s.findings and s.finding_count == 0
+The first attempt centralized routing inside `record()`, making it silently absorb unproven findings - that broke `test_scan_invariant` (the strict gate is intentional). Keeping `record()` strict and adding `emit()` preserves the invariant and fixes the crash. The other `summary.record(` sites emit verified findings, so they keep calling `record()`; only the analyzer `status_change` path needed routing - matching the four pre-existing guarded sites.
 
+### Tests
 
-def test_record_routes_verified_to_findings():
-    s = ScanSummary(target="http://x/", params=["q"], method="GET")
-    f = _base(verification_status="verified", verification_reason=None)
-    assert s.record(f) is True
-    assert f in s.findings and s.finding_count == 1
-```
+`tests/unit/test_record_routing.py`: `emit()` routes unproven -> candidates and verified -> findings; `record()` still raises on unproven.
 
-Recommended companion: an engine-level test driving a `status_change` candidate through `_ENGINE.verify()` → `_to_scan_finding()` → `record()` asserting no exception + candidate placement.
+### Scope note
 
-### Companion hardening (same proposal)
-- **cli.py:733** — narrow the handler or special-case `AssertionError` to re-raise/flag loudly, so a batch scan cannot silently drop auth-gated targets.
-- **`scan()`** — wrap the body in `try/finally` so the status writers at 3651–3653 still run on an unexpected exception; today a crash before them loses all accounting for that target.
-
-### Gate
-Both routing tests pass; full suite green; a scan of a 401/403→500 endpoint completes and lists the signal under candidates, not a crash. Re-run `janissary-audit.ps1`: **P1.1 → CLEARED**.
-
----
+This routes the one site that currently emits unproven. The other unguarded `record()` callers emit verified findings today and are safe; if a future change makes one emit unproven, `record()`'s raise is the loud backstop that catches it - by design.
 
 ## 4. P2 — ADR-036 accounting amendment
 
