@@ -82,7 +82,9 @@ This routes the one site that currently emits unproven. The other unguarded `rec
 
 ## 4. P2 — ADR-036 accounting amendment
 
-ADR-036 is Accepted and implemented; two sites violate its §Decision 1 / §3 ("one-to-one with an observed response").
+**Status: SHIPPED.** `:3294` noexist probe in PR #9; `:2577` preflight (all three phase call-sites) in PR #10. The four sibling dispatch-counting sites (1378/1427/1502/1588) remain and are tracked as P2c (section 8). The spec below records what shipped.
+
+ADR-036 is Accepted and implemented; two sites violated its §Decision 1 / §3 ("one-to-one with an observed response").
 
 **`:3294` (clean one-liner).** The increment sits above the guard:
 
@@ -176,10 +178,13 @@ The gates are fine; the proof channel is thin. Three verified defects and one po
 P1 is shipped (PR #8); P2 (noexist) shipped (PR #9). Remaining work is ordered deliberately: cheap confirmed-defect fixes first (no product decisions, low risk), then the evidence-proof investment that is this audit's central theme ("prove better, not detect better"), then adjacent-class hardening. P = audit defect; E = research-informed enhancement (section 9). Each item is its own branch/PR; none is bundled.
 
 Group 1 - close the confirmed defects (small, isolated, no decisions):
-  1. P2  ADR-036 accounting - noexist probe (:3294)        [SHIPPED - PR #9, branch fix/accounting-noexist-measured]
-         P2b - preflight accounting (:2577 + all three phase call-sites) deferred: routing them
-             through a response-gated counter breaks a monkeypatched test seam; needs test-contract
-             review (test_scanner_aborts_on_preflight_failure + the preflight fakes) before landing.
+  1. P2  ADR-036 accounting                                [SHIPPED]
+         - noexist probe (:3294)                           PR #9
+         - preflight (:2577 + all three phase call-sites)  PR #10
+           ADR-036 §3 governs (measured = observed response); preflight returns
+           (ok, reason, observed) and counts only when observed; recon test corrected
+           (RequestException -> 0).
+         - P2c (queued): the four sibling dispatch-counting sites (1378/1427/1502/1588).
   2. P3  status-writer integrity (swallow / tautological flags / sort_keys)
   3. P4  parse_evidence into _EVIDENCE_FIELDS               (latent; trivial; prevents a future silent drop)
 
@@ -215,28 +220,92 @@ gates it), commit scoped, and re-run janissary-audit.ps1 to watch the relevant r
 The audit tool tracks defects (P-items); E-items are new capabilities and carry no
 DETECTED/CLEARED row until built - they are tracked here, in this roadmap.
 
-## 9. Research-informed enhancements (E1-E6)
+## 9. Research-informed enhancements (E1-E8)
 
 From an external security-research review (Dec 2026). New detection/verification capabilities,
 not defects in the current tree.
 
-### E4 - Blind-write traversal oracle + real-FS proof + DNS-restricted OOB bypass   [keystone]
+### E4 - Write-sink traversal: discovery + write/existence oracle + real-FS proof + DNS-restricted OOB   [keystone, PROPOSED]
+
 Source: "Escalating a Blind Upload to RCE via Path Traversal into Cron and DNS-Restricted
 Callback Bypass" (infosecwriteups).
-- Sink: upload endpoints with a caller-controlled destination-directory field. Probe traversal
-  there (relative, URL-encoded ..%2f, leading slash) - not just query params.
-- Write/existence oracle: a destination resolving onto an existing non-directory object fails
-  directory creation (error / no URL returned); an absent path succeeds (URL returned). A
-  write-only endpoint becomes a file-existence oracle - a concrete confirmer for blind traversal.
-- Real-FS proof: writing beneath /proc is refused by the kernel while /tmp, /etc, /root
-  succeed; the difference proves the path reached the real filesystem (not an app object store),
-  upgrading a finding from unproven to verified. A successful write under /root also fingerprints
-  a root-privileged backend.
-- DNS-restricted OOB bypass: when external DNS egress is blocked but IP egress is not, an
-  IP-pinned callback (curl --resolve host:port:IP, or a Host header to a fixed IP) still
-  confirms. Directly closes the P5.1 DNS-only-OOB provenance gap.
-Net: E4 is the content-proof channel P5 (section 7) was waiting on - a write/existence oracle
-plus a real-FS discriminator.
+
+Baseline and gap. Traversal confirmation today is entirely read-based (check_pathtraver_oracle
+existence probe, the depth-invariant convergence oracle, the notfound / static-asset /
+echo-empty oracles, the reflection guard). There is no write-sink discovery or confirmation
+channel. E4 adds that channel - the content-proof investment P5 (section 7) was waiting on.
+
+Status: PROPOSED, queued behind the current operation. Discovery and each oracle land as
+separate PRs in dependency order; none is authorized for code until this section is reviewed.
+
+Governance invariant: discovery never emits a verified finding by itself. E4a produces only
+unproven candidates. Promotion happens only via E4b/E4c/E4d under the mapping below, and only
+after that step's mandatory negative controls pass.
+
+E4a - Sink discovery.
+- Identify endpoints/parameters that take a caller-controlled destination path or filename
+  (multipart file fields; path / dir / destination / filename parameters) from the OpenAPI
+  specs janissary already ingests and from HTML form parsing.
+- Probe traversal forms there (relative, URL-encoded ..%2f, leading slash, and the E1/E3
+  encodings) - not just query params.
+- Output: CandidateFinding(s) only; no exploitability claim.
+- Acceptance: new sinks emitted as unproven candidates on a fixture app; no verified finding
+  from discovery alone; existing param probing unchanged.
+
+E4b - Write/existence oracle (requires E4a).
+- Endpoint-semantics precondition: the oracle fires only where there is evidence the endpoint
+  actually exercises the relevant destination-creation operation. It MUST NOT infer filesystem
+  existence from generic HTTP success/failure - handlers that overwrite, normalize, reject, or
+  silently redirect destinations do not exhibit the asymmetry and are excluded.
+- Oracle: where the precondition holds, a destination resolving onto an existing non-directory
+  object fails creation (error / no URL) while an absent destination succeeds (URL returned);
+  that asymmetry makes the write endpoint a file-existence oracle - the same differential shape
+  as check_pathtraver_oracle, keyed on write-success vs write-failure.
+- Mandatory negative controls (all required before promotion): baseline write, existing-object
+  control, absent-object control, nonce-suffixed control, and repeatability. Only the asymmetry
+  across controls fires the oracle; never a single response.
+- Acceptance: on a fixture app with a dir-creating handler, the oracle verifies the asymmetry
+  with all controls passing; on overwrite/normalize/reject/redirect handlers it abstains; the
+  result is repeatable.
+
+E4c - Real-filesystem discrimination (requires E4b).
+- Corrected standard: the distinction to prove is real-filesystem write vs application-level
+  storage, NOT writable-vs-unwritable path classes. /proc-vs-/tmp,/etc,/root is rejected as a
+  discriminator: /tmp being writable does not prove a host (vs container or app-managed)
+  filesystem, and /etc,/root behavior depends on process identity, permissions, capabilities,
+  mount namespace, and container configuration. A /root write does not prove a root backend.
+- Proof method: a controlled, disposable filesystem fixture with an independently observable
+  result (out-of-band observation of the written artifact on the real filesystem), so the
+  real-FS claim rests on an independent signal, not a path-class heuristic.
+- Privileged-path fingerprinting is kept OUT of the default confirmation path.
+- Acceptance: a real-FS write is confirmed only via the independent fixture observation;
+  removing that observation downgrades to unproven; no privileged-path inference in the default
+  path.
+
+E4d - DNS-restricted OOB bypass (separate collaborator integration + provenance review; largely
+independent of E4b/E4c).
+- When external DNS egress is blocked but IP egress is not, confirm via an IP-pinned callback
+  (curl --resolve host:port:IP, or a Host header to a fixed IP) instead of a DNS-resolved
+  hostname. Also closes the P5.1 DNS-only-OOB provenance gap.
+- Promotion is governed by the existing OOB verification contract; provenance is reviewed
+  before this lands.
+- Acceptance: an IP-pinned callback confirms OOB where DNS egress is blocked, under the existing
+  OOB provenance rules; no verified path outside that contract.
+
+M75 verification mapping (separates proving endpoint behavior from proving security impact):
+
+| Evidence | Classification |
+|---|---|
+| Sink discovered, no confirmation | candidate / unproven |
+| Repeatable write/existence asymmetry with valid controls | verified write/existence behavior |
+| Independently established real-filesystem write | verified real-FS traversal |
+| Successful write without real-FS or OOB proof | candidate / unproven |
+| DNS-restricted OOB callback with validated provenance | verified, only under the existing OOB verification contract |
+
+Dependency order: E4a -> E4b -> E4c (the stronger filesystem claim is attempted only after E4b
+demonstrates a reliable write primitive); E4d lands last. Net: E4 is the content-proof channel
+P5 (section 7) was waiting on - a write/existence oracle plus an independently-verified real-FS
+discriminator.
 
 ### E1 - Unicode-normalization traversal payloads
 Source: YesWeHack, PyPI sanitize-filename.
@@ -253,14 +322,28 @@ host and path without resolving dot-dot: http://../x (dot-dot in the host compon
 http://host/a/../../../file (dot-dot in the path) escape the root. Add both to any
 server-fetched-URL parameter. Confirmation is blind-write -> use E4's oracle.
 
-### E5 - SSRF via server-side renderers: metadata oracle + redirect-following
-Source: Shopify SSRF, HackerOne #341876 (analytical case study).
-Any server-side browser / screenshot / URL-preview feature is an SSRF primitive. Make the cloud
-metadata endpoint (169.254.169.254) and private/link-local ranges (127/8, 10/8, 172.16/12,
-192.168/16, 169.254/16) first-class oracle targets. Validate EVERY request, not just the
-submitted URL: probe with a redirector that 302s to an internal target (reinforces the existing
-ssrf_redirect / _oob paths). Resolve all A/AAAA records and pin DNS (anti-rebinding). Legacy
-metadata API versions answering without the required header are a concrete bypass.
+### E5 - SSRF via server-side renderers: cloud-native metadata oracle + redirect-following
+Source: Shopify SSRF (HackerOne #341876); 2026 cloud-metadata SSRF reporting (IMDSv2,
+GCP/Azure metadata, Kubernetes).
+Any server-side browser / screenshot / URL-preview / web-to-PDF / link-unfurl / file-fetch
+feature is an SSRF primitive. The 2026 payoff is cloud credentials, so the first-class oracle
+targets are the metadata services, not legacy IP-notation tricks:
+- AWS: 169.254.169.254/latest/meta-data/iam/security-credentials/ ; detect IMDSv1 (direct GET
+  returns creds) vs IMDSv2 (session token: PUT /latest/api/token with
+  X-aws-ec2-metadata-token-ttl-seconds, then GET with X-aws-ec2-metadata-token). A server that
+  completes the IMDSv2 token dance against an attacker-supplied host is the strong signal.
+- GCP: metadata.google.internal /computeMetadata/v1/instance/service-accounts/ with the
+  required Metadata-Flavor: Google header.
+- Azure: 169.254.169.254/metadata/instance with the required Metadata: true header and
+  api-version.
+- IPv6 / link-local: fd00:ec2::254 (AWS IPv6 metadata), ::1, IPv6 ULA/link-local; plus the
+  private ranges (127/8, 10/8, 172.16/12, 192.168/16, 169.254/16).
+- Kubernetes: the node metadata endpoint and SSRF-reachable internal targets (kube-apiserver,
+  kubelet :10250); prefer detecting access over the node-identity credential path.
+Oracle discipline unchanged: validate EVERY request (probe with a redirector that 302s to an
+internal/metadata target, reinforcing ssrf_redirect / _oob), resolve all A/AAAA records and pin
+DNS (anti-rebinding). Legacy decimal/octal/hex-IP and URL-parser-discrepancy bypasses are
+retained as a secondary bypass set, not the headline.
 
 ### E2 - Command-injection oracle hardening
 Source: YesWeHack, OS command injection guide.
@@ -310,6 +393,8 @@ Proof: the server mints a session (`Set-Cookie: session=...`) or returns an auth
 
 **Strategic placement.** E6 is a net-new detector/oracle; slot it in the roadmap after the in-flight traversal track (E4 -> P5 -> E1 -> E3) unless the active CVE family argues for pulling it forward. P2 (noexist accounting) is DONE - PR #9.
 
+**2026 expansion (PayloadsAllTheThings + 2026 CVE review).** Beyond alg:none, the same trust-boundary oracle covers: null-signature acceptance (CVE-2020-28042 - a real alg declared with an empty signature); key-injection via an embedded `jwk` in the header (CVE-2018-0114); `jku` / JWKS header injection pointing at an attacker-hosted key set (OOB-confirmable via the collaborator); and `kid` claim misuse (path-traversal or SQLi through the key-id), which links this oracle to the traversal and SQL confirmers. alg:none / null-sig / key-injection are verified-capable; `jku` and `kid` are OOB- or traversal-confirmable; RS256->HS256 confusion stays unproven without the public key.
+
 #### Traversal track - encoding-gap checklist (Directory-Traversal-Payloads review)
 
 Verify the payload generator emits these raw wire forms (NFKD-normalizing output is not the same as emitting bytes a naive server-side decoder mishandles):
@@ -317,3 +402,49 @@ Verify the payload generator emits these raw wire forms (NFKD-normalizing output
 - Overlong UTF-8: `%c0%ae` (.), `%c0%af` (/), `%c1%9c` (\).
 - `%u` 16-bit notation: `%uff0e` (fullwidth .), `%u2215` (division slash), `%u2216` (set-minus).
 - Confirm double-encoded separators (`%252f`, `%255c`) and `/proc/<pid>/fd/<n>` as a proof target alongside the existing `/proc` real-FS channel.
+
+### E7 - Web cache deception / poisoning oracle (2026, PROPOSED)
+Source: 2026 web-cache security research (Golinelli PhD, Feb 2026; Intigriti/Zhero 2026;
+CVE-2026-2836, Pingora default cache-key). Noted gap: no automated detection tooling exists.
+- Class: an unkeyed request input (e.g. X-Forwarded-Host, X-Forwarded-Scheme, a path/extension
+  trick) influences a response the shared cache stores under a key that omits that input
+  (RFC 9111 key = method + URI). One crafted request poisons the cached response for its TTL;
+  web cache deception instead tricks the cache into storing a private/authenticated response at
+  a public key.
+- Oracle (differential, cache-aware): send the probe with a distinctive unkeyed input; confirm
+  (a) the response reflects the injected value AND (b) a second, clean request to the same cache
+  key returns the poisoned value, with X-Cache / Age / CDN cache-status headers showing a HIT on
+  the clean request. The clean-request HIT of injected content is the verified signal;
+  reflection alone is unproven.
+- FP floor: a cache-busting control (unique query) must NOT show the poisoned value; the poisoned
+  HIT must be reproducible. Blast radius is controlled (unique probe markers; never poison a
+  shared production key beyond the probe path).
+- Fit: janissary's verified-oracle model fills the "no tooling" gap; net-new detector, not an
+  extension. Full design pass (acceptance criteria, safe-probe blast-radius rules) before
+  authorization.
+
+### E8 - HTTP/2-downgrade request smuggling (2026, PROPOSED - major, high-effort)
+Source: Kettle, "HTTP/1.1 Must Die: The Desync Endgame" (Black Hat USA 2025 / 2026); CDN-layer
+desync affecting Akamai / Cloudflare / Netlify-class infrastructure.
+- Class: a front-end speaks HTTP/2 but downgrades to HTTP/1.1 to the back-end, re-introducing
+  CL/TE desync and HTTP/2-exclusive variants (0.CL, Expect-based, request tunnelling).
+- Detection MUST be timing-based and non-destructive: probe for parser discrepancy via
+  self-contained connection-state timing differentials, NEVER a live desync that could affect
+  other users' requests. The safety model is the hard part and the gating deliverable.
+- Verified/unproven: a reproducible timing discrepancy consistent with a parser desync is at most
+  unproven absent a self-contained confirmation; a safe, self-targeted confirmation with no
+  cross-user impact is verified.
+- Status: highest-impact modern class janissary lacks, but highest-effort and highest-risk;
+  design the safety model first, in its own pass, before any code.
+
+### Lower-priority candidates (recorded, not scheduled)
+- XXE: declining (modern XML parsers disable external entities by default); still present in
+  enterprise / SOAP / XML-API and exotic carriers (SVG/DOCX/XLSX). OOB/error-based oracle fits
+  the collaborator, but lower prevalence - revisit on demand.
+- NoSQL injection: reuses the SQLi differential/boolean machinery (operator injection, auth
+  bypass, blind length/data extraction) - a natural SQLi sibling. Medium value.
+- Open redirect: detectable (inject target, observe 3xx Location); synergizes with E5
+  redirect-following.
+- Deprioritized as legacy (not representative of 2026/2027 infrastructure): null-byte %00
+  traversal, overlong UTF-8, IIS short-name, ASP.NET cookieless, and IP-notation-only SSRF
+  bypasses.
