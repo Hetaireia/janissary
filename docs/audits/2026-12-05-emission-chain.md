@@ -61,9 +61,9 @@ Why the suite stays green over P1: `test_cli_unproven_display.py` models the fix
 def emit(self, finding) -> bool:
     """Route a finding by verification_status (single emission entry)."""
     if getattr(finding, "verification_status", "verified") != "verified":
-        self.candidates.append(finding)   # _CandidatesList enforces == "unproven"
+        self.candidates.append(finding)  # _CandidatesList enforces == "unproven"
         return False
-    return self.record(finding)           # strict verified-only gate, unchanged
+    return self.record(finding)  # strict verified-only gate, unchanged
 ```
 
 The analyzer differential emit site changes `summary.record(finding)` -> `summary.emit(finding)`. `record()` is untouched and stays the loud invariant backstop.
