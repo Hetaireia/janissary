@@ -60,6 +60,20 @@ Mirrors the §9 M75 mapping; each is a distinct grade:
 - **confirmed traversal-write** — out-of-directory artifact independently observed in the
   fixture/lab (verified; the only verified write grade).
 
+## E4a implementation note (deviation, 2026-12-06)
+
+E4a shipped as discovery-only, a deliberate deviation from the literal "multipart dispatch mode"
+wording, recorded here:
+- Discovery produces **upload-input candidates** (`dispatch.build_upload_input_candidates`, grade
+  `upload-input`); `build_scan_targets` is unchanged.
+- The Scanner-bound multipart injection mode is **deferred to the consumption slice**, because
+  `Scanner.__init__` rejects an unknown `inject_in` and `test_openapi_dispatch_consumption.py`
+  requires every scan target to construct a Scanner; emitting a multipart target before Scanner
+  can consume it would reintroduce that latent crash.
+- **No destination or write capability is inferred from an upload field alone** — `upload-input`
+  stays strictly weaker than `destination-bearing`, and the consumption slice makes multipart
+  targets constructible without enabling live-target upload execution.
+
 ## Acceptance criteria
 
 - E4a: an OpenAPI `multipart/form-data` `format: binary` field is imported as an `upload-input`
