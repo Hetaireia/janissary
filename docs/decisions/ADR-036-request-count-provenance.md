@@ -182,3 +182,13 @@ Phase 2 (separate ADR, target 7.12.0):
 - D-25 (SARIF approximateRequests precedent, commit 50bfda7)
 - M89 corpus and delta gate
 - D-26..D-30 (minted 2026-11-23, all gated on D-7)
+
+## Amendment 1 (2026-12-06) — preflight / noexist brought into §3 compliance
+
+Two write sites added after this ADR counted on request *dispatch* rather than on an observed
+response, contradicting §3. Both are fixed: the traversal noexist probe (PR #9) and preflight
+(PR #10, which changed `preflight()` to return `(ok, reason, observed)` and gated the WS, GraphQL
+and main-scan counters on `observed`). `test_scanner_aborts_on_preflight_failure` previously
+asserted that a `RequestException` preflight counted as 1; it is corrected to 0, matching §3. The
+four sibling dispatch-counting sites (`scanner.py` 1378 / 1427 / 1502 / 1588) remain and are
+tracked as P2c in `docs/audits/2026-12-05-emission-chain.md`.
