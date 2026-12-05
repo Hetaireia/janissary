@@ -82,7 +82,9 @@ This routes the one site that currently emits unproven. The other unguarded `rec
 
 ## 4. P2 — ADR-036 accounting amendment
 
-ADR-036 is Accepted and implemented; two sites violate its §Decision 1 / §3 ("one-to-one with an observed response").
+**Status: SHIPPED.** `:3294` noexist probe in PR #9; `:2577` preflight (all three phase call-sites) in PR #10. The four sibling dispatch-counting sites (1378/1427/1502/1588) remain and are tracked as P2c (section 8). The spec below records what shipped.
+
+ADR-036 is Accepted and implemented; two sites violated its §Decision 1 / §3 ("one-to-one with an observed response").
 
 **`:3294` (clean one-liner).** The increment sits above the guard:
 
@@ -176,10 +178,16 @@ The gates are fine; the proof channel is thin. Three verified defects and one po
 P1 is shipped (PR #8); P2 (noexist) shipped (PR #9). Remaining work is ordered deliberately: cheap confirmed-defect fixes first (no product decisions, low risk), then the evidence-proof investment that is this audit's central theme ("prove better, not detect better"), then adjacent-class hardening. P = audit defect; E = research-informed enhancement (section 9). Each item is its own branch/PR; none is bundled.
 
 Group 1 - close the confirmed defects (small, isolated, no decisions):
-  1. P2  ADR-036 accounting - noexist probe (:3294)        [SHIPPED - PR #9, branch fix/accounting-noexist-measured]
-         P2b - preflight accounting (:2577 + all three phase call-sites) deferred: routing them
-             through a response-gated counter breaks a monkeypatched test seam; needs test-contract
-             review (test_scanner_aborts_on_preflight_failure + the preflight fakes) before landing.
+  1. P2  ADR-036 accounting                                [SHIPPED]
+         - noexist probe (:3294)                           PR #9
+         - preflight (:2577 + all three phase call-sites)  PR #10
+           Resolved the test-contract question: ADR-036 §3 governs (measured = observed
+           response). preflight() now returns (ok, reason, observed) and the WS/GraphQL/
+           main-scan counters fire only when observed; test_scanner_aborts_on_preflight_failure
+           corrected (RequestException -> 0).
+         - P2c (queued): the four sibling dispatch-counting sites (1378 header-sink,
+           1427 static-asset, 1502 template, 1588 sqli-pair) still count on dispatch;
+           same response-gate for full §3 compliance.
   2. P3  status-writer integrity (swallow / tautological flags / sort_keys)
   3. P4  parse_evidence into _EVIDENCE_FIELDS               (latent; trivial; prevents a future silent drop)
 
