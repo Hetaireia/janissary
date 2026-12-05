@@ -5,6 +5,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import requests
+
 from janissary.engine.scanner import Scanner, ScanSummary
 from janissary.integrations.collaborator import SsrfHit
 
@@ -112,6 +114,18 @@ def test_one_request_per_header_with_distinct_ids_and_shapes():
     assert sent["Origin"].startswith("http://jns-")
     assert collab.new_unique_id.call_count == 10
     assert summary.requests_measured == 10
+
+
+def test_header_sink_requests_that_fail_are_not_measured():
+    # ADR-036 §3: a header-sink request that never yields an observed response
+    # (transport error) is attempted but not counted as MEASURED.
+    collab = _collab()
+    scanner, session = _scanner(collab)
+    session.get.side_effect = requests.RequestException("boom")
+    summary = _summary()
+    scanner._ssrf_header_phase(summary, quiet=True)
+    assert session.get.call_count == 10
+    assert summary.requests_measured == 0
 
 
 def test_http_hit_on_a_header_is_a_verified_critical_finding():

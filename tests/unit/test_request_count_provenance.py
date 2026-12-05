@@ -6,13 +6,20 @@ is suspect again.
 """
 
 import pytest
+import requests
 
-from janissary.engine.scanner import ScanSummary
+from janissary.engine.scanner import Scanner, ScanSummary
 from janissary.engine.summary_merge import merge_scan_summaries
 
 
 def _summary() -> ScanSummary:
     return ScanSummary(target="https://example.test", params=["q"], method="GET")
+
+
+def _scanner() -> Scanner:
+    s = Scanner("https://example.test", ["q"], seed=1, detect_waf=False)
+    s.normalizer = None
+    return s
 
 
 def test_total_is_sum_of_measured_and_estimated():
@@ -54,3 +61,35 @@ def test_merge_sums_breakdown_per_key():
     assert merged.requests_estimated_breakdown["baseline"] == 6
     assert merged.requests_estimated_breakdown["waf_probe"] == 1
     assert merged.requests_estimated == 7
+
+
+# ADR-036 §3: MEASURED counts an observed response, never a dispatch. The four
+# request helpers below must not increment when no response is observed.
+
+
+def test_sqli_pair_request_transport_error_is_not_measured():
+    s = _scanner()
+
+    def boom(*a):
+        raise requests.RequestException("boom")
+
+    s._paced_request = boom
+    summary = _summary()
+    assert s._sqli_pair_request("q", "v", summary) is None
+    assert summary.requests_measured == 0
+
+
+def test_sqli_pair_request_with_no_reply_is_not_measured():
+    s = _scanner()
+    s._paced_request = lambda *a: None
+    summary = _summary()
+    assert s._sqli_pair_request("q", "v", summary) is None
+    assert summary.requests_measured == 0
+
+
+def test_public_asset_fetch_failures_are_not_measured():
+    s = _scanner()
+    s._origin_fetch = lambda path: None  # every candidate fetch yields no response
+    summary = _summary()
+    s._public_asset(summary)
+    assert summary.requests_measured == 0

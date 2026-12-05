@@ -192,3 +192,24 @@ and main-scan counters on `observed`). `test_scanner_aborts_on_preflight_failure
 asserted that a `RequestException` preflight counted as 1; it is corrected to 0, matching §3. The
 four sibling dispatch-counting sites (`scanner.py` 1378 / 1427 / 1502 / 1588) remain and are
 tracked as P2c in `docs/audits/2026-12-05-emission-chain.md`.
+
+## Amendment 2 (2026-12-06) — P2c: the four sibling sites brought into §3 compliance
+
+The four sibling write sites noted in Amendment 1 are fixed, completing the §3 sweep. Each now
+increments `requests_measured` only on an observed response:
+
+- header sink (`_ssrf_header_phase`): the increment is gated on `r is not None`, so a sink
+  request that raises or yields no response is attempted but not measured.
+- public asset (`_public_asset.counted`): the increment follows `_origin_fetch` and fires only
+  when it returns a response (it returns `None` on `RequestException`).
+- template probe (`_template_request`) and computed pair (`_sqli_pair_request`): the increment is
+  moved past the `RequestException`/`None` guards, so only an observed reply counts.
+
+A transport error or absent response is thus never measured, matching the noexist/preflight fixes.
+Six regression tests lock the behaviour: `test_header_sink_requests_that_fail_are_not_measured`,
+`test_template_request_transport_error_is_not_measured`,
+`test_template_request_with_no_reply_is_not_measured`,
+`test_sqli_pair_request_transport_error_is_not_measured`,
+`test_sqli_pair_request_with_no_reply_is_not_measured`, and
+`test_public_asset_fetch_failures_are_not_measured`. With P2c shipped, every MEASURED write site
+in `scanner.py` counts on an observed response.

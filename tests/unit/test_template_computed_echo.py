@@ -6,6 +6,7 @@ import re
 from types import SimpleNamespace
 
 import pytest
+import requests
 
 from janissary.detection import Baseline
 from janissary.detection.analyzer import ResponseSnapshot
@@ -263,6 +264,27 @@ def test_a_failed_request_ends_the_probe_without_raising():
     s._probe_template("q", _baseline(), summary, True)
     assert summary.findings == []
     assert len(s.sent) == 1
+
+
+def test_template_request_transport_error_is_not_measured():
+    # ADR-036 §3: a template probe that raises before any response is observed
+    # is attempted but not counted as MEASURED.
+    def handler(value):
+        raise requests.RequestException("boom")
+
+    s = _scanner(handler)
+    summary = _summary()
+    assert s._template_request("q", "v", summary) is None
+    assert s.sent == ["v"]
+    assert summary.requests_measured == 0
+
+
+def test_template_request_with_no_reply_is_not_measured():
+    # ADR-036 §3: a probe whose transport returns no response is not counted.
+    s = _scanner(lambda v: None)
+    summary = _summary()
+    assert s._template_request("q", "v", summary) is None
+    assert summary.requests_measured == 0
 
 
 def test_a_halted_scan_sends_nothing():
