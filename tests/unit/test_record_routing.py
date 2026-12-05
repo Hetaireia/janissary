@@ -31,7 +31,9 @@ def _finding(**kw) -> ScanFinding:
 
 def test_emit_routes_unproven_to_candidates():
     s = ScanSummary(target="http://x/", params=["email"], method="POST")
-    f = _finding(verification_status="unproven", verification_reason="corroborator_structural")
+    f = _finding(
+        verification_status="unproven", verification_reason="corroborator_structural"
+    )
     assert s.emit(f) is False
     assert f in s.candidates
     assert f not in s.findings
