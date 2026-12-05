@@ -171,8 +171,101 @@ The gates are fine; the proof channel is thin. Three verified defects and one po
 
 ---
 
-## 8. Application notes
+## 8. Strategic roadmap (order of work)
 
-- These are **proposals**, not applied changes — apply and run the suite on your machine.
-- Authorization order: **P1 → P2 → P3**, each its own commit/PR; P4 with P3; P5 after the product decision in §7.1.
-- After each fix, re-run `janissary-audit.ps1` — the corresponding row flips DETECTED → CLEARED, which is your per-fix regression signal (the pattern matches; the tests prove behavior).
+P1 is shipped (PR #8). Remaining work is ordered deliberately: cheap confirmed-defect fixes first (no product decisions, low risk), then the evidence-proof investment that is this audit's central theme ("prove better, not detect better"), then adjacent-class hardening. P = audit defect; E = research-informed enhancement (section 9). Each item is its own branch/PR; none is bundled.
+
+Group 1 - close the confirmed defects (small, isolated, no decisions):
+  1. P2  ADR-036 accounting (:2577, :3294)                 [ready: branch fix/accounting-noexist-measured]
+  2. P3  status-writer integrity (swallow / tautological flags / sort_keys)
+  3. P4  parse_evidence into _EVIDENCE_FIELDS               (latent; trivial; prevents a future silent drop)
+
+Group 2 - the evidence-proof investment (the traversal cluster):
+  4. E4  blind-write traversal oracle + /proc real-FS proof + DNS-restricted OOB bypass   [KEYSTONE]
+         also closes the P5.1 DNS-only-OOB provenance gap
+  5. P5  traversal evidence channel: route status/length to candidates, integrate E4's
+         oracle, and make the existence-vs-content-proof product call (E4 makes existence provable)
+  6. E1  Unicode-normalization traversal payloads           (bundle into the traversal detector)
+  7. E3  traversal in URL host/path for fetch-to-disk sinks (needs E4's write oracle to confirm)
+
+Group 3 - adjacent-class hardening:
+  8. E5  SSRF: metadata + private-range oracle, redirect-following, DNS-rebinding pin
+  9. E2  command-injection: breakout payloads, OOB confirmer on the collaborator,
+         timing-only treated as unproven (corroborator)
+
+Deferred:
+  -  CSPT (client-side path traversal) - requires DOM/browser analysis; outside the current
+     server-side request/response engine. Revisit with a DAST capability.
+
+Why this order:
+- E4 leads the traversal cluster because it is the proof channel the whole P5 class was
+  blocked on, and it independently fixes the DNS-restricted OOB gap (P5.1). Everything else
+  in Group 2 builds on it (E3) or integrates with it (P5, E1).
+- Group 1 ships first: cheap, decision-free, and it closes the audit's confirmed-defect list
+  before the larger capability work starts.
+
+Per-PR hygiene: apply via the item's guarded script, run the full suite (the pre-push hook
+gates it), commit scoped, and re-run janissary-audit.ps1 to watch the relevant row flip.
+The audit tool tracks defects (P-items); E-items are new capabilities and carry no
+DETECTED/CLEARED row until built - they are tracked here, in this roadmap.
+
+## 9. Research-informed enhancements (E1-E5)
+
+From an external security-research review (Dec 2026). New detection/verification capabilities,
+not defects in the current tree.
+
+### E4 - Blind-write traversal oracle + real-FS proof + DNS-restricted OOB bypass   [keystone]
+Source: "Escalating a Blind Upload to RCE via Path Traversal into Cron and DNS-Restricted
+Callback Bypass" (infosecwriteups).
+- Sink: upload endpoints with a caller-controlled destination-directory field. Probe traversal
+  there (relative, URL-encoded ..%2f, leading slash) - not just query params.
+- Write/existence oracle: a destination resolving onto an existing non-directory object fails
+  directory creation (error / no URL returned); an absent path succeeds (URL returned). A
+  write-only endpoint becomes a file-existence oracle - a concrete confirmer for blind traversal.
+- Real-FS proof: writing beneath /proc is refused by the kernel while /tmp, /etc, /root
+  succeed; the difference proves the path reached the real filesystem (not an app object store),
+  upgrading a finding from unproven to verified. A successful write under /root also fingerprints
+  a root-privileged backend.
+- DNS-restricted OOB bypass: when external DNS egress is blocked but IP egress is not, an
+  IP-pinned callback (curl --resolve host:port:IP, or a Host header to a fixed IP) still
+  confirms. Directly closes the P5.1 DNS-only-OOB provenance gap.
+Net: E4 is the content-proof channel P5 (section 7) was waiting on - a write/existence oracle
+plus a real-FS discriminator.
+
+### E1 - Unicode-normalization traversal payloads
+Source: YesWeHack, PyPI sanitize-filename.
+Sanitizers that blacklist ASCII separators BEFORE Unicode (NFKD/NFKC) normalization are
+bypassable with compatibility characters: U+FF0F (fullwidth solidus) survives the filter and
+normalizes to "/", yielding /../../../etc/passwd. Add a compatibility-separator payload family
+(code points that decompose to / \ .). Check: join the sanitized value to a base dir, normalize,
+confirm it stays inside; an absolute or outside-base result confirms.
+
+### E3 - Traversal in URL host/path for fetch-to-disk sinks
+Source: WP Rocket CVE-2026-125812.
+A server that fetches a URL and writes it to a cache/output path by concatenating the parsed
+host and path without resolving dot-dot: http://../x (dot-dot in the host component) and
+http://host/a/../../../file (dot-dot in the path) escape the root. Add both to any
+server-fetched-URL parameter. Confirmation is blind-write -> use E4's oracle.
+
+### E5 - SSRF via server-side renderers: metadata oracle + redirect-following
+Source: Shopify SSRF, HackerOne #341876 (analytical case study).
+Any server-side browser / screenshot / URL-preview feature is an SSRF primitive. Make the cloud
+metadata endpoint (169.254.169.254) and private/link-local ranges (127/8, 10/8, 172.16/12,
+192.168/16, 169.254/16) first-class oracle targets. Validate EVERY request, not just the
+submitted URL: probe with a redirector that 302s to an internal target (reinforces the existing
+ssrf_redirect / _oob paths). Resolve all A/AAAA records and pin DNS (anti-rebinding). Legacy
+metadata API versions answering without the required header are a concrete bypass.
+
+### E2 - Command-injection oracle hardening
+Source: YesWeHack, OS command injection guide.
+- Breakout payload set:  '; <cmd> #   "; <cmd>; "   $(<cmd>)   `<cmd>`   ||<cmd>||   &<cmd> #
+  |<cmd> #   &&   ;
+- Timing-only is a corroborator, never verified: if the server responds before the command
+  finishes, the symptom is missing data, not a delay.
+- OOB confirmer on the existing collaborator: curl "$(uname).<collab>" / nslookup callbacks;
+  uname doubles as an OS fingerprint. Space-filter bypass: brace expansion $({nc,-c,sh,...}).
+
+### Deferred - CSPT (client-side path traversal)
+Source: mugh33ra (Medium). Redirects which API endpoint the victim's browser calls, built from
+unsanitized user data; lives in the browser/DOM. Out of scope for the server-side engine;
+revisit if a DAST/browser-analysis capability is added.
