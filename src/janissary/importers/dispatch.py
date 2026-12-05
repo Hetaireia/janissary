@@ -48,6 +48,36 @@ def _join_url(base_url: str, path: str) -> str:
     return base_url + path
 
 
+UPLOAD_INPUT_GRADE = "upload-input"
+
+
+def build_upload_input_candidates(op: Operation) -> list[dict]:
+    """ADR-060 E4a sink-discovery candidates from multipart binary fields.
+
+    These are discovery candidates (grade "upload-input"), NOT scan targets:
+    a multipart binary field is an upload *input*, not necessarily a
+    caller-controlled server-side *destination*. No Scanner is constructed
+    from these; the Scanner-constructible multipart injection mode and any
+    traversal probe are later slices. Keeping them out of build_scan_targets
+    preserves the invariant that every scan target constructs a Scanner.
+    """
+    url = _join_url(op.base_url, op.path)
+    candidates: list[dict] = []
+    for ui in op.upload_inputs:
+        candidates.append(
+            {
+                "grade": UPLOAD_INPUT_GRADE,
+                "url": url,
+                "method": op.method,
+                "operation_id": op.operation_id,
+                "field": ui.get("field", ""),
+                "media_type": ui.get("media_type", ""),
+                "kind": ui.get("kind", ""),
+            }
+        )
+    return candidates
+
+
 def build_scan_targets(op: Operation) -> list[dict]:
     """Return one scan target per parameter location on this operation.
 

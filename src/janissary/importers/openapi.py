@@ -3,8 +3,9 @@
 Reads a single file OpenAPI 3.0 JSON spec and enumerates every
 operation (path by HTTP method) declared in it. Stage 2 of ADR-030
 adds local and external $ref resolution for path items and parameter
-entries. Still no Swagger 2.0, no server templating, no request-body
-import -- those come in later stages.
+entries. Request-body import is limited to ADR-060 E4a sink discovery:
+multipart/form-data fields of type string/format binary are recorded as
+upload-input candidates. Other request-body schemas are still not imported.
 
 The parser returns both what it imported and what it skipped, with
 reasons. len(imported) + len(skipped) must equal the total operation
@@ -40,6 +41,10 @@ class Operation:
     parameter_names: list[str] = field(default_factory=list)
     parameter_locations: dict[str, str] = field(default_factory=dict)
     base_url: str = ""
+    # ADR-060 E4a: multipart/form-data binary fields, as upload-input
+    # candidates. Each entry: {field, media_type, kind="multipart-file-input"}.
+    # An upload input is not necessarily a caller-controlled destination.
+    upload_inputs: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -49,6 +54,7 @@ class Operation:
             "parameter_names": list(self.parameter_names),
             "parameter_locations": dict(self.parameter_locations),
             "base_url": self.base_url,
+            "upload_inputs": [dict(u) for u in self.upload_inputs],
         }
 
 
@@ -288,6 +294,9 @@ class OpenAPIParser:
                     parameter_names=self._parameter_names(op, item_path),
                     parameter_locations=self._parameter_locations(op, item_path),
                     base_url=self._base_url,
+                    upload_inputs=self._request_body_upload_inputs(
+                        op, path, method, item_path
+                    ),
                 )
             )
 
@@ -313,6 +322,81 @@ class OpenAPIParser:
             if isinstance(name, str) and name:
                 names.append(name)
         return names
+
+    def _is_binary_schema(self, pdef: Any, current_path: Path) -> bool:
+        """True for a string/binary schema, or an array whose items are one."""
+        resolver = self._resolver
+        if resolver is None:
+            raise RuntimeError("resolver not initialized; call parse() first")
+        if not isinstance(pdef, dict):
+            return False
+        try:
+            pdef, current_path = resolver.resolve(pdef, current_path)
+        except RefError:
+            return False
+        if not isinstance(pdef, dict):
+            return False
+        if pdef.get("type") == "string" and pdef.get("format") == "binary":
+            return True
+        if pdef.get("type") == "array":
+            items = pdef.get("items")
+            return self._is_binary_schema(items, current_path)
+        return False
+
+    def _request_body_upload_inputs(
+        self, op: dict, path: str, method: str, current_path: Path
+    ) -> list[dict]:
+        """ADR-060 E4a: multipart/form-data binary fields as upload-input candidates.
+
+        Out of scope here (recorded as absent, not dropped): non-multipart bodies
+        and multipart bodies with no binary field. A binary field is an upload
+        *input*, not necessarily a caller-controlled server-side destination.
+        """
+        rb = op.get("requestBody")
+        if not isinstance(rb, dict):
+            return []
+        resolver = self._resolver
+        if resolver is None:
+            raise RuntimeError("resolver not initialized; call parse() first")
+        try:
+            rb, current_path = resolver.resolve(rb, current_path)
+        except RefError:
+            return []
+        if not isinstance(rb, dict):
+            return []
+        content = rb.get("content")
+        if not isinstance(content, dict):
+            return []
+        media = content.get("multipart/form-data")
+        if not isinstance(media, dict):
+            return []
+        schema = media.get("schema")
+        if isinstance(schema, dict):
+            try:
+                schema, current_path = resolver.resolve(schema, current_path)
+            except RefError:
+                schema = None
+        props = schema.get("properties") if isinstance(schema, dict) else None
+        inputs: list[dict] = []
+        if isinstance(props, dict):
+            for name, pdef in props.items():
+                if isinstance(name, str) and self._is_binary_schema(pdef, current_path):
+                    inputs.append(
+                        {
+                            "field": name,
+                            "media_type": "multipart/form-data",
+                            "kind": "multipart-file-input",
+                        }
+                    )
+        if not inputs:
+            self.result.notes.append(
+                "requestBody multipart/form-data on "
+                + method
+                + " "
+                + path
+                + " has no binary field; no upload-input candidate"
+            )
+        return inputs
 
 
 def parse_spec(source: str | Path) -> ParseResult:
