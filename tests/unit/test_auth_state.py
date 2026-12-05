@@ -34,7 +34,7 @@ def test_summary_to_dict_includes_auth_state():
 def test_scan_sets_unauthenticated_when_not_configured():
     """No credentials supplied: state reflects that, not 'unknown'."""
     scanner = Scanner(target="http://example.test/", params=["x"])
-    with patch.object(scanner, "preflight", return_value=(False, "test abort")):
+    with patch.object(scanner, "preflight", return_value=(False, "test abort", False)):
         summary = scanner.scan(quiet=True)
     assert summary.auth_state == "unauthenticated"
     assert summary.aborted is True
@@ -42,7 +42,7 @@ def test_scan_sets_unauthenticated_when_not_configured():
 
 def test_scan_sets_authenticated_when_configured():
     scanner = Scanner(target="http://example.test/", params=["x"], auth_configured=True)
-    with patch.object(scanner, "preflight", return_value=(False, "test abort")):
+    with patch.object(scanner, "preflight", return_value=(False, "test abort", False)):
         summary = scanner.scan(quiet=True)
     assert summary.auth_state == "authenticated"
     assert summary.aborted is True
@@ -84,7 +84,7 @@ def test_two_401s_without_rotator_yields_expired():
 
     scanner = _abort_scanner(auth_configured=True)
     with (
-        patch.object(scanner, "preflight", return_value=(True, "")),
+        patch.object(scanner, "preflight", return_value=(True, "", True)),
         patch.object(scanner, "collect_baseline", return_value=Baseline()),
         patch.object(scanner, "_paced_request", return_value=_resp_401()),
     ):
@@ -109,7 +109,7 @@ def test_two_401s_with_exhausted_rotator_yields_recovery_failed():
     scanner._session_rotator = rotator
 
     with (
-        patch.object(scanner, "preflight", return_value=(True, "")),
+        patch.object(scanner, "preflight", return_value=(True, "", True)),
         patch.object(scanner, "collect_baseline", return_value=Baseline()),
         patch.object(scanner, "_paced_request", return_value=_resp_401()),
     ):
@@ -130,7 +130,7 @@ def test_401s_without_auth_configured_do_not_abort():
 
     scanner = _abort_scanner(auth_configured=False)
     with (
-        patch.object(scanner, "preflight", return_value=(True, "")),
+        patch.object(scanner, "preflight", return_value=(True, "", True)),
         patch.object(scanner, "collect_baseline", return_value=Baseline()),
         patch.object(scanner, "_paced_request", return_value=_resp_401()),
     ):

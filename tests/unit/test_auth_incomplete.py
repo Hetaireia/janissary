@@ -92,7 +92,7 @@ def test_401_run_is_incomplete_not_aborted_and_stops_early():
         auth_configured=True,
     )
     with (
-        patch.object(scanner, "preflight", return_value=(True, "")),
+        patch.object(scanner, "preflight", return_value=(True, "", True)),
         patch.object(scanner, "collect_baseline", return_value=Baseline()) as baseline,
         patch.object(scanner, "_paced_request", return_value=_resp_401()),
     ):

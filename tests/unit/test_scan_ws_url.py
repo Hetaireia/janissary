@@ -17,7 +17,7 @@ def _scanner(url: str) -> Scanner:
 def _stub_preflight_ok(scanner):
     # preflight() hits the HTTP target; on a local mock URL it would fail.
     # We only care what scan_ws passes to learn(), so short-circuit it.
-    scanner.preflight = MagicMock(return_value=(True, ""))
+    scanner.preflight = MagicMock(return_value=(True, "", True))
 
 
 def _stub_learn_empty():

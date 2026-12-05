@@ -42,7 +42,7 @@ def test_preflight_abort_attempts_and_writes_both_status_files(tmp_path, monkeyp
     case_dir = tmp_path / "case1"
     case_dir.mkdir()
     scanner = Scanner("http://example.test/x", ["p"], record_case_dir=case_dir)
-    monkeypatch.setattr(scanner, "preflight", lambda: (False, "empty body"))
+    monkeypatch.setattr(scanner, "preflight", lambda: (False, "empty body", True))
     attempted = _track_status_writers(scanner, monkeypatch)
 
     summary = scanner.scan()
@@ -58,7 +58,7 @@ def test_normal_scan_completion_writes_both_status_files(tmp_path, monkeypatch):
     scanner = Scanner(
         "http://example.test/x", [], record_case_dir=case_dir, detect_waf=False
     )
-    monkeypatch.setattr(scanner, "preflight", lambda: (True, ""))
+    monkeypatch.setattr(scanner, "preflight", lambda: (True, "", True))
     attempted = _track_status_writers(scanner, monkeypatch)
 
     summary = scanner.scan()
@@ -81,7 +81,7 @@ def test_missing_xpathi_prerequisite_records_indeterminate_oracle(
         record_case_dir=case_dir,
         detect_waf=False,
     )
-    monkeypatch.setattr(scanner, "preflight", lambda: (True, ""))
+    monkeypatch.setattr(scanner, "preflight", lambda: (True, "", True))
 
     def fake_paced_request(url, param, value):
         if value == "'":
