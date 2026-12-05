@@ -173,10 +173,13 @@ The gates are fine; the proof channel is thin. Three verified defects and one po
 
 ## 8. Strategic roadmap (order of work)
 
-P1 is shipped (PR #8). Remaining work is ordered deliberately: cheap confirmed-defect fixes first (no product decisions, low risk), then the evidence-proof investment that is this audit's central theme ("prove better, not detect better"), then adjacent-class hardening. P = audit defect; E = research-informed enhancement (section 9). Each item is its own branch/PR; none is bundled.
+P1 is shipped (PR #8); P2 (noexist) shipped (PR #9). Remaining work is ordered deliberately: cheap confirmed-defect fixes first (no product decisions, low risk), then the evidence-proof investment that is this audit's central theme ("prove better, not detect better"), then adjacent-class hardening. P = audit defect; E = research-informed enhancement (section 9). Each item is its own branch/PR; none is bundled.
 
 Group 1 - close the confirmed defects (small, isolated, no decisions):
-  1. P2  ADR-036 accounting (:2577, :3294)                 [ready: branch fix/accounting-noexist-measured]
+  1. P2  ADR-036 accounting - noexist probe (:3294)        [SHIPPED - PR #9, branch fix/accounting-noexist-measured]
+         P2b - preflight accounting (:2577 + all three phase call-sites) deferred: routing them
+             through a response-gated counter breaks a monkeypatched test seam; needs test-contract
+             review (test_scanner_aborts_on_preflight_failure + the preflight fakes) before landing.
   2. P3  status-writer integrity (swallow / tautological flags / sort_keys)
   3. P4  parse_evidence into _EVIDENCE_FIELDS               (latent; trivial; prevents a future silent drop)
 
@@ -192,6 +195,9 @@ Group 3 - adjacent-class hardening:
   8. E5  SSRF: metadata + private-range oracle, redirect-following, DNS-rebinding pin
   9. E2  command-injection: breakout payloads, OOB confirmer on the collaborator,
          timing-only treated as unproven (corroborator)
+ 10. E6  JWT trust-boundary oracle: alg:none / signature-stripped acceptance as a confirmer;
+         extends trustbound_oracle; flow-stateful (harvest nonce -> replay forged token). New
+         vuln class (auth bypass) - promote ahead of Group 3 only if the active CVE family warrants.
 
 Deferred:
   -  CSPT (client-side path traversal) - requires DOM/browser analysis; outside the current
@@ -209,7 +215,7 @@ gates it), commit scoped, and re-run janissary-audit.ps1 to watch the relevant r
 The audit tool tracks defects (P-items); E-items are new capabilities and carry no
 DETECTED/CLEARED row until built - they are tracked here, in this roadmap.
 
-## 9. Research-informed enhancements (E1-E5)
+## 9. Research-informed enhancements (E1-E6)
 
 From an external security-research review (Dec 2026). New detection/verification capabilities,
 not defects in the current tree.
@@ -269,3 +275,45 @@ Source: YesWeHack, OS command injection guide.
 Source: mugh33ra (Medium). Redirects which API endpoint the victim's browser calls, built from
 unsanitized user data; lives in the browser/DOM. Out of scope for the server-side engine;
 revisit if a DAST/browser-analysis capability is added.
+
+### E6 - JWT trust-boundary / unverified-signature oracle (research-informed)
+
+**Summary.** Detect and prove that a target accepts a JWT / `id_token` it never legitimately signed - the `alg:none` / algorithm-not-allow-listed bypass. A confirmed finding is an unauthenticated full-authentication bypass.
+
+**Vulnerability class.** SSO/OIDC integrations that validate a token using the algorithm named in the token's own header, with no server-side allow-list. Active 2026 CVE family:
+
+- CVE-2026-54733 (Moodle local_o365): base64-decodes the JWT payload and authenticates from the `upn` claim without verifying the signature.
+- CVE-2026-2628 (WordPress Entra ID / Azure AD SSO plugin): auth bypass from missing id_token validation.
+- PT-2026-22830 (Devolutions Server): forged JWT accepted at `/api/v1/login`.
+- Reference exploit: Basel Hossam, "Azure AD SSO Bypass: From Forged JWT Token to Full Administrative Access" - `alg:none` id_token forged against an OIDC implicit `/callback`.
+
+**Detection signal / preconditions.** An endpoint consuming a JWT (`id_token`/`jwt` in a POST body, `Authorization: Bearer`, or a cookie), recognizable by structure: three base64url segments, header decoding to `{"alg": ...}`. For the OIDC-callback variant, an initiator step returns `nonce`/`state` (in an authorize redirect) plus a self-referential cookie the backend later checks only against itself.
+
+**Oracle (flow-stateful, 2 steps).**
+
+1. Harvest `nonce` / `state` / cookie from the initiator request.
+2. Submit a forged token: header `{"alg":"none"}`, a syntactically valid payload echoing the harvested `nonce`, empty third segment.
+
+Proof: the server mints a session (`Set-Cookie: session=...`) or returns an authenticated 200 for a token no issuer signed -> confirmed signature-not-verified bypass. Self-contained: the app validates against its own nonce; no real IdP interaction and no victim required.
+
+**False-positive floor.** A random token AND a correctly structured token carrying a bad signature under the expected algorithm must both be rejected. Only acceptance of the `alg:none` / signature-stripped forgery fires the oracle (standard differential baseline).
+
+**Verified vs unproven (M75-aligned).**
+
+- `alg:none` / signature-stripped acceptance -> `verified`.
+- RS256 -> HS256 algorithm confusion (requires the public key) -> `unproven` candidate.
+
+**Build notes (read before implementing).**
+
+- Extends, does not greenfield: `trustbound_oracle` and `securecookie_oracle` already exist; E6 is most likely an extension of the trust-boundary oracle. Audit both before adding a new confirmer.
+- Flow-stateful cost: unlike the single-request confirmers, this is harvest-then-replay across >=2 requests with cookie/nonce carry. That orchestration is the primary engineering cost, not the token forging; resolve it in the design.
+
+**Strategic placement.** E6 is a net-new detector/oracle; slot it in the roadmap after the in-flight traversal track (E4 -> P5 -> E1 -> E3) unless the active CVE family argues for pulling it forward. P2 (noexist accounting) is DONE - PR #9.
+
+#### Traversal track - encoding-gap checklist (Directory-Traversal-Payloads review)
+
+Verify the payload generator emits these raw wire forms (NFKD-normalizing output is not the same as emitting bytes a naive server-side decoder mishandles):
+
+- Overlong UTF-8: `%c0%ae` (.), `%c0%af` (/), `%c1%9c` (\).
+- `%u` 16-bit notation: `%uff0e` (fullwidth .), `%u2215` (division slash), `%u2216` (set-minus).
+- Confirm double-encoded separators (`%252f`, `%255c`) and `/proc/<pid>/fd/<n>` as a proof target alongside the existing `/proc` real-FS channel.
