@@ -3290,9 +3290,9 @@ class Scanner:
                     r2 = self._paced_request(self.target, param, noexist_path)
                 except requests.RequestException:
                     r2 = None
-                # D-7 audit: MEASURED — one per traversal noexist probe request
-                summary.requests_measured += 1
                 if r2 is not None:
+                    # D-7 audit: MEASURED -- one observed response per traversal noexist probe
+                    summary.requests_measured += 1
                     snap2 = ResponseSnapshot.from_response(
                         r2, normalizer=self.normalizer
                     )
