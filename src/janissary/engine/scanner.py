@@ -860,6 +860,19 @@ class ScanSummary:
             return True
         return False
 
+    def emit(self, finding) -> bool:
+        """Route a finding by verification_status (single emission entry).
+
+        Verified findings go through record() (deduped, invariant-checked);
+        unproven findings go to candidates. record() itself stays a strict
+        verified-only gate -- handing it an unproven finding still raises,
+        by design (M75 invariant; tests/unit/test_scan_invariant.py).
+        """
+        if getattr(finding, "verification_status", "verified") != "verified":
+            self.candidates.append(finding)
+            return False
+        return self.record(finding)
+
     @property
     def total_requests(self) -> int:
         """Deprecated (D-7, ADR-036): requests_measured + requests_estimated.
@@ -3131,7 +3144,7 @@ class Scanner:
                         # malformed, which the analyzer precludes. Defensive.
                         continue
                     finding = _to_scan_finding(result)
-                    summary.record(finding)
+                    summary.emit(finding)
                     if not quiet:
                         _say(
                             f"  [{param}] {name} -> "
