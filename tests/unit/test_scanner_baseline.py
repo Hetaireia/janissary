@@ -47,7 +47,7 @@ def make_scanner(monkeypatch):
             params=[param],
             detect_waf=False,  # WAF detection would hit the real network
         )
-        monkeypatch.setattr(scanner, "preflight", lambda: (True, ""))
+        monkeypatch.setattr(scanner, "preflight", lambda: (True, "", True))
         calls: list[tuple[str, str, str]] = []
 
         def fake_paced_request(url, param_, value):

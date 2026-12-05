@@ -90,4 +90,5 @@ def test_scanner_aborts_on_preflight_failure():
     summary = sc.scan(quiet=True)
     assert summary.aborted is True
     assert "request error" in summary.abort_reason
-    assert summary.total_requests == 1
+    # ADR-036 §3: RequestException = no response observed -> not measured
+    assert summary.total_requests == 0

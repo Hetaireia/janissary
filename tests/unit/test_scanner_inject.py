@@ -244,7 +244,7 @@ def test_scan_suppresses_length_anomaly_on_stable_2xx(monkeypatch):
     the payload response is also 2xx. Real detection for those cases
     requires content-signature gates."""
     s = _scanner("POST", "cookie")
-    monkeypatch.setattr(s, "preflight", lambda: (True, ""))
+    monkeypatch.setattr(s, "preflight", lambda: (True, "", True))
 
     def paced(url, param, value):
         if value == "1":
@@ -265,7 +265,7 @@ def test_scan_suppresses_corroborators_on_erroring_baseline(monkeypatch):
 
     s = _scanner("POST", "cookie")
 
-    monkeypatch.setattr(s, "preflight", lambda: (True, ""))
+    monkeypatch.setattr(s, "preflight", lambda: (True, "", True))
 
     def paced(url, param, value):
 
@@ -296,7 +296,7 @@ def test_scan_suppresses_sqli_reflection_on_echoing_target(monkeypatch):
     this gate, every reflecting header/param became a false sqli and
     traversal finding in the JSONL artifact."""
     s = _scanner("POST", "cookie")
-    monkeypatch.setattr(s, "preflight", lambda: (True, ""))
+    monkeypatch.setattr(s, "preflight", lambda: (True, "", True))
 
     def paced(url, param, value):
         if value == "1":
@@ -314,7 +314,7 @@ def test_scan_keeps_xss_reflection_on_echoing_target(monkeypatch):
     the same echoing target is exactly the case where a raw echo IS the
     bug. reflected_xss must still be emitted."""
     s = _scanner("POST", "cookie")
-    monkeypatch.setattr(s, "preflight", lambda: (True, ""))
+    monkeypatch.setattr(s, "preflight", lambda: (True, "", True))
 
     def paced(url, param, value):
         if value == "1":

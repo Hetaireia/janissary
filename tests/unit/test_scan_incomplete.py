@@ -19,7 +19,7 @@ def test_preflight_abort_does_not_set_scan_incomplete(monkeypatch):
     from janissary.engine import scanner as scanner_mod
 
     def fake_preflight(self):
-        return (False, "target unreachable")
+        return (False, "target unreachable", False)
 
     monkeypatch.setattr(scanner_mod.Scanner, "preflight", fake_preflight)
     s = scanner_mod.Scanner(target="http://x/", params=["q"], method="GET")
