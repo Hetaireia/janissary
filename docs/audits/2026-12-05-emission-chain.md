@@ -237,26 +237,36 @@ channel. E4 adds that channel - the content-proof investment P5 (section 7) was 
 
 Status: PROPOSED, queued behind the current operation. Discovery and each oracle land as
 separate PRs in dependency order; none is authorized for code until this section is reviewed.
+Decision record: ADR-060 (Proposed), which adopts this section's E4a-E4d lettering and M75
+mapping and adds the review refinements folded into E4a/E4b below.
 
 Governance invariant: discovery never emits a verified finding by itself. E4a produces only
 unproven candidates. Promotion happens only via E4b/E4c/E4d under the mapping below, and only
 after that step's mandatory negative controls pass.
 
 E4a - Sink discovery.
-- Identify endpoints/parameters that take a caller-controlled destination path or filename
-  (multipart file fields; path / dir / destination / filename parameters) from the OpenAPI
-  specs janissary already ingests and from HTML form parsing.
-- Probe traversal forms there (relative, URL-encoded ..%2f, leading slash, and the E1/E3
-  encodings) - not just query params.
+- First slice, single source: OpenAPI 3.0 request bodies janissary already ingests - import
+  multipart/form-data fields of type string / format binary as upload-input candidates. Candidate
+  metadata preserves the distinction that a multipart binary field establishes an upload *input*,
+  not necessarily a caller-controlled server-side *destination* (upload-input is strictly weaker
+  than destination-bearing).
+- Separately scoped later slices (not E4a, and not silent expansions of it): HTML multipart
+  <form> file-input discovery; and destination-name recognition for path / dir / destination /
+  filename parameters, which are weak evidence and get their own recognition rules and tests.
+- Probe traversal forms on confirmed candidates (relative, URL-encoded ..%2f, leading slash, and
+  the E1/E3 encodings) - not just query params.
 - Output: CandidateFinding(s) only; no exploitability claim.
 - Acceptance: new sinks emitted as unproven candidates on a fixture app; no verified finding
-  from discovery alone; existing param probing unchanged.
+  from discovery alone; existing param probing unchanged. Negative: a non-multipart body, a
+  multipart body with no binary field, and a JSON body emit no upload-input candidate.
 
 E4b - Write/existence oracle (requires E4a).
 - Endpoint-semantics precondition: the oracle fires only where there is evidence the endpoint
   actually exercises the relevant destination-creation operation. It MUST NOT infer filesystem
   existence from generic HTTP success/failure - handlers that overwrite, normalize, reject, or
-  silently redirect destinations do not exhibit the asymmetry and are excluded.
+  silently redirect destinations do not exhibit the asymmetry and are excluded. An upload-input
+  candidate is promoted to destination-bearing only on evidence tying the response to a stored
+  upload/destination path; a 201 or a Location header alone is not filesystem-destination proof.
 - Oracle: where the precondition holds, a destination resolving onto an existing non-directory
   object fails creation (error / no URL) while an absent destination succeeds (URL returned);
   that asymmetry makes the write endpoint a file-existence oracle - the same differential shape
