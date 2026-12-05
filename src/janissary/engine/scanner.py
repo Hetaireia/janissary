@@ -1607,7 +1607,7 @@ class Scanner:
             return None
         return ResponseSnapshot.from_response(reply, normalizer=self.normalizer)
 
-    def preflight(self) -> tuple[bool, str]:
+    def preflight(self) -> tuple[bool, str, bool]:
         """One request to confirm the endpoint responds.
 
         Uses the configured injection vector with a benign value so
@@ -1618,14 +1618,14 @@ class Scanner:
         try:
             r = self._request(self.target, param, "1", allow_redirects=True)
         except requests.RequestException as e:
-            return False, f"request error: {e}"
+            return False, f"request error: {e}", False
         if r is None:
-            return False, "no response"
+            return False, "no response", False
         if r.status_code >= 500:
-            return False, f"server error: HTTP {r.status_code}"
+            return False, f"server error: HTTP {r.status_code}", True
         if not (r.text or "").strip():
-            return False, "empty body"
-        return True, ""
+            return False, "empty body", True
+        return True, "", True
 
     # ---------------------------------------------------------------
 
@@ -1906,9 +1906,10 @@ class Scanner:
             summary.abort_reason = "no WS payloads provided"
             return summary
 
-        ok, reason = self.preflight()
-        # D-7 audit: MEASURED — one per WebSocket phase preflight
-        summary.requests_measured += 1
+        ok, reason, observed = self.preflight()
+        if observed:
+            # D-7 audit: MEASURED — one per WebSocket phase preflight
+            summary.requests_measured += 1
         if not ok:
             summary.aborted = True
             summary.abort_reason = reason
@@ -2060,9 +2061,10 @@ class Scanner:
             method="POST",  # GraphQLClient is POST-only
         )
 
-        ok, reason = self.preflight()
-        # D-7 audit: MEASURED — one per GraphQL phase preflight
-        summary.requests_measured += 1
+        ok, reason, observed = self.preflight()
+        if observed:
+            # D-7 audit: MEASURED — one per GraphQL phase preflight
+            summary.requests_measured += 1
         if not ok:
             summary.aborted = True
             summary.abort_reason = reason
@@ -2585,9 +2587,10 @@ class Scanner:
         summary.auth_state = (
             "authenticated" if self.auth_configured else "unauthenticated"
         )
-        ok, reason = self.preflight()
-        # D-7 audit: MEASURED — one per main-scan preflight
-        summary.requests_measured += 1
+        ok, reason, observed = self.preflight()
+        if observed:
+            # D-7 audit: MEASURED — one per main-scan preflight
+            summary.requests_measured += 1
         if not ok:
             summary.aborted = True
             summary.abort_reason = reason

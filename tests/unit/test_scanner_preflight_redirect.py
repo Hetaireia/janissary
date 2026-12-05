@@ -25,7 +25,7 @@ def test_preflight_passes_allow_redirects_true():
         return r
 
     scanner._request = fake_request
-    ok, reason = scanner.preflight()
+    ok, reason, _ = scanner.preflight()
     assert ok is True, (
         f"preflight should pass when redirect-followed body is non-empty; reason={reason!r}"
     )
@@ -51,7 +51,7 @@ def test_preflight_still_aborts_on_empty_final_body():
         return r
 
     scanner._request = fake_request
-    ok, reason = scanner.preflight()
+    ok, reason, _ = scanner.preflight()
     assert ok is False
     assert "empty" in reason.lower()
 
@@ -71,5 +71,5 @@ def test_preflight_does_not_abort_on_4xx():
         return r
 
     scanner._request = fake_request
-    ok, _reason = scanner.preflight()
+    ok, _reason, _ = scanner.preflight()
     assert ok is True
