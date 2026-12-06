@@ -33,7 +33,7 @@ services:
       WORDPRESS_DB_USER: wp
       WORDPRESS_DB_PASSWORD: wppw
       WORDPRESS_DB_NAME: wordpress
-      SHIELD_PLUGIN_VERSION: \${SHIELD_PLUGIN_VERSION:-18.5.9}
+      SHIELD_PLUGIN_VERSION: ${SHIELD_PLUGIN_VERSION:-18.5.9}
     volumes:
       - wpdata:/var/www/html
       - ./:/build
