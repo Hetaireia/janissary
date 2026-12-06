@@ -184,6 +184,8 @@ def _args(spec_path, **over):
     ]
     if over.pop("allow_upload_writes", False):
         argv.append("--allow-upload-writes")
+    if over.pop("allow_upload_oracle_writes", False):
+        argv.append("--allow-upload-oracle-writes")
     if "upload_max_files" in over:
         argv += ["--upload-max-files", str(over.pop("upload_max_files"))]
     if "upload_max_requests" in over:
@@ -320,3 +322,60 @@ def test_report_carries_capabilities_and_manifest(tmp_path):
     assert doc["upload_capabilities"][0]["schema_version"] == 1
     manifest = doc["upload_cleanup_manifest"]
     assert manifest and manifest[0]["filename"].startswith("jan-e4b-")
+
+
+# --- E4b.2 write/existence oracle -------------------------------------------
+
+
+def test_oracle_verified_on_dir_create(tmp_path):
+    state, summary = _run(
+        tmp_path,
+        "dir-create",
+        allow_upload_writes=True,
+        allow_upload_oracle_writes=True,
+    )
+    rec = _caps(summary)[0]
+    assert rec["stage"] == "e4b.2"
+    assert rec["oracle_outcome"] == "verified"
+    # Both rounds recorded; C2 is the existence probe in each.
+    rounds = {c["round"] for c in rec["controls"]}
+    assert rounds == {1, 2}
+    # Still only an unproven candidate; never a finding.
+    assert (
+        summary.candidates and summary.candidates[0].verification_status == "unproven"
+    )
+    assert list(summary.findings) == []
+    # Ceilings held against observed traffic: <=6 files, <=9 upload requests.
+    assert len(state.files) <= 6
+    assert len(state.uploads) <= 9
+
+
+def test_oracle_abstains_overwrite_and_short_circuits(tmp_path):
+    state, summary = _run(
+        tmp_path,
+        "overwrite",
+        allow_upload_writes=True,
+        allow_upload_oracle_writes=True,
+    )
+    rec = _caps(summary)[0]
+    assert rec["oracle_outcome"] == "overwrite-handler"
+    # Short-circuit: baseline + C2 only, no C3/C4 and no round 2.
+    assert len(state.uploads) == 2
+
+
+def test_oracle_not_run_without_oracle_flag(tmp_path):
+    _, summary = _run(tmp_path, "dir-create", allow_upload_writes=True)
+    rec = _caps(summary)[0]
+    assert rec["stage"] == "e4b.1"
+    assert rec["oracle_outcome"] == "not-run"
+
+
+def test_oracle_flag_requires_writes_flag(tmp_path):
+    from janissary.cli import build_parser, cmd_scan
+
+    spec = tmp_path / "s.json"
+    spec.write_text(json.dumps(_spec("http://127.0.0.1:1", "dir-create")), "utf-8")
+    args = build_parser().parse_args(
+        ["scan", "--openapi", str(spec), "--allow-upload-oracle-writes", "--quiet"]
+    )
+    assert cmd_scan(args) == 64

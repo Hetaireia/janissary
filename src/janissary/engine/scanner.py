@@ -972,6 +972,7 @@ class Scanner:
         json_template: dict | None = None,
         upload_field: str | None = None,
         upload_writes: bool = False,
+        upload_oracle: bool = False,
         upload_budget: object | None = None,
         upload_required_fields: list | None = None,
         upload_field_examples: dict | None = None,
@@ -1009,6 +1010,10 @@ class Scanner:
         # sends nothing. upload_budget is a shared UploadBudget across the
         # scan, enforced before every upload request.
         self.upload_writes = upload_writes
+        # ADR-061 E4b.2: the write/existence oracle. Requires upload_writes;
+        # runs only on a destination-bearing endpoint. Still emits no verified
+        # finding -- its result is an endpoint-capability record.
+        self.upload_oracle = upload_oracle
         self.upload_budget = upload_budget
         self.upload_required_fields = list(upload_required_fields or [])
         self.upload_field_examples = dict(upload_field_examples or {})
@@ -2637,7 +2642,11 @@ class Scanner:
         manifest: list = []
         record_id = f"e4b1-{nonce}"
 
-        def _emit_record(linkage: dict) -> None:
+        def _emit_record(
+            linkage: dict,
+            oracle_outcome: str = up.ORACLE_NOT_RUN,
+            controls: list | None = None,
+        ) -> None:
             budget = self.upload_budget
             accounting = (
                 budget.endpoint_usage(endpoint_key)
@@ -2645,12 +2654,15 @@ class Scanner:
                 else {"requests_attempted": 0, "files_charged": 0}
             )
             accounting["responses_observed"] = summary.requests_measured
+            stage = "e4b.2" if oracle_outcome != up.ORACLE_NOT_RUN else "e4b.1"
             summary.upload_capabilities.append(
                 up.UploadCapabilityRecord(
                     record_id=record_id,
                     endpoint=endpoint,
-                    stage="e4b.1",
+                    stage=stage,
                     linkage=linkage,
+                    oracle_outcome=oracle_outcome,
+                    controls=controls or [],
                     nonce_manifest=manifest,
                     request_accounting=accounting,
                 ).to_dict()
@@ -2708,12 +2720,32 @@ class Scanner:
         )
         retrieval_confirmed = False
         linked_url = ""
+        oracle_outcome = up.ORACLE_NOT_RUN
+        controls: list = []
 
         if linkage_result.established:
             summary.detection_only_reason = up.GRADE_DESTINATION_BEARING
             linked_url, retrieval_confirmed = self._confirm_upload_retrieval(
                 response, nonce, endpoint_key, budget, summary
             )
+            # ADR-061 E4b.2: on a destination-bearing endpoint, optionally run
+            # the write/existence oracle (only with upload_oracle). Its result
+            # is a capability statement, never a finding.
+            if self.upload_oracle:
+                oracle_outcome, controls = self._run_upload_write_oracle(
+                    summary,
+                    baseline_nonce=nonce,
+                    baseline_status=response.status_code,
+                    endpoint_key=endpoint_key,
+                    form=form,
+                    manifest=manifest,
+                )
+            detail = (
+                "caller-chosen upload filename resolved onto a server-stored "
+                "path (destination-bearing, unproven); write proof requires E4c"
+            )
+            if oracle_outcome == up.ORACLE_VERIFIED:
+                detail += "; write/existence oracle verified (endpoint behaviour)"
             candidate = CandidateFinding(
                 param=self.upload_field or "upload",
                 payload_name=filename,
@@ -2721,10 +2753,7 @@ class Scanner:
                 category="pathtraver-write",
                 severity="medium",
                 finding_type="upload_destination_linkage",
-                detail=(
-                    "caller-chosen upload filename resolved onto a server-stored "
-                    "path (destination-bearing, unproven); write proof requires E4c"
-                ),
+                detail=detail,
                 response_status=response.status_code,
                 response_length=len(response.text or ""),
                 response_content_type=response.headers.get("Content-Type", ""),
@@ -2743,12 +2772,19 @@ class Scanner:
                 "matched_excerpt": linkage_result.matched_excerpt,
                 "retrieval_confirmed": retrieval_confirmed,
                 "linked_url": linked_url,
-            }
+            },
+            oracle_outcome=oracle_outcome,
+            controls=controls,
         )
         if not quiet:
             _say(
                 f"  [upload:{self.upload_field}] {linkage_result.outcome}"
                 + (" (destination-bearing)" if linkage_result.established else "")
+                + (
+                    f" oracle={oracle_outcome}"
+                    if oracle_outcome != up.ORACLE_NOT_RUN
+                    else ""
+                )
             )
 
     def _confirm_upload_retrieval(self, response, nonce, endpoint_key, budget, summary):
@@ -2781,6 +2817,189 @@ class Scanner:
         summary.requests_measured += 1
         confirmed = f"{up.CONTENT_MARKER} {nonce}" in (got.text or "")
         return linked, confirmed
+
+    def _upload_once(
+        self, nonce, suffix, files_charge, endpoint_key, form, control, rnd
+    ):
+        """ADR-061 E4b.2: one oracle upload, budget-gated and classified.
+
+        Returns a result dict: ok (reserved+sent), status, result (a
+        LINKAGE_* outcome), created (a stored object resulted), and
+        caller_controlled (our chosen name landed as a path). Appends the
+        filename to the shared manifest when a request is actually sent.
+        """
+        from janissary.engine import upload_probe as up
+
+        name, content, ctype = up.build_artifact(nonce, suffix)
+        budget = self.upload_budget
+        if budget is not None and not budget.reserve(endpoint_key, files=files_charge):
+            return {
+                "ok": False,
+                "result": up.ORACLE_BUDGET,
+                "control": control,
+                "round": rnd,
+            }
+        self._upload_manifest.append(
+            {"filename": name, "stage": "e4b.2", "control": control, "round": rnd}
+        )
+        headers = {
+            k: v for k, v in self._headers().items() if k.lower() != "content-type"
+        }
+        try:
+            resp = self.session.post(
+                self.target,
+                files={self.upload_field: (name, content, ctype)},
+                data=form,
+                headers=headers,
+                timeout=self.timeout,
+                proxies=self.proxies,
+                allow_redirects=False,
+            )
+        except requests.RequestException:
+            return {
+                "ok": False,
+                "result": up.ORACLE_TRANSPORT,
+                "control": control,
+                "round": rnd,
+            }
+        self._upload_measured_sink.requests_measured += 1
+        lr = up.classify_linkage(
+            nonce,
+            resp.status_code,
+            dict(resp.headers or {}),
+            resp.text or "",
+            suffix_tag=suffix,
+        )
+        created = lr.outcome in (
+            up.LINKAGE_ESTABLISHED,
+            up.LINKAGE_NOT_CALLER_CONTROLLED,
+        )
+        return {
+            "ok": True,
+            "status": resp.status_code,
+            "result": lr.outcome,
+            "created": created,
+            "caller_controlled": lr.outcome == up.LINKAGE_ESTABLISHED,
+            "control": control,
+            "round": rnd,
+        }
+
+    def _run_upload_write_oracle(
+        self, summary, *, baseline_nonce, baseline_status, endpoint_key, form, manifest
+    ):
+        """ADR-061 E4b.2: five controls over two rounds (D5/D5a).
+
+        Round 1 reuses the E4b.1 baseline as C1; C2 re-uploads the baseline
+        name (existence probe, must fail), C3 a fresh name, C4 a nonce-suffixed
+        name. Round 2 repeats with fresh nonces. The oracle verifies only when
+        every round shows the C2 collision-failure asymmetry with C1/C3/C4
+        creating. Never a single response; it is never a verified finding.
+
+        Returns (oracle_outcome, controls). controls is a list of per-control
+        result dicts for the capability record.
+        """
+        from janissary.engine import upload_probe as up
+
+        # Threaded state the upload helper writes to (manifest + measured).
+        self._upload_manifest = manifest
+        self._upload_measured_sink = summary
+
+        controls: list = []
+
+        def _round(base_nonce, rnd, c1_result):
+            steps = [c1_result]
+            # C2 existing-object: re-upload the baseline name (0 files; the
+            # existence probe is expected to fail, creating nothing).
+            steps.append(
+                self._upload_once(
+                    base_nonce, "", 0, endpoint_key, form, "c2-existing", rnd
+                )
+            )
+            # Short-circuit: if C2 created, this is overwrite/normalize.
+            if steps[1].get("created"):
+                return steps, False
+            steps.append(
+                self._upload_once(
+                    up.make_nonce(), "", 1, endpoint_key, form, "c3-absent", rnd
+                )
+            )
+            steps.append(
+                self._upload_once(
+                    base_nonce, "s", 1, endpoint_key, form, "c4-suffixed", rnd
+                )
+            )
+            return steps, True
+
+        c1r1 = {
+            "ok": True,
+            "status": baseline_status,
+            "result": up.LINKAGE_ESTABLISHED,
+            "created": True,
+            "caller_controlled": True,
+            "control": "c1-baseline",
+            "round": 1,
+        }
+        r1, cont1 = _round(baseline_nonce, 1, c1r1)
+        controls.extend(r1)
+        outcome = self._classify_oracle(r1, cont1)
+        if outcome is not None:
+            return outcome, controls
+
+        # Round 2: fresh baseline A'.
+        a2 = up.make_nonce()
+        c1r2 = self._upload_once(a2, "", 1, endpoint_key, form, "c1-baseline", 2)
+        r2, cont2 = _round(a2, 2, c1r2)
+        controls.extend(r2)
+        outcome2 = self._classify_oracle(r2, cont2)
+        if outcome2 is not None:
+            return outcome2, controls
+
+        # Both rounds showed the clean collision asymmetry.
+        return up.ORACLE_VERIFIED, controls
+
+    def _classify_oracle(self, steps, completed):
+        """Map one round's control results to an outcome, or None if verified.
+
+        Precedence (ADR-061 D5): transport/budget first, then redirect, then
+        instability (5xx/429), then C2-created (overwrite/normalize), then a
+        rejected baseline/absent control, else None (this round is clean).
+        """
+        from janissary.engine import upload_probe as up
+
+        by = {s.get("control"): s for s in steps}
+        for s in steps:
+            if s.get("result") == up.ORACLE_BUDGET:
+                return up.ORACLE_BUDGET
+            if s.get("result") == up.ORACLE_TRANSPORT:
+                return up.ORACLE_TRANSPORT
+        for s in steps:
+            if s.get("result") == up.LINKAGE_REDIRECT:
+                return up.ORACLE_REDIRECT
+            st = s.get("status")
+            if isinstance(st, int) and (st >= 500 or st == 429):
+                return up.ORACLE_UNSTABLE
+        c2 = by.get("c2-existing")
+        if not completed and c2 is not None and c2.get("created"):
+            return (
+                up.ORACLE_OVERWRITE
+                if c2.get("caller_controlled")
+                else up.ORACLE_NORMALIZE
+            )
+        # A complete round must show C1/C3/C4 created and C2 not created.
+        c1, c3, c4 = by.get("c1-baseline"), by.get("c3-absent"), by.get("c4-suffixed")
+        if c1 and not c1.get("created"):
+            return up.ORACLE_REJECT
+        if c3 and not c3.get("created"):
+            return up.ORACLE_REJECT
+        if (c3 and not c3.get("caller_controlled")) or (c4 and not c4.get("created")):
+            return up.ORACLE_UNSTABLE
+        if c2 is not None and c2.get("created"):
+            return (
+                up.ORACLE_OVERWRITE
+                if c2.get("caller_controlled")
+                else up.ORACLE_NORMALIZE
+            )
+        return None
 
     def scan(self, quiet: bool = False) -> ScanSummary:
         summary = ScanSummary(

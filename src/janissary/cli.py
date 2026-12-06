@@ -416,6 +416,7 @@ def _build_scanner(
     json_template,
     upload_field: str | None = None,
     upload_writes: bool = False,
+    upload_oracle: bool = False,
     upload_budget: object | None = None,
     upload_required_fields: list | None = None,
     upload_field_examples: dict | None = None,
@@ -454,6 +455,7 @@ def _build_scanner(
         json_template=json_template,
         upload_field=upload_field,
         upload_writes=upload_writes,
+        upload_oracle=upload_oracle,
         upload_budget=upload_budget,
         upload_required_fields=upload_required_fields,
         upload_field_examples=upload_field_examples,
@@ -726,6 +728,7 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
     # default. One budget is shared across every upload endpoint so the
     # scan-wide file/request ceilings hold.
     upload_writes = bool(getattr(args, "allow_upload_writes", False))
+    upload_oracle = bool(getattr(args, "allow_upload_oracle_writes", False))
     upload_budget = None
     if upload_writes:
         from janissary.engine.upload_probe import UploadBudget
@@ -816,6 +819,7 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
                         json_template=utgt["json_template"],
                         upload_field=utgt["upload_field"],
                         upload_writes=upload_writes,
+                        upload_oracle=upload_oracle,
                         upload_budget=upload_budget,
                         upload_required_fields=utgt.get("upload_required_fields"),
                         upload_field_examples=utgt.get("upload_field_examples"),
@@ -904,6 +908,17 @@ def cmd_scan(args: argparse.Namespace) -> int:
     if getattr(args, "show_version", False):
         print(f"janissary {__version__}")
         return 0
+
+    # ADR-061 E4b.2: the oracle opt-in requires the E4b.1 opt-in; the second
+    # flag is never upgraded to imply the first.
+    if getattr(args, "allow_upload_oracle_writes", False) and not getattr(
+        args, "allow_upload_writes", False
+    ):
+        print(
+            "[!] --allow-upload-oracle-writes requires --allow-upload-writes",
+            file=sys.stderr,
+        )
+        return 64
 
     # M83: validate and convert --record-case-dir before any scan branch
     if getattr(args, "record_case_dir", None) is not None:
@@ -2289,6 +2304,17 @@ def build_parser() -> argparse.ArgumentParser:
             "Allow upload probes that create files on the target. Files may "
             "remain after scanning. Disabled by default. (ADR-061 E4b.1, "
             "--openapi only.)"
+        ),
+    )
+    scan.add_argument(
+        "--allow-upload-oracle-writes",
+        action="store_true",
+        default=False,
+        help=(
+            "Additionally allow the E4b.2 write/existence oracle, which "
+            "creates up to 5 more files per upload endpoint. Requires "
+            "--allow-upload-writes. Files may remain after scanning. "
+            "Disabled by default. (ADR-061 E4b.2, --openapi only.)"
         ),
     )
     scan.add_argument(
