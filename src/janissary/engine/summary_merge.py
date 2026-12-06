@@ -70,6 +70,16 @@ def merge_scan_summaries(summaries: list[ScanSummary]) -> ScanSummary:
             merged.findings.append(f)
         for c in s.candidates:
             merged.candidates.append(c)
+        for rec in getattr(s, "upload_capabilities", ()):  # ADR-061 E4b
+            merged.upload_capabilities.append(rec)
+        # ADR-060/061: carry the strongest upload grade seen across targets.
+        if getattr(s, "detection_only", False):
+            merged.detection_only = True
+            _rank = {"upload-input": 1, "destination-bearing": 2}
+            if _rank.get(s.detection_only_reason or "", 0) >= _rank.get(
+                merged.detection_only_reason or "", 0
+            ):
+                merged.detection_only_reason = s.detection_only_reason
         merged.requests_measured += s.requests_measured
         merged.requests_estimated += s.requests_estimated
         for key, val in s.requests_estimated_breakdown.items():
