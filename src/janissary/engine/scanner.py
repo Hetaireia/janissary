@@ -801,6 +801,12 @@ class ScanSummary:
     aborted: bool = False
     abort_reason: str | None = None
     scan_incomplete: bool = False  # True if aborted mid-scan (partial results present)
+    # ADR-060 E4a consumption: an upload-input target was recognised but not
+    # actively probed. Detection-only is the default for multipart upload
+    # inputs -- no upload dispatched, no write attempted (E4c owns that, and is
+    # disabled by default). detection_only_reason names the grade deferred.
+    detection_only: bool = False
+    detection_only_reason: str | None = None
     # Auth lifecycle state (JAN-L02). Unknown by default: sub-summaries
     # from host-bypass, GraphQL and WebSocket have no auth context.
     auth_state: str = "unknown"
@@ -959,6 +965,7 @@ class Scanner:
         ssrf_headers: bool = False,
         carry_required_params: bool = True,
         json_template: dict | None = None,
+        upload_field: str | None = None,
         baseline_value: str = "",
         normalizer: BaselineNormalizer | None = None,
         collect_observations: bool = False,
@@ -985,6 +992,9 @@ class Scanner:
         self._carried: dict[str, str] = {}
         self._carry_dropped: set[str] = set()
         self.json_template = json_template
+        # ADR-060 E4a: the multipart binary field this upload-input target
+        # names. Carried, not injected -- the param loop never touches it.
+        self.upload_field = upload_field
         self.normalizer = normalizer if normalizer is not None else HTTPNormalizer()
         self.baseline_value = baseline_value
         self._ssrf_poll_delays: list[float] = [2.0, 3.0, 5.0]
@@ -1037,10 +1047,13 @@ class Scanner:
             "param-name",
             "json-body",
             "path",
+            "multipart-upload",
         }:
             raise ValueError(f"invalid inject_in: {inject_in!r}")
         if self.inject_in == "json-body" and not self.json_template:
             raise ValueError("inject_in='json-body' requires json_template")
+        if self.inject_in == "multipart-upload" and not self.upload_field:
+            raise ValueError("inject_in='multipart-upload' requires upload_field")
         if self.inject_in == "path":  # noqa: SIM102
             if not any(f"{{{p}}}" in self.target for p in self.params):
                 raise ValueError(
@@ -2583,6 +2596,20 @@ class Scanner:
             params=self.params,
             method=self.method,
         )
+
+        if self.inject_in == "multipart-upload":
+            # ADR-060 E4a consumption. A multipart binary field is an upload
+            # *input*, not a proven caller-controlled write destination. This
+            # slice makes the target constructible and carries it under a
+            # distinct dispatch mode; it does NOT dispatch an upload or attempt
+            # any write. Active real-FS proof is E4c, disabled by default. The
+            # return precedes preflight: no request of any kind is sent.
+            summary.detection_only = True
+            summary.detection_only_reason = "upload-input"
+            self._write_recording_status()
+            self._write_probe_evidence_status()
+            self._write_wire_assertion_status()
+            return summary
 
         summary.auth_state = (
             "authenticated" if self.auth_configured else "unauthenticated"

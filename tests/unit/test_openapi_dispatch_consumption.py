@@ -11,8 +11,14 @@ These tests construct the Scanner Stage 6 will construct. They scan
 nothing, hit no network, and need no live target.
 """
 
+import pytest
+
 from janissary.engine.scanner import Scanner
-from janissary.importers.dispatch import build_scan_targets
+from janissary.importers.dispatch import (
+    MULTIPART_UPLOAD_MODE,
+    build_scan_targets,
+    build_upload_scan_targets,
+)
 from janissary.importers.openapi import Operation
 
 
@@ -96,3 +102,92 @@ def test_mixed_operation_all_targets_construct():
     assert len(targets) == 4
     for t in targets:
         _construct(t)
+
+
+# --- ADR-060 E4a consumption: multipart upload-input targets ---------------
+
+
+def _upload_op(fields, path="/files", method="POST", base_url="http://example.test"):
+    return Operation(
+        path=path,
+        method=method,
+        operation_id="upload",
+        parameter_names=[],
+        parameter_locations={},
+        base_url=base_url,
+        upload_inputs=[
+            {"field": f, "media_type": "multipart/form-data", "kind": "binary"}
+            for f in fields
+        ],
+    )
+
+
+def _construct_upload(target):
+    """The call the upload-consumption slice makes. Must not raise."""
+    return Scanner(
+        target=target["url"],
+        params=target["params"],
+        method=target["method"],
+        inject_in=target["inject_in"],
+        json_template=target["json_template"],
+        upload_field=target["upload_field"],
+    )
+
+
+def test_upload_target_constructs_scanner():
+    """Every upload scan target must construct a Scanner (the E4a invariant)."""
+    op = _upload_op(["file"])
+    targets = build_upload_scan_targets(op)
+    assert len(targets) == 1
+    for t in targets:
+        _construct_upload(t)
+
+
+def test_upload_target_mode_is_distinct_not_auto():
+    """ADR-060: an upload input is carried under its own mode, never 'auto'."""
+    op = _upload_op(["avatar", "attachment"])
+    targets = build_upload_scan_targets(op)
+    assert len(targets) == 2
+    for t in targets:
+        assert t["inject_in"] == MULTIPART_UPLOAD_MODE
+        assert t["inject_in"] != "auto"
+        # The binary field rides in upload_field, never in params.
+        assert t["params"] == []
+        assert t["upload_field"] in ("avatar", "attachment")
+
+
+def test_multipart_upload_mode_requires_field():
+    """The mode must carry its field; constructing without one is a hard error."""
+    with pytest.raises(ValueError, match="requires upload_field"):
+        Scanner(
+            target="http://example.test/files",
+            params=[],
+            method="POST",
+            inject_in=MULTIPART_UPLOAD_MODE,
+        )
+
+
+def test_upload_scan_is_detection_only_and_sends_nothing():
+    """Scanning an upload target dispatches no upload and attempts no write.
+
+    scan() recognises the mode and returns before preflight: no request of
+    any kind is sent, so this runs offline. detection_only records that the
+    upload-input grade was deferred, not actively probed (E4c owns the write
+    proof and is disabled by default).
+    """
+    op = _upload_op(["file"])
+    target = build_upload_scan_targets(op)[0]
+    scanner = _construct_upload(target)
+    summary = scanner.scan(quiet=True)
+    assert summary.detection_only is True
+    assert summary.detection_only_reason == "upload-input"
+    assert summary.requests_measured == 0
+    assert summary.finding_count == 0
+    assert list(summary.findings) == []
+    assert not summary.aborted
+
+
+def test_no_upload_inputs_yields_no_upload_targets():
+    """An operation with no multipart binary field produces no upload target."""
+    op = _upload_op([])
+    assert build_upload_scan_targets(op) == []
