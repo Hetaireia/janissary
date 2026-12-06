@@ -82,7 +82,7 @@ This routes the one site that currently emits unproven. The other unguarded `rec
 
 ## 4. P2 — ADR-036 accounting amendment
 
-**Status: SHIPPED.** `:3294` noexist probe in PR #9; `:2577` preflight (all three phase call-sites) in PR #10. The four sibling dispatch-counting sites (1378/1427/1502/1588) remain and are tracked as P2c (section 8). The spec below records what shipped.
+**Status: SHIPPED.** `:3294` noexist probe in PR #9; `:2577` preflight (all three phase call-sites) in PR #10. The four sibling dispatch-counting sites (header sink, public asset, template probe, computed pair) are brought into §3 compliance in P2c (section 8). The spec below records what shipped.
 
 ADR-036 is Accepted and implemented; two sites violated its §Decision 1 / §3 ("one-to-one with an observed response").
 
@@ -184,7 +184,11 @@ Group 1 - close the confirmed defects (small, isolated, no decisions):
            ADR-036 §3 governs (measured = observed response); preflight returns
            (ok, reason, observed) and counts only when observed; recon test corrected
            (RequestException -> 0).
-         - P2c (queued): the four sibling dispatch-counting sites (1378/1427/1502/1588).
+         - P2c (SHIPPED): the four sibling sites now count on observed response, not
+           dispatch — header sink (gated on `r is not None`), public asset (`counted`
+           gated on a non-None `_origin_fetch`), template probe and computed pair
+           (increment moved past the exception/None guards). Six regression tests added
+           (one per failure path, plus the template no-reply branch).
   2. P3  status-writer integrity (swallow / tautological flags / sort_keys)
   3. P4  parse_evidence into _EVIDENCE_FIELDS               (latent; trivial; prevents a future silent drop)
 

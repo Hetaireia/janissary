@@ -1400,8 +1400,9 @@ class Scanner:
                 r = self._header_sink_request(name, value)
             except requests.RequestException:
                 r = None
-            # D-7 audit: MEASURED -- one per header sink request sent
-            summary.requests_measured += 1
+            if r is not None:
+                # D-7 audit: MEASURED -- one per observed header-sink response (ADR-036 §3)
+                summary.requests_measured += 1
             issued.append((uniq, payload.name, value, r))
             sink_of[uniq] = "header:" + name
         self._ssrf_poll_and_emit(
@@ -1449,9 +1450,11 @@ class Scanner:
             return asset
 
         def counted(path: str) -> dict | None:
-            # D-7 audit: MEASURED -- one per public-asset fetch
-            summary.requests_measured += 1
-            return self._origin_fetch(path)
+            resp = self._origin_fetch(path)
+            if resp is not None:
+                # D-7 audit: MEASURED -- one per observed public-asset response (ADR-036 §3)
+                summary.requests_measured += 1
+            return resp
 
         asset = select_public_asset(
             counted, f"/janissary_noexist_{self._traversal_nonce}"
@@ -1524,14 +1527,14 @@ class Scanner:
 
     def _template_request(self, param: str, value: str, summary: ScanSummary):
         """One template-probe request: (response, snapshot), or None on failure."""
-        # D-7 audit: MEASURED -- one per template-probe request (ADR-058).
-        summary.requests_measured += 1
         try:
             reply = self._paced_request(self.target, param, value)
         except requests.RequestException:
             return None
         if reply is None:
             return None
+        # D-7 audit: MEASURED -- one per observed template-probe response (ADR-036 §3, ADR-058)
+        summary.requests_measured += 1
         return reply, ResponseSnapshot.from_response(reply, normalizer=self.normalizer)
 
     def _probe_template(
@@ -1610,14 +1613,14 @@ class Scanner:
         self, param: str, value: str, summary: ScanSummary
     ) -> ResponseSnapshot | None:
         """One computed-pair request; None when it cannot be completed."""
-        # D-7 audit: MEASURED -- one per computed-pair request (ADR-056).
-        summary.requests_measured += 1
         try:
             reply = self._paced_request(self.target, param, value)
         except requests.RequestException:
             return None
         if reply is None:
             return None
+        # D-7 audit: MEASURED -- one per observed computed-pair response (ADR-036 §3, ADR-056)
+        summary.requests_measured += 1
         return ResponseSnapshot.from_response(reply, normalizer=self.normalizer)
 
     def preflight(self) -> tuple[bool, str, bool]:
