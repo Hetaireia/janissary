@@ -229,6 +229,30 @@ class HeuristicConfirmer:
         return None
 
 
+class UploadLinkageConfirmer:
+    """Mark E4b upload destination-linkage candidates as unproven (ADR-061 D6).
+
+    E4b.1 establishes that a caller-chosen filename landed on a server-stored
+    path (grade destination-bearing). That is a candidate, never a verified
+    vulnerability: a verified traversal write needs E4c's independent
+    filesystem observation or E4d. Recognises discovery_reason="e4b:*" and
+    returns unproven, preserving the reason. Placed before
+    AnalyzerImplicitConfirmer, which would otherwise confirm it.
+    """
+
+    name = "upload_linkage"
+
+    def confirm(self, candidate: CandidateFinding) -> Confirmation | None:
+        reason = candidate.discovery_reason or ""
+        if reason.startswith("e4b:"):
+            return Confirmation(
+                confirmed=True,
+                reason=reason,
+                unproven=True,
+            )
+        return None
+
+
 class IdorConfirmer:
     """Mark IDOR candidates as unproven (M42, ADR-024 D2).
 

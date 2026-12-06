@@ -14,7 +14,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qs, urlencode, urljoin, urlparse, urlunparse
 
 import requests
 
@@ -143,6 +143,7 @@ from janissary.verification.confirmers import (
     DnsOnlyOobConfirmer,
     HeuristicConfirmer,
     IdorConfirmer,
+    UploadLinkageConfirmer,
 )
 from janissary.verification.grading import grade_for
 
@@ -630,6 +631,7 @@ _ENGINE = VerificationEngine(
         GraphQLReconConfirmer(),
         HeuristicConfirmer(),
         IdorConfirmer(),
+        UploadLinkageConfirmer(),
         DnsOnlyOobConfirmer(),
         OracleConfirmer(),
         AnalyzerImplicitConfirmer(),
@@ -807,6 +809,9 @@ class ScanSummary:
     # disabled by default). detection_only_reason names the grade deferred.
     detection_only: bool = False
     detection_only_reason: str | None = None
+    # ADR-061 E4b: typed, non-finding records of observed upload behaviour per
+    # endpoint. Never enters findings; serialised top-level in the report.
+    upload_capabilities: list = field(default_factory=list)
     # Auth lifecycle state (JAN-L02). Unknown by default: sub-summaries
     # from host-bypass, GraphQL and WebSocket have no auth context.
     auth_state: str = "unknown"
@@ -966,6 +971,10 @@ class Scanner:
         carry_required_params: bool = True,
         json_template: dict | None = None,
         upload_field: str | None = None,
+        upload_writes: bool = False,
+        upload_budget: object | None = None,
+        upload_required_fields: list | None = None,
+        upload_field_examples: dict | None = None,
         baseline_value: str = "",
         normalizer: BaselineNormalizer | None = None,
         collect_observations: bool = False,
@@ -995,6 +1004,14 @@ class Scanner:
         # ADR-060 E4a: the multipart binary field this upload-input target
         # names. Carried, not injected -- the param loop never touches it.
         self.upload_field = upload_field
+        # ADR-061 E4b.1: opt-in destination-linkage probe. Off by default;
+        # when off, a multipart-upload target stays E4a detection-only and
+        # sends nothing. upload_budget is a shared UploadBudget across the
+        # scan, enforced before every upload request.
+        self.upload_writes = upload_writes
+        self.upload_budget = upload_budget
+        self.upload_required_fields = list(upload_required_fields or [])
+        self.upload_field_examples = dict(upload_field_examples or {})
         self.normalizer = normalizer if normalizer is not None else HTTPNormalizer()
         self.baseline_value = baseline_value
         self._ssrf_poll_delays: list[float] = [2.0, 3.0, 5.0]
@@ -2593,6 +2610,178 @@ class Scanner:
         except Exception:
             pass
 
+    def _upload_endpoint_key(self) -> str:
+        return f"{self.method} {self.target} {self.upload_field}"
+
+    def _run_upload_linkage_probe(self, summary, quiet: bool = False) -> None:
+        """ADR-061 E4b.1: one benign upload, classified for destination linkage.
+
+        Sends a single multipart POST carrying a nonce-named text artifact in
+        the upload field (plus any required sibling fields it can fill from
+        declared examples). Classifies the response into destination-bearing
+        or a stable abstention reason, records a capability record, and emits
+        an unproven candidate on promotion. Never emits a verified finding.
+        Budget is reserved before every request; a refusal abstains
+        budget-exhausted and sends nothing.
+        """
+        from janissary.engine import upload_probe as up
+
+        nonce = up.make_nonce()
+        filename, content, ctype = up.build_artifact(nonce)
+        endpoint_key = self._upload_endpoint_key()
+        endpoint = {
+            "method": self.method,
+            "url": self.target,
+            "field": self.upload_field,
+        }
+        manifest: list = []
+        record_id = f"e4b1-{nonce}"
+
+        def _emit_record(linkage: dict) -> None:
+            budget = self.upload_budget
+            accounting = (
+                budget.endpoint_usage(endpoint_key)
+                if budget is not None
+                else {"requests_attempted": 0, "files_charged": 0}
+            )
+            accounting["responses_observed"] = summary.requests_measured
+            summary.upload_capabilities.append(
+                up.UploadCapabilityRecord(
+                    record_id=record_id,
+                    endpoint=endpoint,
+                    stage="e4b.1",
+                    linkage=linkage,
+                    nonce_manifest=manifest,
+                    request_accounting=accounting,
+                ).to_dict()
+            )
+
+        # Required sibling fields we cannot fill from a declared example make
+        # the probe unsafe to send (we would guess a value): abstain.
+        form: dict[str, str] = {}
+        for fname in self.upload_required_fields:
+            if fname == self.upload_field:
+                continue
+            example = self.upload_field_examples.get(fname)
+            if not isinstance(example, str) or example == "":
+                _emit_record(
+                    {
+                        "result": up.LINKAGE_REQUIRED_FIELD_UNFILLABLE,
+                        "matched_excerpt": "",
+                    }
+                )
+                return
+            form[fname] = example
+
+        budget = self.upload_budget
+        if budget is not None and not budget.reserve(endpoint_key, files=1):
+            _emit_record({"result": up.LINKAGE_BUDGET_EXHAUSTED, "matched_excerpt": ""})
+            return
+
+        manifest.append(
+            {"filename": filename, "stage": "e4b.1", "control": "linkage", "round": 1}
+        )
+        headers = {
+            k: v for k, v in self._headers().items() if k.lower() != "content-type"
+        }
+        try:
+            response = self.session.post(
+                self.target,
+                files={self.upload_field: (filename, content, ctype)},
+                data=form,
+                headers=headers,
+                timeout=self.timeout,
+                proxies=self.proxies,
+                allow_redirects=False,
+            )
+        except requests.RequestException:
+            _emit_record({"result": up.LINKAGE_TRANSPORT_ERROR, "matched_excerpt": ""})
+            return
+        # ADR-036 §3: MEASURED only on an observed response.
+        summary.requests_measured += 1
+
+        linkage_result = up.classify_linkage(
+            nonce,
+            response.status_code,
+            dict(response.headers or {}),
+            response.text or "",
+        )
+        retrieval_confirmed = False
+        linked_url = ""
+
+        if linkage_result.established:
+            summary.detection_only_reason = up.GRADE_DESTINATION_BEARING
+            linked_url, retrieval_confirmed = self._confirm_upload_retrieval(
+                response, nonce, endpoint_key, budget, summary
+            )
+            candidate = CandidateFinding(
+                param=self.upload_field or "upload",
+                payload_name=filename,
+                payload_value=nonce,
+                category="pathtraver-write",
+                severity="medium",
+                finding_type="upload_destination_linkage",
+                detail=(
+                    "caller-chosen upload filename resolved onto a server-stored "
+                    "path (destination-bearing, unproven); write proof requires E4c"
+                ),
+                response_status=response.status_code,
+                response_length=len(response.text or ""),
+                response_content_type=response.headers.get("Content-Type", ""),
+                url=self.target,
+                method=self.method,
+                discovery_reason=f"{up.DISCOVERY_REASON_PREFIX}{up.GRADE_DESTINATION_BEARING}",
+                evidence_excerpt=linkage_result.matched_excerpt,
+            )
+            result = _ENGINE.verify(candidate)
+            if isinstance(result, VerifiedFinding):
+                summary.emit(_to_scan_finding(result))
+
+        _emit_record(
+            {
+                "result": linkage_result.outcome,
+                "matched_excerpt": linkage_result.matched_excerpt,
+                "retrieval_confirmed": retrieval_confirmed,
+                "linked_url": linked_url,
+            }
+        )
+        if not quiet:
+            _say(
+                f"  [upload:{self.upload_field}] {linkage_result.outcome}"
+                + (" (destination-bearing)" if linkage_result.established else "")
+            )
+
+    def _confirm_upload_retrieval(self, response, nonce, endpoint_key, budget, summary):
+        """Optional single GET of the linked path; writes nothing (ADR-061 D4).
+
+        Returns (linked_url, retrieval_confirmed). Abstains silently if no
+        linked URL is resolvable or the budget refuses the request. An
+        observed GET response is counted MEASURED (ADR-036 §3).
+        """
+        from janissary.engine import upload_probe as up
+
+        loc = response.headers.get("Location") or response.headers.get(
+            "Content-Location"
+        )
+        if not loc:
+            return "", False
+        linked = urljoin(self.target, loc)
+        if budget is not None and not budget.reserve(endpoint_key, files=0):
+            return linked, False
+        try:
+            got = self.session.get(
+                linked,
+                headers=self._headers(),
+                timeout=self.timeout,
+                proxies=self.proxies,
+                allow_redirects=False,
+            )
+        except requests.RequestException:
+            return linked, False
+        summary.requests_measured += 1
+        confirmed = f"{up.CONTENT_MARKER} {nonce}" in (got.text or "")
+        return linked, confirmed
+
     def scan(self, quiet: bool = False) -> ScanSummary:
         summary = ScanSummary(
             target=self.target,
@@ -2601,14 +2790,19 @@ class Scanner:
         )
 
         if self.inject_in == "multipart-upload":
-            # ADR-060 E4a consumption. A multipart binary field is an upload
-            # *input*, not a proven caller-controlled write destination. This
-            # slice makes the target constructible and carries it under a
-            # distinct dispatch mode; it does NOT dispatch an upload or attempt
-            # any write. Active real-FS proof is E4c, disabled by default. The
-            # return precedes preflight: no request of any kind is sent.
+            # ADR-060 E4a / ADR-061 E4b.1. A multipart binary field is an
+            # upload *input*, not a proven caller-controlled write
+            # destination. With upload writes disabled (the default) this
+            # stays E4a detection-only: no request of any kind is sent, and
+            # the return precedes preflight. With --allow-upload-writes, the
+            # E4b.1 destination-linkage probe runs: a single benign,
+            # nonce-named upload, classified into destination-bearing or a
+            # stable abstention. It never emits a verified finding (E4c/E4d
+            # own that) -- only an unproven candidate and a capability record.
             summary.detection_only = True
             summary.detection_only_reason = "upload-input"
+            if self.upload_writes:
+                self._run_upload_linkage_probe(summary, quiet=quiet)
             self._write_recording_status()
             self._write_probe_evidence_status()
             self._write_wire_assertion_status()

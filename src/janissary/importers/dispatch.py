@@ -100,6 +100,9 @@ def build_upload_scan_targets(op: Operation) -> list[dict]:
     invariant is unchanged.
     """
     url = _join_url(op.base_url, op.path)
+    mp = getattr(op, "multipart_fields", None) or {}
+    required = list(mp.get("required", []))
+    examples = dict(mp.get("examples", {}))
     targets: list[dict] = []
     for ui in op.upload_inputs:
         field = ui.get("field", "")
@@ -116,6 +119,10 @@ def build_upload_scan_targets(op: Operation) -> list[dict]:
                 "field": field,
                 "media_type": ui.get("media_type", ""),
                 "kind": ui.get("kind", ""),
+                # ADR-061 E4b.1: sibling required fields + examples so the
+                # probe can fill them or abstain required-field-unfillable.
+                "upload_required_fields": required,
+                "upload_field_examples": examples,
             }
         )
     return targets

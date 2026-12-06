@@ -45,6 +45,12 @@ class Operation:
     # candidates. Each entry: {field, media_type, kind="multipart-file-input"}.
     # An upload input is not necessarily a caller-controlled destination.
     upload_inputs: list[dict] = field(default_factory=list)
+    # ADR-061 E4b.1: sibling multipart metadata so an upload probe can fill
+    # required non-binary fields or abstain required-field-unfillable.
+    # {"required": [names...], "examples": {name: str}}. Empty when no
+    # multipart body or no binary field; kept off upload_inputs so the E4a
+    # candidate shape is unchanged.
+    multipart_fields: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -55,6 +61,7 @@ class Operation:
             "parameter_locations": dict(self.parameter_locations),
             "base_url": self.base_url,
             "upload_inputs": [dict(u) for u in self.upload_inputs],
+            "multipart_fields": dict(self.multipart_fields),
         }
 
 
@@ -297,6 +304,7 @@ class OpenAPIParser:
                     upload_inputs=self._request_body_upload_inputs(
                         op, path, method, item_path
                     ),
+                    multipart_fields=self._request_body_multipart_fields(op, item_path),
                 )
             )
 
@@ -397,6 +405,66 @@ class OpenAPIParser:
                 + " has no binary field; no upload-input candidate"
             )
         return inputs
+
+    def _request_body_multipart_fields(self, op: dict, current_path: Path) -> dict:
+        """ADR-061 E4b.1: required sibling fields + string examples/defaults.
+
+        Returns {"required": [names], "examples": {name: str}} for the
+        multipart/form-data schema, or {} when there is no such body. The
+        binary field(s) are excluded from required here -- the probe supplies
+        the file itself. Pure; mirrors the resolution in
+        _request_body_upload_inputs without emitting candidates.
+        """
+        rb = op.get("requestBody")
+        if not isinstance(rb, dict):
+            return {}
+        resolver = self._resolver
+        if resolver is None:
+            raise RuntimeError("resolver not initialized; call parse() first")
+        try:
+            rb, current_path = resolver.resolve(rb, current_path)
+        except RefError:
+            return {}
+        if not isinstance(rb, dict):
+            return {}
+        content = rb.get("content")
+        if not isinstance(content, dict):
+            return {}
+        media = content.get("multipart/form-data")
+        if not isinstance(media, dict):
+            return {}
+        schema = media.get("schema")
+        if isinstance(schema, dict):
+            try:
+                schema, current_path = resolver.resolve(schema, current_path)
+            except RefError:
+                schema = None
+        if not isinstance(schema, dict):
+            return {}
+        props = schema.get("properties")
+        required = schema.get("required")
+        binary = set()
+        examples: dict[str, str] = {}
+        if isinstance(props, dict):
+            for name, pdef in props.items():
+                if not isinstance(name, str) or not isinstance(pdef, dict):
+                    continue
+                if self._is_binary_schema(pdef, current_path):
+                    binary.add(name)
+                    continue
+                for key in ("example", "default"):
+                    val = pdef.get(key)
+                    if isinstance(val, str) and val:
+                        examples[name] = val
+                        break
+        req_names = [
+            n
+            for n in (required if isinstance(required, list) else [])
+            if isinstance(n, str) and n not in binary
+        ]
+        if not req_names and not examples:
+            return {}
+        return {"required": req_names, "examples": examples}
 
 
 def parse_spec(source: str | Path) -> ParseResult:

@@ -80,7 +80,7 @@ def _scan_completeness(summary: ScanSummary) -> dict:
 def _summary_to_dict(summary: ScanSummary) -> dict:
     from janissary.output.emitter import _normalize_stream
 
-    return {
+    base = {
         "target": summary.target,
         "params": summary.params,
         "method": summary.method,
@@ -107,6 +107,36 @@ def _summary_to_dict(summary: ScanSummary) -> dict:
             summary.candidates, "C", "candidate", redact=False
         ),
     }
+    caps = list(getattr(summary, "upload_capabilities", []))
+    if caps:  # ADR-061 E4b: only present when an upload probe ran
+        base["upload_capabilities"] = caps
+        base["upload_cleanup_manifest"] = _upload_cleanup_manifest(summary)
+    return base
+
+
+def _upload_cleanup_manifest(summary: ScanSummary) -> list:
+    """ADR-061 E4b: every file the upload probes created, for operator cleanup.
+
+    Flattens each capability record's nonce manifest, tagging it with the
+    endpoint and any linked path/URL so the operator can find and remove the
+    leftover files. Empty when no upload probe ran.
+    """
+    manifest: list = []
+    for rec in getattr(summary, "upload_capabilities", []):
+        endpoint = rec.get("endpoint", {})
+        linked = (rec.get("linkage") or {}).get("linked_url", "")
+        for entry in rec.get("nonce_manifest", []):
+            manifest.append(
+                {
+                    "filename": entry.get("filename", ""),
+                    "endpoint": endpoint,
+                    "stage": entry.get("stage", ""),
+                    "control": entry.get("control", ""),
+                    "round": entry.get("round"),
+                    "linked_url": linked,
+                }
+            )
+    return manifest
 
 
 def _emit_abort_reason(reason: str | None) -> None:
@@ -384,6 +414,11 @@ def _build_scanner(
     collaborator,
     auth_cfg,
     json_template,
+    upload_field: str | None = None,
+    upload_writes: bool = False,
+    upload_budget: object | None = None,
+    upload_required_fields: list | None = None,
+    upload_field_examples: dict | None = None,
 ) -> Scanner:
     """Construct a Scanner for one dispatch target (ADR-030 Stage 6).
 
@@ -417,6 +452,11 @@ def _build_scanner(
             getattr(args, "ssrf_headers", None), collaborator is not None
         ),
         json_template=json_template,
+        upload_field=upload_field,
+        upload_writes=upload_writes,
+        upload_budget=upload_budget,
+        upload_required_fields=upload_required_fields,
+        upload_field_examples=upload_field_examples,
         baseline_value=args.baseline_value or "",
         collect_observations=getattr(args, "heuristic", False)
         or getattr(args, "idor", False),
@@ -672,12 +712,28 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
     their per-target semantics are undefined. See ADR-030 Stage 6 scope.
     """
     from janissary.engine.summary_merge import merge_scan_summaries
-    from janissary.importers.dispatch import build_scan_targets
+    from janissary.importers.dispatch import (
+        build_scan_targets,
+        build_upload_scan_targets,
+    )
     from janissary.importers.openapi import OpenAPIImportError, parse_spec
 
     deps = _resolve_scan_deps(args)
     if deps is None:
         return 64
+
+    # ADR-061 E4b.1: upload destination-linkage probe, opt-in and off by
+    # default. One budget is shared across every upload endpoint so the
+    # scan-wide file/request ceilings hold.
+    upload_writes = bool(getattr(args, "allow_upload_writes", False))
+    upload_budget = None
+    if upload_writes:
+        from janissary.engine.upload_probe import UploadBudget
+
+        upload_budget = UploadBudget(
+            max_files_scan=getattr(args, "upload_max_files", 20),
+            max_requests_scan=getattr(args, "upload_max_requests", 40),
+        )
 
     try:
         result = parse_spec(args.openapi)
@@ -734,6 +790,41 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
                     print(
                         f"[!] target failed: {op.method.upper()} "
                         f"{tgt['url']} ({tgt['location']}): {exc}",
+                        file=sys.stderr,
+                    )
+            # ADR-061 E4b.1: multipart upload-input targets. Detection-only
+            # unless --allow-upload-writes; the linkage probe runs inside
+            # Scanner.scan(), never emitting a verified finding.
+            for utgt in build_upload_scan_targets(op):
+                if not args.quiet:
+                    print(
+                        f"[*] {op.method.upper()} {utgt['url']} (upload:"
+                        f"{utgt['upload_field']})",
+                        file=sys.stderr,
+                    )
+                try:
+                    uscanner = _build_scanner(
+                        args,
+                        target=utgt["url"],
+                        params=utgt["params"],
+                        method=utgt["method"],
+                        inject_in=utgt["inject_in"],
+                        proxies=deps.proxies,
+                        session=deps.auth_session,
+                        collaborator=deps.collaborator_client,
+                        auth_cfg=deps.auth_cfg,
+                        json_template=utgt["json_template"],
+                        upload_field=utgt["upload_field"],
+                        upload_writes=upload_writes,
+                        upload_budget=upload_budget,
+                        upload_required_fields=utgt.get("upload_required_fields"),
+                        upload_field_examples=utgt.get("upload_field_examples"),
+                    )
+                    summaries.append(uscanner.scan(quiet=args.quiet))
+                except Exception as exc:
+                    print(
+                        f"[!] upload target failed: {op.method.upper()} "
+                        f"{utgt['url']} (upload:{utgt['upload_field']}): {exc}",
                         file=sys.stderr,
                     )
     except BaseException:
@@ -2189,6 +2280,30 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="with --openapi, print the operations and dispatch targets without scanning.",
+    )
+    scan.add_argument(
+        "--allow-upload-writes",
+        action="store_true",
+        default=False,
+        help=(
+            "Allow upload probes that create files on the target. Files may "
+            "remain after scanning. Disabled by default. (ADR-061 E4b.1, "
+            "--openapi only.)"
+        ),
+    )
+    scan.add_argument(
+        "--upload-max-files",
+        type=int,
+        default=20,
+        metavar="N",
+        help="scan-wide cap on files E4b may create (default: 20).",
+    )
+    scan.add_argument(
+        "--upload-max-requests",
+        type=int,
+        default=40,
+        metavar="N",
+        help="scan-wide cap on E4b upload requests (default: 40).",
     )
     scan.add_argument(
         "--collaborator",

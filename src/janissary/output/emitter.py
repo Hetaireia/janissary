@@ -386,7 +386,12 @@ class OutputEmitter:
         # duplicate representations.
         meta.pop("candidates", None)
         meta.pop("candidate_count", None)
-        return {
+        # ADR-061 E4b: upload capability records and the cleanup manifest are
+        # top-level, not findings. Hoist them out of scan_meta so they sit
+        # beside findings/candidates rather than under scan.
+        upload_capabilities = meta.pop("upload_capabilities", None)
+        upload_cleanup_manifest = meta.pop("upload_cleanup_manifest", None)
+        doc = {
             "schema_version": SCHEMA_VERSION,
             "tool": TOOL_NAME,
             "tool_version": _tool_version(),
@@ -396,3 +401,8 @@ class OutputEmitter:
             "findings": findings,
             "candidates": candidates,
         }
+        if upload_capabilities is not None:
+            doc["upload_capabilities"] = upload_capabilities
+        if upload_cleanup_manifest is not None:
+            doc["upload_cleanup_manifest"] = upload_cleanup_manifest
+        return doc
