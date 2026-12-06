@@ -32,9 +32,9 @@
         "position": "url path segment",
         "note": "the advisory names the unsanitised join of folder_name and file_name; a read of the JWT signing secret (the file secret_key) is the stated impact. The reported proof of concept sends .. as the folder and secret_key as the file, as a raw path (curl --path-as-is)"
       },
-      "vulnerable": {"version": "1.7.0", "image": "langflowai/langflow:1.7.0", "image_verified": false},
-      "fixed": {"version": "1.7.1", "image": "langflowai/langflow:1.7.1", "image_verified": false},
-      "hardened": {"version": "1.9.0", "image": "langflowai/langflow:1.9.0", "image_verified": false, "why": "1.7.1 rejects .. and compares a string prefix of the resolved path; 1.9.0 (PR #12263, released 2026-04-14) replaced that with Path.is_relative_to and typed validation, so a finding on 1.7.1 may be a real residual and is not a fair false-candidate test"},
+      "vulnerable": {"version": "1.6.9", "image": "langflowai/langflow:1.6.9", "image_verified": true, "digest": "sha256:33cb3bec8b99fd08428677397a5e4f3def5bd4119f58a08a83103e24845ed24d"},
+      "fixed": {"version": "1.7.1", "image": "langflowai/langflow:1.7.1", "image_verified": true, "digest": "sha256:5590d7ed0d7cd7d7dc9171e8e45c7ba023cc9c4e6e4574e273b36bb03b3714bd"},
+      "hardened": {"version": "1.9.0", "image": "langflowai/langflow:1.9.0", "image_verified": true, "digest": "sha256:11eaa6afd10f6f7fad368fe525b4bc20c043b9deee7cd4ca251069e850992194", "why": "1.7.1 rejects .. and compares a string prefix of the resolved path; 1.9.0 (PR #12263, released 2026-04-14) replaced that with Path.is_relative_to and typed validation, so a finding on 1.7.1 may be a real residual and is not a fair false-candidate test"},
       "ceiling_read_on": "hardened",
       "scanner_mode": "--inject-in path against the templated URL, parameter folder_name and then file_name",
       "positive_cases": 1,
@@ -44,7 +44,8 @@
         "1.7.0 is taken as the newest affected release because the advisory says all versions before 1.7.1, but the project yanked 1.7.0 (a state-loss bug) and replaced it with 1.7.1; the image tag may not exist, and docker manifest inspect decides. If it is missing the vulnerable pin becomes the newest earlier tag that exists, chosen then and recorded",
         "the first run records the result on 1.7.1 as well, as information only; the ceiling is read on the hardened pin 1.9.0, whose tag is also unverified",
         "the path-position request must reach the handler without the HTTP client collapsing dot segments (ADR-053 checks the emitted path). The proof of concept needs a raw .. segment; the Python client stack probably removes literal dot segments, in which case only an encoded form (%2e%2e) can reach the route, and a recall miss on this target is a possible and reportable outcome",
-        "the target needs an OpenAPI import or a hand-written template for the --inject-in path mode; the route is reachable without authentication, so no session is needed"
+        "the target needs an OpenAPI import or a hand-written template for the --inject-in path mode; the route is reachable without authentication, so no session is needed",
+        "RESOLVED 2026-12-04: 1.7.0 absent from Docker Hub; 1.6.9 taken as vulnerable pin per the before-1.7.1 advisory scope. Multi-arch INDEX digests recorded (not per-arch): 1.6.9=sha256:33cb3b.., 1.7.1=sha256:5590d7.., 1.9.0=sha256:11eaa6.., each the SHA-256 of the manifest-list document so docker pull reproduces on any architecture."
       ]
     },
     {

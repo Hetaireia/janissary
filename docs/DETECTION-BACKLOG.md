@@ -359,6 +359,14 @@ Needs: unit tests for each encoded variant the oracle strips (full percent-encod
 
 Refs: D-66; src/janissary/detection/ssrf_response_oracle.py; tests/unit/test_ssrf_response_oracle.py; CHANGELOG.md (7.8.0)
 
+### BL-48 -- Path-mode payload delivery gap: encoded traversal defeated by framework normalization (D-68)
+Minted 2026-12-04 from the first D-62 run (Langflow 1.6.9, CVE-2026-33497). In --inject-in path mode _request encodes the payload with _quote(value, safe=""), turning every separator into %2F; on a framework that decodes %2F and removes dot segments before routing (Starlette here) the .. collapses and the request falls through to the SPA catch-all, so no traversal reaches the vulnerable join. The route takes two segments (folder_name then file_name) and the only vector that reaches the join is a raw literal .. single segment, which the payload set does not emit. Measured: a manual raw-.. request reads the JWT secret_key (HTTP 200) while janissary reports 0 verified and 0 candidate findings on both the folder_name and file_name arms (146 requests, requests_altered 0). A bare-.. or raw-separator path payload is a new payload class and must clear a corpus slice and a per-family recall floor before default enablement (queue rule 4; engine-boundary rule 8). Deferred to its own ADR; a second delivery channel (the D-62 WordPress body arm) is needed first to decide whether the gap is specific to URL paths or general, and the hardened Langflow pin 1.9.0 is the negative control for the precision gate of that ADR.
+Refs: D-68; D-62; benchmark/real_apps/slices.json; src/janissary/engine/scanner.py
+
+### BL-49 -- Path-mode preflight uses a hardcoded "1" and aborts on 5xx, ignoring --baseline-value (D-69)
+Minted 2026-12-04 from the same run. preflight() probes params[0] with the literal value "1" regardless of inject_in and returns a server error on any status >= 500; --baseline-value is read only later, in collect_baseline, and only when inject_in is path. On an endpoint whose not-found response is HTTP 500 (the Langflow profile_pictures route) the "1" probe 500s and the scan aborts with params_unbaselined before a single payload is sent. The baseline_value-ignore is specific to path mode; the 5xx preflight abort itself is mode-agnostic, but body mode carries no baseline_value, so the D-62 WordPress body arm is not confounded (gate-checked 2026-12-04). Fix candidate: preflight should use baseline_value in path mode. Small and self-contained; its own ADR, sequenced with the D-68 delivery work.
+Refs: D-69; D-62; src/janissary/engine/scanner.py
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
