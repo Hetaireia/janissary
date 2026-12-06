@@ -1,0 +1,47 @@
+name: no-ai-attribution
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reject AI/assistant attribution in commit metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          event="${{ github.event_name }}"
+          if [ "$event" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            base="${{ github.event.before }}"
+            head="${{ github.sha }}"
+          fi
+          if [ -z "${base:-}" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            commits="$(git rev-list -n 100 "$head")"
+          else
+            commits="$(git rev-list "${base}..${head}")"
+          fi
+          pattern='^[[:space:]]*co-authored-by:.*(claude|anthropic)|^[[:space:]]*claude-session:|noreply@anthropic\.com|claude\.ai/code|generated with.*claude'
+          fail=0
+          for c in $commits; do
+            meta="$(git show -s --format='%an%n%ae%n%cn%n%ce%n%B' "$c")"
+            if printf '%s' "$meta" | grep -qiE "$pattern"; then
+              echo "::error::Commit $(git show -s --format='%h %s' "$c") carries Claude/Anthropic attribution."
+              fail=1
+            fi
+          done
+          if [ "$fail" -ne 0 ]; then
+            echo "Remove Co-authored-by/Claude-Session/Generated-with lines and any noreply@anthropic.com identity, then amend/rebase."
+            exit 1
+          fi
+          echo "No AI attribution found."
