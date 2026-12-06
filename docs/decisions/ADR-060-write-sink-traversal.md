@@ -1,6 +1,6 @@
 # ADR-060 — Write-sink path traversal: discovery-first, with scoped E4a and tightened destination evidence
 
-**Status:** Proposed
+**Status:** Accepted (2026-12-06)
 **Date:** 2026-12-06
 **Related:** ADR-030 (OpenAPI import / dispatch), ADR-052 (static-asset oracle), ADR-038 (pathtraver not-found signal), ADR-036 (request-count provenance); audit `docs/audits/2026-12-05-emission-chain.md` §7 (P5 path-traversal evidence channel) and §9 E4 (the detailed spec and M75 verification mapping this ADR records)
 
@@ -73,6 +73,10 @@ wording, recorded here:
 - **No destination or write capability is inferred from an upload field alone** — `upload-input`
   stays strictly weaker than `destination-bearing`, and the consumption slice makes multipart
   targets constructible without enabling live-target upload execution.
+- **Consumption shipped** alongside discovery: `dispatch.build_upload_scan_targets` emits targets
+  under the distinct `inject_in="multipart-upload"` mode (never `"auto"`), the binary field rides in
+  `upload_field` rather than `params`, and `Scanner.scan()` returns a detection-only summary
+  (`detection_only_reason="upload-input"`) before preflight, so no request is sent.
 
 ## Acceptance criteria
 
@@ -106,5 +110,6 @@ live hosts.
 E4 keeps its §9 shape and M75 mapping; this ADR narrows E4a to OpenAPI multipart-binary for the
 first slice, separates HTML-form and name-based discovery into their own slices, preserves the
 upload-input/destination distinction, and tightens E4b's destination evidence. The read-sink model
-is unchanged and the work is independent of the P2c accounting change. Status is Proposed; E4a
-implementation follows as a separate reviewed patch once this is accepted.
+is unchanged and the work is independent of the P2c accounting change. Accepted 2026-12-06: E4a
+shipped (discovery and detection-only consumption, `inject_in="multipart-upload"`); E4b-E4d remain
+to be built, and E4c stays disabled by default.
