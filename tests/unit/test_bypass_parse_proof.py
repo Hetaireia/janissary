@@ -34,6 +34,7 @@ ORACLE_TYPES = (
     "pathtraver_convergence_oracle",
     "pathtraver_static_asset_oracle",
     "ssti_computed_echo_oracle",
+    "pathtraver_write_fsproof_oracle",
 )
 
 # (label, candidate overrides, expected status, expected reason) for every

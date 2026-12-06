@@ -417,6 +417,9 @@ def _build_scanner(
     upload_field: str | None = None,
     upload_writes: bool = False,
     upload_oracle: bool = False,
+    upload_write_proof: bool = False,
+    upload_observer: object | None = None,
+    upload_traversal_max_depth: int = 6,
     upload_budget: object | None = None,
     upload_required_fields: list | None = None,
     upload_field_examples: dict | None = None,
@@ -456,6 +459,9 @@ def _build_scanner(
         upload_field=upload_field,
         upload_writes=upload_writes,
         upload_oracle=upload_oracle,
+        upload_write_proof=upload_write_proof,
+        upload_observer=upload_observer,
+        upload_traversal_max_depth=upload_traversal_max_depth,
         upload_budget=upload_budget,
         upload_required_fields=upload_required_fields,
         upload_field_examples=upload_field_examples,
@@ -729,14 +735,45 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
     # scan-wide file/request ceilings hold.
     upload_writes = bool(getattr(args, "allow_upload_writes", False))
     upload_oracle = bool(getattr(args, "allow_upload_oracle_writes", False))
+    upload_write_proof = bool(getattr(args, "allow_traversal_write_proof", False))
+    upload_max_depth = min(max(1, getattr(args, "traversal_max_depth", 6) or 6), 10)
     upload_budget = None
+    upload_observer = None
     if upload_writes:
-        from janissary.engine.upload_probe import UploadBudget
+        from janissary.engine.upload_probe import FSPROOF_DEFAULT_DEPTHS, UploadBudget
 
-        upload_budget = UploadBudget(
-            max_files_scan=getattr(args, "upload_max_files", 20),
-            max_requests_scan=getattr(args, "upload_max_requests", 40),
-        )
+        max_files_scan = getattr(args, "upload_max_files", 20)
+        max_requests_scan = getattr(args, "upload_max_requests", 40)
+        if upload_write_proof:
+            # E4c sends a negative control + (depths x encodings) attempts + a
+            # repeat per endpoint, well beyond E4b's 9/6. Size the per-endpoint
+            # and scan-wide budgets to fit at least one full proof (ADR-062 D7).
+            attempts = 4 * len(
+                [d for d in FSPROOF_DEFAULT_DEPTHS if d <= upload_max_depth]
+            )
+            per_ep_req = (
+                2 + 7 + attempts + 2 + 4
+            )  # e4b.1 + oracle + traversal + neg/repeat + slack
+            per_ep_files = 1 + 5 + attempts + 2 + 4
+            upload_budget = UploadBudget(
+                max_requests_per_endpoint=per_ep_req,
+                max_files_per_endpoint=per_ep_files,
+                max_requests_scan=max(max_requests_scan, per_ep_req),
+                max_files_scan=max(max_files_scan, per_ep_files),
+            )
+        else:
+            upload_budget = UploadBudget(
+                max_files_scan=max_files_scan,
+                max_requests_scan=max_requests_scan,
+            )
+    if upload_write_proof:
+        from janissary.engine.upload_probe import LocalDirObserver, SentinelRootError
+
+        try:
+            upload_observer = LocalDirObserver(args.fs_observer_dir)
+        except SentinelRootError as exc:
+            print(f"[!] --fs-observer-dir: {exc}", file=sys.stderr)
+            return 64
 
     try:
         result = parse_spec(args.openapi)
@@ -820,6 +857,9 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
                         upload_field=utgt["upload_field"],
                         upload_writes=upload_writes,
                         upload_oracle=upload_oracle,
+                        upload_write_proof=upload_write_proof,
+                        upload_observer=upload_observer,
+                        upload_traversal_max_depth=upload_max_depth,
                         upload_budget=upload_budget,
                         upload_required_fields=utgt.get("upload_required_fields"),
                         upload_field_examples=utgt.get("upload_field_examples"),
@@ -919,6 +959,30 @@ def cmd_scan(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 64
+
+    # ADR-062 E4c: the write-proof opt-in co-requires the E4b.1 opt-in, the
+    # active-probing acknowledgement, and a sentinel directory. No implicit
+    # enablement; each is checked explicitly.
+    if getattr(args, "allow_traversal_write_proof", False):
+        if not getattr(args, "allow_upload_writes", False):
+            print(
+                "[!] --allow-traversal-write-proof requires --allow-upload-writes",
+                file=sys.stderr,
+            )
+            return 64
+        if not getattr(args, "attack_confirm", False):
+            print(
+                "[!] --allow-traversal-write-proof requires --attack-confirm "
+                "(it writes traversal payloads to the target)",
+                file=sys.stderr,
+            )
+            return 64
+        if not getattr(args, "fs_observer_dir", None):
+            print(
+                "[!] --allow-traversal-write-proof requires --fs-observer-dir",
+                file=sys.stderr,
+            )
+            return 64
 
     # M83: validate and convert --record-case-dir before any scan branch
     if getattr(args, "record_case_dir", None) is not None:
@@ -2330,6 +2394,43 @@ def build_parser() -> argparse.ArgumentParser:
         default=40,
         metavar="N",
         help="scan-wide cap on E4b upload requests (default: 40).",
+    )
+    scan.add_argument(
+        "--allow-traversal-write-proof",
+        action="store_true",
+        default=False,
+        help=(
+            "Allow the E4c real-filesystem write proof: upload traversal "
+            "payloads aimed at a configured disposable sentinel directory, "
+            "confirmed only by independent observation. Lab/fixture use only. "
+            "Requires --allow-upload-writes, --attack-confirm and "
+            "--fs-observer-dir. Disabled by default. (ADR-062, --openapi only.)"
+        ),
+    )
+    scan.add_argument(
+        "--fs-observer-dir",
+        default=None,
+        metavar="PATH",
+        help=(
+            "disposable sentinel directory the E4c observer watches "
+            "out-of-band; required by --allow-traversal-write-proof."
+        ),
+    )
+    scan.add_argument(
+        "--traversal-max-depth",
+        type=int,
+        default=6,
+        metavar="N",
+        help="E4c max climb depth to try (default 6, hard cap 10).",
+    )
+    scan.add_argument(
+        "--attack-confirm",
+        action="store_true",
+        default=False,
+        help=(
+            "acknowledge active/destructive probing (required by E4c, which "
+            "writes traversal payloads). Separate from the Terms of Use."
+        ),
     )
     scan.add_argument(
         "--collaborator",
