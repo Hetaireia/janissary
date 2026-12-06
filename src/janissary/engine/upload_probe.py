@@ -50,6 +50,19 @@ LINKAGE_TRANSPORT_ERROR = "transport-error"
 # traversal write (ADR-060 three-way separation).
 GRADE_DESTINATION_BEARING = "destination-bearing"
 
+# E4b.2 write/existence oracle outcomes (ADR-061 D5). "verified" is M75's
+# "verified write/existence behavior" -- a statement about the endpoint, never
+# a vulnerability. Every other value is a stable abstention reason.
+ORACLE_NOT_RUN = "not-run"
+ORACLE_VERIFIED = "verified"
+ORACLE_OVERWRITE = "overwrite-handler"
+ORACLE_NORMALIZE = "normalize-handler"
+ORACLE_REDIRECT = "redirect-handler"
+ORACLE_REJECT = "reject-handler"
+ORACLE_UNSTABLE = "unstable"
+ORACLE_TRANSPORT = "transport-error"
+ORACLE_BUDGET = "budget-exhausted"
+
 # Discovery-reason prefix recognised by UploadLinkageConfirmer, which keeps the
 # emitted candidate *unproven* (it must never become a verified finding).
 DISCOVERY_REASON_PREFIX = "e4b:"
