@@ -186,3 +186,9 @@ juice-shop-*.json
 portswigger-*.json
 appcharge-*.json
 
+# session audit-tool output
+audit-report_*.txt
+# benchmark run artifacts (regenerable)
+benchmark/real_apps/runs/
+benchmark/real_apps/wordpress-shield/*.zip
+benchmark/real_apps/wordpress-shield/ARMS.md
