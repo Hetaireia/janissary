@@ -1,6 +1,6 @@
 services:
   db:
-    image: mariadb:11
+    image: mariadb:11@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
     environment:
       MARIADB_ROOT_PASSWORD: rootpw
       MARIADB_DATABASE: wordpress
@@ -9,7 +9,7 @@ services:
     volumes:
       - dbdata:/var/lib/mysql
   wordpress:
-    image: wordpress:6.4-php8.2-apache
+    image: wordpress:6.4-php8.2-apache@sha256:8ae66efb09a2cc4f1ce44414c52b0ce4198c1f8ed338a6f51910bc09cd7d8bbb
     depends_on:
       - db
     ports:
@@ -23,7 +23,7 @@ services:
       - wpdata:/var/www/html
       - ./shield-stub/templates-php:/var/www/html/wp-content/plugins/wp-simple-firewall/templates/php
   wpcli:
-    image: wordpress:cli-php8.2
+    image: wordpress:cli-php8.2@sha256:0bb59d89320441c8bd632c85e692ef6e2a8e6f21221bbeb3ac9233c75c86da0f
     profiles: ["cli"]
     user: "33:33"
     depends_on:
@@ -33,6 +33,7 @@ services:
       WORDPRESS_DB_USER: wp
       WORDPRESS_DB_PASSWORD: wppw
       WORDPRESS_DB_NAME: wordpress
+      SHIELD_PLUGIN_VERSION: \${SHIELD_PLUGIN_VERSION:-18.5.9}
     volumes:
       - wpdata:/var/www/html
       - ./:/build
