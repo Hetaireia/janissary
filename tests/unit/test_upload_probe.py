@@ -162,3 +162,51 @@ def test_capability_record_schema_version_and_dict():
     assert d["oracle_outcome"] == "not-run"
     assert d["cleanup_status"] == "not-attempted"
     assert d["linkage"]["result"] == up.LINKAGE_ESTABLISHED
+
+
+# --- E4c: observer guard + traversal payload safety (ADR-062) ---------------
+
+
+def test_local_dir_observer_refuses_dangerous_roots():
+    import pytest as _pytest
+
+    for bad in ["/", "/etc", "/root", "/proc"]:
+        with _pytest.raises(up.SentinelRootError):
+            up.LocalDirObserver(bad)
+
+
+def test_local_dir_observer_refuses_missing_dir(tmp_path):
+    import pytest as _pytest
+
+    with _pytest.raises(up.SentinelRootError):
+        up.LocalDirObserver(str(tmp_path / "does-not-exist"))
+
+
+def test_local_dir_observer_baseline_ignores_stale(tmp_path):
+    (tmp_path / "stale.txt").write_text("old", encoding="utf-8")
+    obs = up.LocalDirObserver(str(tmp_path))
+    obs.baseline()
+    # A nonce never written is not observed; a stale pre-existing file is ignored.
+    assert obs.observed("deadbeefdeadbeef") is False
+    name = up.fsproof_sentinel_name("deadbeefdeadbeef")
+    (tmp_path / name).write_text("x", encoding="utf-8")
+    assert obs.observed("deadbeefdeadbeef") is True
+
+
+def test_traversal_filenames_never_name_a_real_system_path():
+    names = [
+        f for _fam, _d, f in up.traversal_filenames("abc123abc123abcd", "sentinel", 6)
+    ]
+    assert names, "expected some payloads"
+    for f in names:
+        low = f.lower()
+        for forbidden in ("etc/passwd", "/root", "/proc", "windows", "crontab", "/var"):
+            assert forbidden not in low, f
+        # Every payload targets the operator's sentinel basename.
+        assert "sentinel/" in f
+
+
+def test_traversal_filenames_depth_cap():
+    # Even asked for a huge depth, nothing exceeds the hard cap set.
+    depths = {d for _f, d, _n in up.traversal_filenames("abc123abc123abcd", "s", 999)}
+    assert max(depths) <= up.FSPROOF_MAX_DEPTH_CAP

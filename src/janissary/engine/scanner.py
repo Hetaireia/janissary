@@ -973,6 +973,9 @@ class Scanner:
         upload_field: str | None = None,
         upload_writes: bool = False,
         upload_oracle: bool = False,
+        upload_write_proof: bool = False,
+        upload_observer: object | None = None,
+        upload_traversal_max_depth: int = 6,
         upload_budget: object | None = None,
         upload_required_fields: list | None = None,
         upload_field_examples: dict | None = None,
@@ -1014,6 +1017,12 @@ class Scanner:
         # runs only on a destination-bearing endpoint. Still emits no verified
         # finding -- its result is an endpoint-capability record.
         self.upload_oracle = upload_oracle
+        # ADR-062 E4c: the real-FS write proof. Requires upload_writes and an
+        # independent observer; confirms only on independent observation, and
+        # is the one place E4 emits a verified finding.
+        self.upload_write_proof = upload_write_proof
+        self.upload_observer = upload_observer
+        self.upload_traversal_max_depth = upload_traversal_max_depth
         self.upload_budget = upload_budget
         self.upload_required_fields = list(upload_required_fields or [])
         self.upload_field_examples = dict(upload_field_examples or {})
@@ -2646,6 +2655,7 @@ class Scanner:
             linkage: dict,
             oracle_outcome: str = up.ORACLE_NOT_RUN,
             controls: list | None = None,
+            fs_proof: dict | None = None,
         ) -> None:
             budget = self.upload_budget
             accounting = (
@@ -2654,7 +2664,12 @@ class Scanner:
                 else {"requests_attempted": 0, "files_charged": 0}
             )
             accounting["responses_observed"] = summary.requests_measured
-            stage = "e4b.2" if oracle_outcome != up.ORACLE_NOT_RUN else "e4b.1"
+            if fs_proof is not None:
+                stage = "e4c"
+            elif oracle_outcome != up.ORACLE_NOT_RUN:
+                stage = "e4b.2"
+            else:
+                stage = "e4b.1"
             summary.upload_capabilities.append(
                 up.UploadCapabilityRecord(
                     record_id=record_id,
@@ -2665,6 +2680,7 @@ class Scanner:
                     controls=controls or [],
                     nonce_manifest=manifest,
                     request_accounting=accounting,
+                    fs_proof=fs_proof,
                 ).to_dict()
             )
 
@@ -2722,6 +2738,7 @@ class Scanner:
         linked_url = ""
         oracle_outcome = up.ORACLE_NOT_RUN
         controls: list = []
+        fs_proof: dict | None = None
 
         if linkage_result.established:
             summary.detection_only_reason = up.GRADE_DESTINATION_BEARING
@@ -2740,6 +2757,15 @@ class Scanner:
                     form=form,
                     manifest=manifest,
                 )
+            # ADR-062 E4c: real-FS write proof, gated on an independent
+            # observer. Confirmation emits a separate VERIFIED finding; the
+            # destination-bearing candidate below stays unproven regardless.
+            if self.upload_write_proof and self.upload_observer is not None:
+                fsproof_outcome, fs_proof = self._run_fs_write_proof(
+                    summary, endpoint_key=endpoint_key, form=form, manifest=manifest
+                )
+                if fsproof_outcome == up.FSPROOF_CONFIRMED:
+                    self._emit_fsproof_finding(summary, fs_proof)
             detail = (
                 "caller-chosen upload filename resolved onto a server-stored "
                 "path (destination-bearing, unproven); write proof requires E4c"
@@ -2775,6 +2801,7 @@ class Scanner:
             },
             oracle_outcome=oracle_outcome,
             controls=controls,
+            fs_proof=fs_proof,
         )
         if not quiet:
             _say(
@@ -3000,6 +3027,195 @@ class Scanner:
                 else up.ORACLE_NORMALIZE
             )
         return None
+
+    def _send_upload_raw(self, filename, content, endpoint_key, form, files_charge):
+        """Upload one artifact under an exact multipart filename (E4c).
+
+        Returns "budget" if the budget refuses, "transport" on a transport
+        error, or the requests.Response. Reserves budget before sending and
+        counts an observed response MEASURED (ADR-036 §3).
+        """
+        from janissary.engine import upload_probe as up
+
+        budget = self.upload_budget
+        if budget is not None and not budget.reserve(endpoint_key, files=files_charge):
+            return "budget"
+        headers = {
+            k: v for k, v in self._headers().items() if k.lower() != "content-type"
+        }
+        try:
+            resp = self.session.post(
+                self.target,
+                files={self.upload_field: (filename, content, up.CONTENT_TYPE)},
+                data=form,
+                headers=headers,
+                timeout=self.timeout,
+                proxies=self.proxies,
+                allow_redirects=False,
+            )
+        except requests.RequestException:
+            return "transport"
+        self._upload_measured_sink.requests_measured += 1
+        return resp
+
+    def _run_fs_write_proof(self, summary, *, endpoint_key, form, manifest):
+        """ADR-062 E4c: traversal write proof by independent observation.
+
+        Negative control first (a non-traversal upload must NOT reach the
+        sentinel), then bounded traversal attempts; confirmation requires the
+        observer to independently see this run's artifact in the sentinel AND
+        a fresh-nonce repeat to reproduce it. Never consults the HTTP response
+        for confirmation. Returns (outcome, fs_proof_dict).
+        """
+        import os as _os
+
+        from janissary.engine import upload_probe as up
+
+        self._upload_measured_sink = summary
+        obs = self.upload_observer
+        sentinel = getattr(obs, "sentinel_dir", "")
+        base = obs.baseline()
+        fs_proof: dict = {
+            "observer": {
+                "kind": getattr(obs, "kind", "unknown"),
+                "sentinel": sentinel,
+                "baseline_size": len(base),
+            },
+            "negative_control": {},
+            "attempts": [],
+            "confirmed": False,
+        }
+        sentinel_base = _os.path.basename(sentinel.rstrip("\\/")) or sentinel
+
+        # Negative control: a non-traversal upload must stay out of the sentinel.
+        neg_nonce = up.make_nonce()
+        neg_name, neg_body, _ = up.fsproof_artifact(neg_nonce)
+        manifest.append(
+            {"filename": neg_name, "stage": "e4c", "control": "neg-control", "round": 1}
+        )
+        neg_resp = self._send_upload_raw(neg_name, neg_body, endpoint_key, form, 1)
+        if neg_resp in ("budget", "transport"):
+            fs_proof["negative_control"] = {"nonce": neg_nonce, "result": neg_resp}
+            return (
+                up.FSPROOF_BUDGET if neg_resp == "budget" else up.FSPROOF_TRANSPORT
+            ), fs_proof
+        neg_observed = obs.observed(neg_nonce)
+        fs_proof["negative_control"] = {"nonce": neg_nonce, "observed": neg_observed}
+        if neg_observed:
+            return up.FSPROOF_SENTINEL_NOT_ISOLATED, fs_proof
+
+        # Traversal attempts across the bounded depth/encoding set.
+        winner = None
+        for family, depth, _f in up.traversal_filenames(
+            up.make_nonce(), sentinel_base, self.upload_traversal_max_depth
+        ):
+            nonce = up.make_nonce()
+            _, body, _ = up.fsproof_artifact(nonce)
+            tfname = _f.rsplit("/", 1)[0] + "/" + up.fsproof_sentinel_name(nonce)
+            manifest.append(
+                {
+                    "filename": tfname,
+                    "stage": "e4c",
+                    "control": f"traversal:{family}:d{depth}",
+                    "round": 1,
+                }
+            )
+            resp = self._send_upload_raw(tfname, body, endpoint_key, form, 1)
+            if resp in ("budget", "transport"):
+                fs_proof["attempts"].append(
+                    {"family": family, "depth": depth, "result": resp}
+                )
+                return (
+                    up.FSPROOF_BUDGET if resp == "budget" else up.FSPROOF_TRANSPORT
+                ), fs_proof
+            observed = obs.observed(nonce)
+            fs_proof["attempts"].append(
+                {"family": family, "depth": depth, "observed": observed}
+            )
+            if observed:
+                winner = (family, depth)
+                break
+
+        if winner is None:
+            return up.FSPROOF_NOT_OBSERVED, fs_proof
+
+        # Repeat the winning family/depth with a fresh nonce to reproduce.
+        family, depth = winner
+        rnonce = up.make_nonce()
+        _, rbody, _ = up.fsproof_artifact(rnonce)
+        prefix = next(
+            f.rsplit("/", 1)[0]
+            for fam, dep, f in up.traversal_filenames(
+                rnonce, sentinel_base, self.upload_traversal_max_depth
+            )
+            if fam == family and dep == depth
+        )
+        rfname = prefix + "/" + up.fsproof_sentinel_name(rnonce)
+        manifest.append(
+            {
+                "filename": rfname,
+                "stage": "e4c",
+                "control": f"repeat:{family}:d{depth}",
+                "round": 2,
+            }
+        )
+        rresp = self._send_upload_raw(rfname, rbody, endpoint_key, form, 1)
+        if rresp in ("budget", "transport"):
+            fs_proof["repeat"] = {"family": family, "depth": depth, "result": rresp}
+            return (
+                up.FSPROOF_BUDGET if rresp == "budget" else up.FSPROOF_TRANSPORT
+            ), fs_proof
+        repeated = obs.observed(rnonce)
+        fs_proof["repeat"] = {"family": family, "depth": depth, "observed": repeated}
+        if not repeated:
+            return up.FSPROOF_NOT_REPEATED, fs_proof
+
+        fs_proof["confirmed"] = True
+        fs_proof["confirming_family"] = family
+        fs_proof["confirming_depth"] = depth
+        return up.FSPROOF_CONFIRMED, fs_proof
+
+    def _emit_fsproof_finding(self, summary, fs_proof):
+        """ADR-062 D5: the one verified boundary crossing for E4.
+
+        Builds a CandidateFinding of the fsproof oracle type; the engine
+        confirms it via OracleConfirmer. Proof metadata (observer,
+        negative-control, confirming family/depth) rides on detail and
+        evidence_excerpt so it survives _promote onto the ScanFinding.
+        """
+        from janissary.engine import upload_probe as up
+
+        obs = fs_proof.get("observer", {})
+        fam = fs_proof.get("confirming_family", "")
+        depth = fs_proof.get("confirming_depth", "")
+        neg = fs_proof.get("negative_control", {}).get("observed")
+        detail = (
+            "confirmed traversal-write: a caller-chosen filename escaped the "
+            f"upload directory into the {obs.get('kind')} sentinel "
+            f"{obs.get('sentinel')!r}, independently observed (payload "
+            f"{fam} depth {depth}); negative control observed={neg}; "
+            "reproduced on repeat"
+        )
+        excerpt = (
+            f"observer={obs.get('kind')} sentinel={obs.get('sentinel')} "
+            f"neg_control_observed={neg} family={fam} depth={depth} repeated=True"
+        )
+        candidate = CandidateFinding(
+            param=self.upload_field or "upload",
+            payload_name=f"{up.FSPROOF_ARTIFACT_PREFIX}traversal",
+            payload_value=f"{fam}:d{depth}",
+            category="pathtraver-write",
+            severity="critical",
+            finding_type=up.FSPROOF_ORACLE_TYPE,
+            detail=detail,
+            url=self.target,
+            method=self.method,
+            evidence_excerpt=excerpt,
+            oracle_mechanism="fsproof:local-dir",
+        )
+        result = _ENGINE.verify(candidate)
+        if isinstance(result, VerifiedFinding):
+            summary.emit(_to_scan_finding(result))
 
     def scan(self, quiet: bool = False) -> ScanSummary:
         summary = ScanSummary(

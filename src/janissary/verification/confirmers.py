@@ -301,6 +301,10 @@ class OracleConfirmer:
             "pathtraver_convergence_oracle",
             "pathtraver_static_asset_oracle",
             "ssti_computed_echo_oracle",
+            # ADR-062 E4c: the single point where a write-sink traversal
+            # crosses the boundary. Emitted only after independent filesystem
+            # observation (never a response); see engine.upload_probe.
+            "pathtraver_write_fsproof_oracle",
         }
     )
 

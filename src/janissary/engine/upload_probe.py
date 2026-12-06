@@ -22,6 +22,7 @@ capability record. A verified traversal write needs E4c or E4d.
 
 from __future__ import annotations
 
+import os
 import re
 import secrets
 from dataclasses import asdict, dataclass, field
@@ -62,6 +63,24 @@ ORACLE_REJECT = "reject-handler"
 ORACLE_UNSTABLE = "unstable"
 ORACLE_TRANSPORT = "transport-error"
 ORACLE_BUDGET = "budget-exhausted"
+
+# E4c real-filesystem write proof (ADR-062). The verified oracle type is the
+# single point where E4 crosses the verification boundary; it is emitted ONLY
+# when an independent observer confirmed an out-of-directory artifact.
+FSPROOF_ARTIFACT_PREFIX = "jan-e4c-"
+FSPROOF_CONTENT_MARKER = "janissary-e4c"
+FSPROOF_ORACLE_TYPE = "pathtraver_write_fsproof_oracle"
+FSPROOF_CONFIRMED = "confirmed"
+FSPROOF_UNPROVEN = "unproven"
+FSPROOF_SENTINEL_NOT_ISOLATED = "sentinel-not-isolated"
+FSPROOF_NOT_OBSERVED = "not-observed"
+FSPROOF_NOT_REPEATED = "not-repeated"
+FSPROOF_BUDGET = "budget-exhausted"
+FSPROOF_TRANSPORT = "transport-error"
+
+# Default, deterministic climb depths (ADR-062 D4), capped at 10.
+FSPROOF_DEFAULT_DEPTHS = (1, 2, 3, 4, 6)
+FSPROOF_MAX_DEPTH_CAP = 10
 
 # Discovery-reason prefix recognised by UploadLinkageConfirmer, which keeps the
 # emitted candidate *unproven* (it must never become a verified finding).
@@ -211,6 +230,119 @@ def classify_linkage(
     return LinkageResult(LINKAGE_NONE)
 
 
+def fsproof_artifact(nonce: str) -> tuple[str, bytes, str]:
+    """The benign artifact an E4c traversal upload carries."""
+    body = f"{FSPROOF_CONTENT_MARKER} {nonce}\n".encode()
+    return f"{FSPROOF_ARTIFACT_PREFIX}{nonce}.txt", body, CONTENT_TYPE
+
+
+def fsproof_sentinel_name(nonce: str) -> str:
+    """The filename the observer looks for in the sentinel directory."""
+    return f"{FSPROOF_ARTIFACT_PREFIX}{nonce}.txt"
+
+
+def traversal_filenames(nonce, sentinel_basename, max_depth):
+    """ADR-062 D4: traversal upload filenames aimed at the sentinel directory.
+
+    Climb `depth` levels with each encoding family that survives multipart
+    `filename=` parsing, then descend into the sentinel directory and name the
+    benign artifact. Depths come from FSPROOF_DEFAULT_DEPTHS truncated to
+    max_depth; encodings are plain `../`, backslash `..\\`, `%2e%2e%2f`, and a
+    single double-encoded variant. The payload only ever targets the operator's
+    sentinel via relative climbs -- never an absolute or real system path.
+
+    Yields (family, depth, filename).
+    """
+    name = fsproof_sentinel_name(nonce)
+    depths = [
+        d for d in FSPROOF_DEFAULT_DEPTHS if d <= min(max_depth, FSPROOF_MAX_DEPTH_CAP)
+    ]
+    families = {
+        "plain": "../",
+        "backslash": "..\\",
+        "pct": "%2e%2e%2f",
+        "double-pct": "%252e%252e%252f",
+    }
+    for depth in depths:
+        for family, seq in families.items():
+            yield family, depth, f"{seq * depth}{sentinel_basename}/{name}"
+
+
+# System roots a sentinel directory must never be (ADR-062 D3 startup guard).
+_FORBIDDEN_SENTINELS = frozenset(
+    {
+        "/",
+        "/etc",
+        "/bin",
+        "/sbin",
+        "/usr",
+        "/var",
+        "/lib",
+        "/lib64",
+        "/root",
+        "/boot",
+        "/sys",
+        "/proc",
+        "/dev",
+        "/home",
+        "c:\\",
+        "c:\\windows",
+        "c:\\program files",
+        "c:\\program files (x86)",
+        "c:\\users",
+    }
+)
+
+
+class SentinelRootError(ValueError):
+    """Raised when a sentinel directory is dangerous, missing, or not a dir."""
+
+
+class LocalDirObserver:
+    """ADR-062 D3: independent observation of a disposable sentinel directory.
+
+    Confirmation rests here, never on the HTTP response: `observed(nonce)`
+    reports whether this run's artifact appeared in the sentinel since
+    `baseline()`. Refuses a dangerous or non-existent sentinel root at
+    construction so the proof can only ever target a purpose-made lab
+    directory.
+    """
+
+    kind = "local-dir"
+
+    def __init__(self, sentinel_dir: str) -> None:
+        norm = os.path.normcase(os.path.normpath(os.path.abspath(sentinel_dir)))
+        raw = os.path.normcase(sentinel_dir.rstrip("\\/")) or sentinel_dir
+        if norm in _FORBIDDEN_SENTINELS or raw in _FORBIDDEN_SENTINELS:
+            raise SentinelRootError(
+                f"refusing dangerous sentinel root: {sentinel_dir!r}"
+            )
+        if not os.path.isdir(sentinel_dir):
+            raise SentinelRootError(
+                f"sentinel directory does not exist: {sentinel_dir!r}"
+            )
+        if os.path.islink(sentinel_dir):
+            raise SentinelRootError(
+                f"sentinel directory must not be a symlink: {sentinel_dir!r}"
+            )
+        self.sentinel_dir = sentinel_dir
+        self._baseline: set[str] = set()
+
+    def baseline(self) -> set[str]:
+        """Capture the sentinel's current contents; stale files are ignored."""
+        self._baseline = set(os.listdir(self.sentinel_dir))
+        return set(self._baseline)
+
+    def observed(self, nonce: str) -> bool:
+        """True iff THIS run's artifact appeared in the sentinel since baseline."""
+        name = fsproof_sentinel_name(nonce)
+        try:
+            present = set(os.listdir(self.sentinel_dir))
+        except OSError:
+            return False
+        return name in (present - self._baseline)
+
+
 @dataclass
 class UploadBudget:
     """Per-endpoint and scan-wide request/file ceilings (ADR-061 D5b).
@@ -282,7 +414,17 @@ class UploadCapabilityRecord:
     nonce_manifest: list = field(default_factory=list)
     request_accounting: dict = field(default_factory=dict)
     cleanup_status: str = "not-attempted"
+    # ADR-062 E4c: structured real-FS write proof. Present only when E4c ran;
+    # its presence bumps schema_version to 2 (v1 readers see it absent).
+    fs_proof: dict | None = None
     schema_version: int = SCHEMA_VERSION
 
+    def __post_init__(self) -> None:
+        if self.fs_proof is not None:
+            self.schema_version = 2
+
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        if self.fs_proof is None:
+            d.pop("fs_proof", None)  # keep v1 records byte-identical
+        return d
