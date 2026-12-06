@@ -27,7 +27,17 @@ jobs:
             head="${{ github.sha }}"
           fi
           if [ -z "${base:-}" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-            commits="$(git rev-list -n 100 "$head")"
+            # New branch (no valid before-sha): scan only the commits this
+            # branch introduces relative to the default branch, so pre-rule
+            # history on main is never re-flagged. Falls back to the tip when
+            # the default ref is absent or this push IS the default branch.
+            default_ref="origin/${{ github.event.repository.default_branch }}"
+            if git rev-parse -q --verify "$default_ref" >/dev/null 2>&1 \
+               && [ "$(git rev-parse "$default_ref")" != "$(git rev-parse "$head")" ]; then
+              commits="$(git rev-list "$head" --not "$default_ref")"
+            else
+              commits="$(git rev-list -n 1 "$head")"
+            fi
           else
             commits="$(git rev-list "${base}..${head}")"
           fi
