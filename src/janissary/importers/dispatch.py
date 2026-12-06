@@ -48,6 +48,79 @@ def _join_url(base_url: str, path: str) -> str:
     return base_url + path
 
 
+UPLOAD_INPUT_GRADE = "upload-input"
+
+
+def build_upload_input_candidates(op: Operation) -> list[dict]:
+    """ADR-060 E4a sink-discovery candidates from multipart binary fields.
+
+    These are discovery candidates (grade "upload-input"), NOT scan targets:
+    a multipart binary field is an upload *input*, not necessarily a
+    caller-controlled server-side *destination*. build_upload_scan_targets
+    serialises these into Scanner-constructible, detection-only targets under
+    the distinct "multipart-upload" mode; the active traversal-write probe
+    remains a later slice (E4c, disabled by default). Keeping uploads out of
+    build_scan_targets preserves its invariant that every target it emits
+    constructs a Scanner.
+    """
+    url = _join_url(op.base_url, op.path)
+    candidates: list[dict] = []
+    for ui in op.upload_inputs:
+        candidates.append(
+            {
+                "grade": UPLOAD_INPUT_GRADE,
+                "url": url,
+                "method": op.method,
+                "operation_id": op.operation_id,
+                "field": ui.get("field", ""),
+                "media_type": ui.get("media_type", ""),
+                "kind": ui.get("kind", ""),
+            }
+        )
+    return candidates
+
+
+MULTIPART_UPLOAD_MODE = "multipart-upload"
+
+
+def build_upload_scan_targets(op: Operation) -> list[dict]:
+    """ADR-060 E4a consumption: upload-input candidates as constructible targets.
+
+    build_upload_input_candidates emits discovery candidates (grade
+    "upload-input"); this serialises each into a Scanner-constructible scan
+    target under a distinct dispatch mode, inject_in="multipart-upload" --
+    never "auto", so an upload input is never silently scanned as an ordinary
+    body. The target is detection-only: Scanner.scan() recognises the mode and
+    returns without dispatching an upload or attempting a write (active
+    real-FS proof is E4c, disabled by default).
+
+    The multipart binary field rides in "upload_field"/"field", not in
+    "params": the param-injection loop never touches it. Kept out of
+    build_scan_targets so that function's every-target-constructs-a-Scanner
+    invariant is unchanged.
+    """
+    url = _join_url(op.base_url, op.path)
+    targets: list[dict] = []
+    for ui in op.upload_inputs:
+        field = ui.get("field", "")
+        targets.append(
+            {
+                "grade": UPLOAD_INPUT_GRADE,
+                "location": "upload",
+                "url": url,
+                "params": [],
+                "inject_in": MULTIPART_UPLOAD_MODE,
+                "method": op.method,
+                "json_template": None,
+                "upload_field": field,
+                "field": field,
+                "media_type": ui.get("media_type", ""),
+                "kind": ui.get("kind", ""),
+            }
+        )
+    return targets
+
+
 def build_scan_targets(op: Operation) -> list[dict]:
     """Return one scan target per parameter location on this operation.
 
