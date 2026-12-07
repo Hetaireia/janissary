@@ -2,7 +2,7 @@
 
 <p align="center"><b>Differential DAST for teams who need results they can trust.</b></p>
 
-<p align="center"><sub>Precision-gated scanning. Every finding proves itself before it is reported.</sub></p>
+<p align="center"><sub>Precision-gated scanning. Verified findings pass confirmation; unproven leads remain separate.</sub></p>
 
 <p align="center">
 <a href="https://pypi.org/project/janissary/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/janissary?style=flat-square&label=PyPI&color=4B5057&labelColor=0B0B0F"></a>
@@ -23,7 +23,7 @@
 
 <p align="center"><img src="docs/branding/janissary-architecture-diagram.png" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its nine-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></p>
 
-- **Baseline-gated detection.** Thirteen oracle functions, each compared against a baseline or a paired control probe. Nothing emits from a single response.
+- **Baseline-gated detection.** Thirteen oracle functions use baseline comparisons or paired controls; separately graded out-of-band evidence follows its own confirmation rules. A single anomalous response is not sufficient.
 - **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream, never dropped and never promoted. Both carry an evidence grade from P1 to P4.
 - **Measured, with the limits stated.** Precision 1.000 and F1 0.967 on the OWASP Benchmark, alongside what those figures do not show.
 
@@ -122,7 +122,7 @@ Thirteen baseline-gated oracle functions plus protocol, identity and recon probe
 | IDOR | Tri-session comparison | candidate | shipped |
 | GraphQL | Introspection, suggestions, depth, alias, batching | candidate | shipped |
 | WebSocket | Wire-format learning, field mutation | candidate | shipped |
-| XML-RPC | Multicall, pingback probe | reported by the agent | shipped |
+| XML-RPC (legacy protocol compatibility) | Existing multicall and pingback probes; retained compatibility, not a forward-looking platform target | reported by the agent | shipped; no expansion planned |
 | Heuristic discovery | Signature engine | candidate | shipped |
 | Recon | WAF detection and pacing, fingerprint, admin probe | informational | shipped |
 
@@ -135,7 +135,7 @@ A row here means the mechanism is implemented and tested. Detection rates are me
 | Command | Purpose |
 |---|---|
 | scan | HTTP scanning with every oracle in [Capabilities](#capabilities) |
-| scan --openapi PATH | Import an OpenAPI 3.0 or Swagger 2.0 JSON spec and scan each operation's targets (ADR-030); add --dry-run to list the targets without scanning. A target that fails at runtime is skipped without marking the scan incomplete |
+| scan --openapi PATH | Import an OpenAPI 3.0 or Swagger 2.0 JSON spec and scan each operation's targets (ADR-030); add --dry-run to list the targets without scanning. Runtime target failures are skipped; an empty merged result must not be interpreted as proof that every imported target was successfully scanned |
 | creds | Credential discovery in a tree or Git history |
 | fingerprint | CMS and technology identification |
 | graphql | GraphQL detection and field enumeration |
