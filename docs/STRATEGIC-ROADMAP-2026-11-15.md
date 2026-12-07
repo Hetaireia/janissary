@@ -194,7 +194,7 @@ Two residual checks were outstanding before the broader M83 acceptance claim cou
 1. Run-to-run repeatability under identical conditions: measured 2026-11-30 across three complete WSL runs (20261118T113000Z-janissary-r1, 20261129T142132Z-janissary-r1, 20261129T145806Z-janissary-r2). Findings and the vulnerable side are identical; five safe path-traversal cases drift in one run. See BENCHMARK.md, Repeatability measured 2026-11-30.
 2. Gate E observation call-count inspection at `scanner.py:2125`: done 2026-11-30 and recorded as an addendum to `docs/m83_gate_d_proposal.md`. The call site (now `scanner.py:2641`) runs once per parameter; every baseline pathtraver case has one observation.
 
-The Stage 1 result is meaningful validation evidence, but it does not promote M83 to complete. The next M83 work should address those two residuals and assess the remaining acceptance protocol against the evidence, without treating the successful run alone as proof of full milestone completion.
+The Stage 1 result is meaningful validation evidence, but it does not promote M83 to complete. The two checks described above are complete and should not be treated as outstanding. Remaining M83 work is to assess and satisfy the broader acceptance protocol; the successful run and completed checks do not, by themselves, establish full milestone completion.
 
 ### 3.2 M37 — path-traversal detection
 
@@ -439,20 +439,20 @@ Do not promote a recommended dependency to a hard dependency without formal revi
 - Coverage and disposition outputs.
 - Unit and mocked runner integration tests.
 
-**Remaining validation work:**
+**Validation areas and current evidence disposition:**
 
-1. Confirm the CLI `--record-case-dir` option is correctly wired.
-2. Confirm the actual scanner invocation receives the recording directory.
-3. Verify the real executable path, not only mocked subprocess behaviour.
-4. Confirm the recorder and runner agree on the schema.
-5. Verify case identifiers and directory naming remain safe and deterministic.
-6. Confirm per-case recording status is written and interpreted correctly.
-7. Verify missing, invalid, and failed status files are represented accurately.
-8. Confirm zero-observation cases are distinguishable from recording failures.
-9. Confirm timeout, aborted, skipped, and not-reached cases are not misrepresented.
-10. Verify repeatability across repeated runs.
-11. Confirm corpus selection and case provenance.
-12. Validate benchmark scoring and aggregate output.
+1. **Verified** — The CLI `--record-case-dir` option is wired; implementation was recorded in `afd6c59`.
+2. **Verified** — The Stage 1 end-to-end execution exercised the recording-directory path through the scanner invocation.
+3. **Verified** — The Stage 1 clean-exit run executed 2,740 subprocesses.
+4. **Verified** — Probe evidence schema v1 and the Stage 1 integration evidence establish the recorder/runner schema contract.
+5. **Partially verified** — The Stage 1 run created 2,740 case directories with zero collisions. Broader safety and determinism evidence remains to be explicitly established.
+6. **Verified** — The Stage 1 run produced per-case dispositions and valid aggregate accounting.
+7. **Unresolved** — The clean-exit run does not establish the missing, invalid, and failed status-file paths. Their behaviour requires explicit failure-path evidence.
+8. **Verified** — The Stage 1 run distinguished 26 `zero_observations` cases from zero `recording_failed` and zero `recording_indeterminate` cases.
+9. **Partially verified** — The Stage 1 accounting recorded 93 `not_reached` cases. Separate evidence for timeout, aborted, and skipped dispositions remains to be established.
+10. **Partially verified** — Three complete runs were compared on 2026-11-30. Findings and the vulnerable side were identical, but five safe path-traversal cases drifted in one run; that variance remains to be dispositioned.
+11. **Unresolved** — The evidence currently recorded does not establish complete validation of corpus selection and case provenance.
+12. **Verified** — The Stage 1 run reported DAST-applicable F1 of 0.938 and aggregate case-disposition accounting with `accounting_valid: true`.
 
 **Measurement requirements:**
 
@@ -1073,7 +1073,7 @@ Do not define arbitrary target values without a measured baseline and an agreed 
 
 ### 9.1 Immediate next actions
 
-The bounded documentation and evidence reconciliation for this execution round has been prepared across the four explicitly authorised documents. It records the current capability and OpenAPI implementation state, removes contradictory stale backlog descriptions, and reconciles the roadmap with the available M83 Stage 1 evidence and its two remaining residual checks.
+The bounded documentation and evidence reconciliation for this execution round has been prepared across the four explicitly authorised documents. It records the current capability and OpenAPI implementation state, removes contradictory stale backlog descriptions, and reconciles the roadmap with the M83 Stage 1 evidence, including the repeatability and Gate E checks completed on 2026-11-30, while retaining M83 as verified-partial pending broader acceptance.
 
 The reconciliation preserves M83 as `verified-partial`, acknowledges the existing M87 `SessionRotator` and structured authentication-state infrastructure while retaining the outstanding full `AuthStateManager` gap, and preserves the existing milestone identities, approval boundaries, dependency classifications, and dashboard counts.
 
