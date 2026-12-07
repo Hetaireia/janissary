@@ -19,7 +19,11 @@ ZIP="wp-simple-firewall.${VER}.zip"
 URL="https://downloads.wordpress.org/plugin/${ZIP}"
 AT=$(printf '\100')
 
-# Fetch the pinned plugin build if the bind-mounted copy is absent (it is .gitignored).
+wp() {
+  command wp --allow-root "$@"
+}
+
+# Fetch the pinned plugin build if the bind-mounted copy is absent.
 if [ ! -f "/build/${ZIP}" ]; then
   echo "[*] fetching ${ZIP} from wp.org"
   curl -fsSL -o "/build/${ZIP}" "${URL}"
@@ -28,8 +32,19 @@ fi
 # Integrity gate: refuse to proceed unless the bytes match the pinned digest.
 echo "${SHA256}  /build/${ZIP}" | sha256sum -c -
 
-wp core install --url=http://localhost:8081 --title=bench \
-  --admin_user=admin --admin_password=adminpw123 \
-  --admin_email=admin${AT}example.com --skip-email
-wp plugin install "/build/${ZIP}" --activate
+# Confirm database connectivity before checking installation state.
+wp db check
+
+# Install WordPress only when the persistent volume is not initialized.
+if wp core is-installed --quiet; then
+  echo "[*] WordPress is already installed; retaining the existing site"
+else
+  echo "[*] installing WordPress"
+  wp core install --url=http://localhost:8082 --title=bench \
+    --admin_user=admin --admin_password=adminpw123 \
+    --admin_email=admin${AT}example.com --skip-email
+fi
+
+# Force replacement so reruns also support switching between pinned versions.
+wp plugin install "/build/${ZIP}" --force --activate
 wp plugin list
