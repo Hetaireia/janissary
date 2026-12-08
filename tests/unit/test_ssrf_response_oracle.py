@@ -102,7 +102,7 @@ def test_no_fire_on_empty_body():
 
 
 def test_multiple_markers_reported():
-    body = '<html ng-app=mailHogApp><img src=hog.png><p>chaos monkey</p></html>'
+    body = "<html ng-app=mailHogApp><img src=hog.png><p>chaos monkey</p></html>"
     out = check_ssrf_response_oracle(
         baseline=_baseline_of(CLEAN_BODY),
         snapshot=_snap(body),
