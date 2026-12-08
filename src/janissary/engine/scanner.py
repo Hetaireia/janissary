@@ -252,7 +252,7 @@ DEFAULT_PAYLOADS: list[tuple[str, str, str, str]] = [
 # ADR-012 D2 note: metadata_http/metadata_v6/file were deferred to a
 # response-body path; this dict is that path.
 SSRF_BODY_MARKERS: dict[str, list[str]] = {
-    "ssrf_mailhog_canary": ["MailHog", "mailhog"],
+    "ssrf_mailhog_canary": ["mailHogApp", "hog.png", "chaos monkey"],
     "ssrf_metadata_aws": [
         "ami-id",
         "ami-launch-index",
