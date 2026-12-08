@@ -236,6 +236,7 @@ def test_fires_when_mailhog_content_is_outside_html_encoded_reflection():
     assert len(out) == 1
     assert out[0]["markers"] == ["mailHogApp"]
 
+
 def test_no_fire_on_double_encoded_reflection():
     body = (
         "http&amp;&#x23;x3a&#x3b;&amp;&#x23;x2f&#x3b;&amp;&#x23;x2f&#x3b;"
