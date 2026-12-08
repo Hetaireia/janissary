@@ -29,25 +29,28 @@ def _baseline_of(body, count=3):
 
 
 MAILHOG_BODY = (
-    "<html><head><title>MailHog</title></head><body>Inbox messages</body></html>"
+    '{"response_from_mechanic_api":"<!DOCTYPE html>\\n<html ng-app=\\"mailhogApp\\">'
+    '\\n<title>MailHog</title>\\n<img src=\\"images/hog.png\\">'
+    'Jim is a chaos monkey.","status":200}'
 )
 CLEAN_BODY = "<html><body>Welcome to crAPI shop</body></html>"
 URL_PAYLOAD = "http://mailhog:8025/"
 
 
-def test_fires_on_marker_present_not_in_baseline():
+def test_fires_on_recorded_crapi_fetch():
     out = check_ssrf_response_oracle(
         baseline=_baseline_of(CLEAN_BODY),
         snapshot=_snap(MAILHOG_BODY),
         response_status=200,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert len(out) == 1
     assert out[0]["type"] == "ssrf_response_oracle"
     assert out[0]["category"] == "ssrf"
     assert out[0]["severity"] == "critical"
+    assert set(out[0]["markers"]) == {"mailHogApp", "hog.png", "chaos monkey"}
 
 
 def test_no_fire_on_reflected_payload_only():
@@ -58,7 +61,7 @@ def test_no_fire_on_reflected_payload_only():
         response_status=200,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert out == []
 
@@ -70,7 +73,7 @@ def test_no_fire_on_baseline_contains_marker():
         response_status=200,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert out == []
 
@@ -82,7 +85,7 @@ def test_no_fire_on_4xx():
         response_status=404,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert out == []
 
@@ -94,23 +97,23 @@ def test_no_fire_on_empty_body():
         response_status=200,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert out == []
 
 
 def test_multiple_markers_reported():
-    body = "<title>MailHog</title><p>Powered by mailhog</p>"
+    body = "<html ng-app=mailHogApp><img src=hog.png><p>chaos monkey</p></html>"
     out = check_ssrf_response_oracle(
         baseline=_baseline_of(CLEAN_BODY),
         snapshot=_snap(body),
         response_status=200,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert len(out) == 1
-    assert set(out[0]["markers"]) == {"MailHog", "mailhog"}
+    assert set(out[0]["markers"]) == {"mailHogApp", "hog.png", "chaos monkey"}
 
 
 def test_no_fire_on_no_markers_list():
@@ -143,7 +146,7 @@ def _ssrf(body, payload=ENC_PAYLOAD):
         response_status=200,
         payload_value=payload,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["mailhog"],
+        fetch_markers=["mailHogApp"],
     )
 
 
@@ -157,11 +160,11 @@ def test_no_fire_when_only_the_encoded_payload_is_reflected(spelling):
 def test_fires_when_a_marker_sits_outside_the_encoded_payload(spelling):
     body = (
         f'<a href="/go?redirect_to={ENCODED_SPELLINGS[spelling]}">back</a>'
-        "<title>MailHog</title>"
+        "<html ng-app=mailHogApp>"
     )
     out = _ssrf(body)
     assert len(out) == 1
-    assert out[0]["markers"] == ["mailhog"]
+    assert out[0]["markers"] == ["mailHogApp"]
 
 
 def test_spellings_are_distinct_and_each_is_checked_against_the_payload():
@@ -192,10 +195,10 @@ def test_no_fire_when_the_payload_is_reflected_in_two_spellings():
 
 
 def test_a_marker_outside_two_reflected_copies_still_fires():
-    body = f'<a href="{URL_PAYLOAD}">{URL_PAYLOAD}</a><title>MailHog</title>'
+    body = f'<a href="{URL_PAYLOAD}">{URL_PAYLOAD}</a><html ng-app=mailHogApp>'
     out = _ssrf(body, payload=URL_PAYLOAD)
     assert len(out) == 1
-    assert out[0]["markers"] == ["mailhog"]
+    assert out[0]["markers"] == ["mailHogApp"]
 
 
 @pytest.mark.parametrize(
@@ -228,8 +231,20 @@ def test_fires_when_mailhog_content_is_outside_html_encoded_reflection():
         "Access to file: "
         "'http&#x3a;&#x2f;mailhog&#x3a;8025&#x2f;Test.txt' "
         "created. But file doesn't exist yet."
-        "<title>MailHog</title><p>Inbox messages</p>"
+        "<html ng-app=mailHogApp><img src=hog.png>chaos monkey</html>"
     )
     out = _ssrf(body, payload=URL_PAYLOAD)
     assert len(out) == 1
-    assert out[0]["markers"] == ["mailhog"]
+    assert out[0]["markers"] == ["mailHogApp"]
+
+
+def test_no_fire_on_double_encoded_reflection():
+    body = (
+        "http&amp;&#x23;x3a&#x3b;&amp;&#x23;x2f&#x3b;&amp;&#x23;x2f&#x3b;"
+        "mailhog&amp;&#x23;x3a&#x3b;8025&amp;&#x23;x2f&#x3b;"
+    )
+    assert _ssrf(body, payload=URL_PAYLOAD) == []
+
+
+def test_no_fire_on_truncated_reflection():
+    assert _ssrf("Formatted like: a and http://mailhog:8025Z.") == []

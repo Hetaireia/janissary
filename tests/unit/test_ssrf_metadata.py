@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 from janissary.engine.scanner import DEFAULT_PAYLOADS, SSRF_BODY_MARKERS
 
 
@@ -91,3 +93,41 @@ def test_marker_no_false_positive_on_safe_content():
         assert not any(m in response_body for m in markers), (
             f"{name} FPs on safe content"
         )
+
+
+def test_no_marker_occurs_in_its_own_payload():
+    """A marker inside its own payload cannot separate fetch from reflection."""
+    payloads = {
+        name: value
+        for name, value, category, _ in DEFAULT_PAYLOADS
+        if category == "ssrf"
+    }
+    for name, markers in SSRF_BODY_MARKERS.items():
+        payload = payloads.get(name)
+        if payload is None:
+            continue  # Redirect payloads are constructed per scan.
+        for hay in (payload.lower(), urlsplit(payload).netloc.lower()):
+            for marker in markers:
+                assert marker.lower() not in hay, (
+                    f"{name}: marker {marker!r} occurs in its own payload"
+                )
+
+
+def test_redirect_markers_absent_from_constructed_payloads():
+    redirect_payloads = {
+        "ssrf_redirect_aws": (
+            "https://redir.example.com/r?to=http://169.254.169.254/latest/meta-data/"
+        ),
+        "ssrf_redirect_gcp": (
+            "https://redir.example.com/r?to=http://metadata.google.internal/"
+            "computeMetadata/v1/"
+        ),
+        "ssrf_redirect_azure": (
+            "https://redir.example.com/r?to=http://169.254.169.254/metadata/instance"
+        ),
+    }
+    for name, payload in redirect_payloads.items():
+        for marker in SSRF_BODY_MARKERS[name]:
+            assert marker.lower() not in payload.lower(), (
+                f"{name}: marker {marker!r} occurs in constructed redirect payload"
+            )
