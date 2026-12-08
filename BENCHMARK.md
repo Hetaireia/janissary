@@ -3044,15 +3044,67 @@ Prediction, registered before the run:
   - The unchanged DAST-applicable F1 gate remains 0.92. No scoring or corpus changes are made.
 
 Result:
-  - Pending. No Track A run has been launched for this amendment at preregistration time.
+
+Run:
+  - Run directory: `benchmark/track_a/runs/20261208T110516Z-janissary-r1`.
+  - Harness commit: `9e5f51ee3d859bb8c439dfbfe641e48a8cffb2d6`.
+  - Tool: janissary 7.11.8.
+  - Target: `20cbf3d`.
+  - Started: `2026-12-08T11:05:16Z`.
+  - Finished: `2026-12-08T11:57:28Z`.
+  - Elapsed runtime: 52 minutes 12 seconds.
+  - Corpus: 2,740 cases.
+
+Scoring:
+  - Runner exit code: 0.
+  - Findings: 1,445.
+  - Wrong-family findings: 0.
+  - Orphan findings: 0.
+  - Out-of-scope findings: 0.
+  - DAST-applicable registered-case results: TP=1,083, FP=0, FN=73, TN=1,102; precision=1.000, recall=0.937, F1=0.967.
+  - Acceptance gate: PASS (F1 0.967 against the unchanged 0.92 threshold).
+  - Completed-case F1: 0.977.
+  - Full-corpus F1: 0.867.
+  - Supported-class F1: 0.994.
+
+Comparison with Amendment 41:
+  - Registered-case TP/FP/FN/TN and headline F1 are unchanged.
+  - SSRF findings decreased from 738 to zero.
+  - Total findings decreased from 2,182 to 1,445.
+  - Path-traversal findings increased from 82 to 83.
+  - The 15 preregistered cases each had one baseline SSRF finding and zero Amendment 42 SSRF findings.
+  - Inspection of all 15 baseline finding response captures confirmed that the MailHog URL appeared HTML-entity-encoded inside OWASP filesystem/path error text. The captured responses did not contain MailHog page content. These 15 emissions are supported as reflected-payload false positives; the evidence does not establish whether an outbound request was attempted.
+  - The 15 cases remain part of the existing path-traversal FN population. Their SSRF suppression does not recover path-traversal detections or change the denominator.
+  - The total reduction of 737 findings is consistent with removal of the 738 baseline SSRF findings and one additional path-traversal finding. It does not establish that all 738 baseline SSRF findings were false positives.
+
+Recorder and execution accounting:
+  - Recording enabled; accounting valid and consistent.
+  - 2,621 cases had observations; 26 had zero observations; 93 were not reached.
+  - The 93 not-reached cases are accounted for by the runner's skipped records: 89 `header_any`, three `out_of_scope_stream`, and one `out_of_scope_uri`.
+  - No recording failures, recording-indeterminate cases, scan-error dispositions, scan-aborted dispositions, or timeout records.
+  - 2,647 case attempts started and finished; 26 safe-case aborts returned exit code 2.
+  - Recorder-aware reconciliation reported zero anomalies, orphan findings, unselected findings, unmatched observations, or unmatched raw case directories.
+  - All 56 Referer XSS findings remained effective-scored, although their recorder observations were inconclusive. This is a recorder/analyzer evidence disagreement, not a scorer exclusion.
+
+Positive-control limitation:
+  - The targeted SSRF oracle unit suite passed: 31 tests.
+  - The suite includes a positive test for genuine MailHog response content outside reflected payload text.
+  - No live positive-control case was run in Track A. Preservation of genuine live MailHog detection is therefore supported by unit regression evidence, not by a live benchmark control.
 
 Diff against Amendment 41:
-  - The only intended detection change is the merged SSRF response-oracle correction: P1a replaces hostname-based evidence with response-content markers and strips reflected payload/authority variants before marker matching; P1b adds bounded HTML-entity decoding to response and baseline bodies.
-  - The scorer, target version, corpus, exclusions, metric definitions and acceptance gate are unchanged.
-  - Amendment 41 remains the measured historical baseline until this run completes.
+
+  - The preregistered 15-case prediction was met: all 15 baseline SSRF emissions disappeared in Amendment 42.
+  - The overall SSRF finding count fell from 738 to zero.
+  - The registered-case DAST score did not change.
+  - The scorer, target version, corpus, exclusions, metric definitions, and acceptance gate remained unchanged.
+  - No path-traversal recovery is attributed to SSRF suppression.
 
 Cost:
-  - The additional request cost of the merged SSRF correction has not yet been measured. Record request-path accounting and elapsed runtime from the new run; do not attribute runtime differences to the correction from a single run.
+
+  - Measured Amendment 42 wall-clock runtime: 52 minutes 12 seconds.
+  - The run recorded 2,647 case attempts. This is case-attempt accounting, not a count of individual HTTP requests.
+  - No individual HTTP request total is asserted here.
+  - Runtime differences are not attributed to the oracle correction from a single run.
 
 Reported as:
   - A preregistered test of whether the corrected SSRF response oracle stops treating reflected MailHog URL text in encoded filesystem errors as fetched response content, while preserving detection when actual response markers occur outside the reflected payload.
@@ -3066,7 +3118,9 @@ Does not claim:
   - Any change to the scorer, target, corpus, exclusion rules, statistical tests or acceptance gate.
 
 Supersedes:
-  - Amendment 41 as the current headline only after this run is completed and its result is recorded. Amendment 41 remains the historical record of the 2026-12-03 run.
+
+  - Amendment 42 becomes the current benchmark headline, with Amendment 41 retained as the historical 2026-12-03 baseline.
+  - The registered-case DAST headline remains F1 0.967; Amendment 42 demonstrates the targeted SSRF oracle correction without changing that score.
 
 Files referenced:
   - benchmark/track_a/runs/20261203T114155Z-janissary-r1/ - Amendment 41 baseline run.
