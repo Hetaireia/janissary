@@ -139,14 +139,14 @@ ENCODED_SPELLINGS = {
 }
 
 
-def _ssrf(body, payload=ENC_PAYLOAD):
+def _ssrf(body, payload=ENC_PAYLOAD, markers=None, baseline=None):
     return check_ssrf_response_oracle(
-        baseline=_baseline_of(CLEAN_BODY),
+        baseline=baseline if baseline is not None else _baseline_of(CLEAN_BODY),
         snapshot=_snap(body),
         response_status=200,
         payload_value=payload,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["mailHogApp"],
+        fetch_markers=markers if markers is not None else ["mailHogApp"],
     )
 
 
@@ -248,3 +248,24 @@ def test_no_fire_on_double_encoded_reflection():
 
 def test_no_fire_on_truncated_reflection():
     assert _ssrf("Formatted like: a and http://mailhog:8025Z.") == []
+
+def test_no_fire_on_double_html_entity_encoded_reflection():
+    body = (
+        "http&amp;&#x23;x3a&#x3b;&amp;&#x23;x2f&#x3b;&amp;&#x23;x2f&#x3b;"
+        "mailhog&amp;&#x23;x3a&#x3b;8025&amp;&#x23;x2f&#x3b;"
+    )
+    assert _ssrf(body, payload=URL_PAYLOAD, markers=["mailhog"]) == []
+
+
+def test_html_entity_encoded_baseline_marker_suppresses_finding():
+    baseline = _baseline_of("<html>mailHog&#x41;pp</html>")
+    assert (
+        _ssrf(
+            "<html>mailHogApp</html>",
+            payload=URL_PAYLOAD,
+            markers=["mailHogApp"],
+            baseline=baseline,
+        )
+        == []
+    )
+
