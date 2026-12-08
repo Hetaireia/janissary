@@ -1,4 +1,4 @@
-"""SSRF response-body oracle (Phase 4, Session B).
+""""SSRF response-body oracle (Phase 4, Session B).
 
 Detects server-side fetch where the response body contains content
 from the fetched URL. Payload reflection alone (the URL echoed back)
@@ -14,8 +14,8 @@ Requires:
 Pure. No I/O.
 """
 
-import urllib.parse
 from html import unescape as _html_unescape
+import urllib.parse
 
 from janissary.detection.analyzer import Baseline, ResponseSnapshot
 
@@ -110,7 +110,7 @@ def check_ssrf_response_oracle(
     if baseline is not None:
         snapshots = getattr(baseline, "snapshots", None) or []
         baseline_bodies = [(s.body or "") for s in snapshots]
-    baseline_joined = "\n".join(
+    baseline_joined = "\\n".join(
         _html_unescape_bounded(body) for body in baseline_bodies
     ).lower()
 
