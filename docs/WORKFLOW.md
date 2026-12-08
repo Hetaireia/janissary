@@ -192,3 +192,28 @@ a prior one includes:
 
 Later readers of the amendment get the honest version of what
 happened, not the optimistic one.
+
+## 9. External research intake is static-first and evidence-gated
+
+**Rule:** External research supplies hypotheses and test-design ideas. It does not establish that JANISSARY has detected a vulnerability, and it does not authorize implementation.
+
+Imported material is inspected statically. Never execute imported scripts, binaries, wrappers, workflows, payloads, or proof-of-concept code as part of research intake.
+
+**Intake record:** Record the source URL, retrieval date, revision, licence where available, included and excluded files, and exact paths reviewed. Preserve raw archives outside the JANISSARY repository. Retain a content hash and an exclusion manifest alongside each preserved archive.
+
+**Classification:** Each reviewed idea receives one disposition:
+- Validated methodology
+- Research candidate
+- Duplicate or already covered
+- Unsuitable
+- Insufficient evidence
+
+Parameter names, scanner alerts, severity labels, and published claims must never be promoted directly into findings. VerificationEngine remains the only producer of VerifiedFinding; existing evidence-grade and candidate-only rules remain in force.
+
+Before proposing a new backlog item, compare the idea with existing backlog entries, ADRs, tests, and benchmark evidence. Prefer extending an existing item when the underlying gap is already recorded.
+
+Research intake does not create milestones, amend ADRs, or implement detection behaviour. Those require their own review and authorization.
+
+**2026/2027 relevance gate:** A research candidate must be validated against currently supported technology releases and contemporary deployment patterns before it can be proposed. End-of-life-only software, obsolete configurations, and legacy-only protocols or framework routes are not implementation targets. Existing compatibility code does not create a presumption of future investment.
+
+**Current disposition — 2026-12-07:** The external research assessment identified NGINX alias path-resolution as the strongest new technical candidate. It remains a research lead only: no backlog item has been minted, and no implementation is approved. It must pass the fixture acceptance and 2026/2027 relevance gates before reconsideration. BL-42 and BL-48/BL-49 work take priority. No traversal payload expansion is approved.

@@ -2,7 +2,7 @@
 
 Origin: external bug-bounty feed review (XSS/SSRF payloads, Dalfox v3.3.0 feature comparison). Each candidate was assessed against current Janissary coverage; the items below are the ones that survived. Tier 1/2 are scheduled work. Tier 3 is out-of-scope documentation with revisit triggers.
 
-Not a replacement for docs/ROADMAP.md (strategic) or docs/PHASE-6-PLAN.md (FN registry). This is a concrete, verification-first backlog for detection coverage expansion, which maps to Phase 3 "Discovery Expansion" in docs/FUTURE-STATE-PLAN.md.
+Not a replacement for docs/STRATEGIC-ROADMAP-2026-11-15.md (strategic) or docs/PHASE-6-PLAN.md (FN registry). This is a concrete, verification-first backlog for detection coverage expansion, which maps to Phase 3 "Discovery Expansion" in docs/FUTURE-STATE-PLAN.md.
 
 ## Tier 1 — ready to implement
 
@@ -313,17 +313,17 @@ Refs: D-61; D-59; BL-39; BL-34
 
 ### BL-42 -- Real-application positive corpus (D-62)
 
-Status: [Era: 2026 (current, ready now)] Defined 2026-12-03, not run (Tier 1, minted 2026-12-02). Highly valuable: it measures recall off the benchmark. `benchmark/real_apps/slices.json` names Langflow (CVE-2026-33497, read from the GitLab advisory database) and the WordPress Shield Security plugin (CVE-2023-6989, read from the vendor blog) with a recall floor and a false-candidate ceiling written before any run. Ollama CVE-2024-37032 is excluded for recall (the traversal is in a manifest a registry supplies, out of reach of a request value) and Apache Camel is excluded (a library, no HTTP surface). Image tags are unverified; the first run needs Docker.
+Status: [Era: 2026 (current, gated; not ready to run)] Defined 2026-12-03, not run (Tier 1, minted 2026-12-02). This real-application corpus is intended to measure recall beyond the synthetic benchmark. `benchmark/real_apps/slices.json` identifies Langflow and the WordPress Shield Security plugin as proposed targets. The cited advisory details and vulnerable image tags have not yet been fully verified. Do not run this slice until the target versions, advisory evidence, immutable image references, contemporary deployment relevance, per-target acceptance criteria, recall floor and false-candidate ceiling have been verified. Container execution requires Docker.
 
-Gap: Track A is synthetic Java servlets, so recall on real applications, on path values carried in JSON bodies and API fields, and on non-Java stacks is unmeasured. A public vendor list for October 2026 names path-traversal detections for IBM WebSphere, Langflow, Ollama, Apache Camel and several WordPress plugins, which shows where real traversal currently sits.
+Gap: Track A is synthetic Java servlets, so recall on real applications, on path values carried in JSON bodies and API fields, and on non-Java stacks is unmeasured.
 
-Needs: pinned vulnerable versions in containers (Langflow, Ollama and Apache Camel first; a WordPress plugin with a local-file-inclusion advisory for the PHP side), each with its advisory read from the project or the NVD before use: the CVE identifiers on that vendor page were not checked, the page was truncated and it does not say how its detections work. A slice definition per target with a recall floor and a named false-candidate ceiling written before the first run. It shares the M89 negative-corpus gate: the same containers at fixed versions give the negatives.
+Needs: verify the primary advisory evidence and identify pinned, supported vulnerable versions and immutable image references for the proposed Langflow and WordPress targets. The previously considered Ollama target remains excluded from recall because the traversal occurs in a registry-supplied manifest, outside the reach of a request value; Apache Camel remains excluded because it is a library without its own HTTP surface. Do not add either to the recall slice without new evidence and an explicit scope decision. Define a slice for each retained target, with a recall floor and named false-candidate ceiling before any run. Apply the M89 negative-corpus gate using the same containers at fixed versions.
 
 Refs: D-62; M89; BL-35; benchmark/track_a/
 
 ### BL-43 -- PHP-aware local-file-inclusion confirmers and bypass families (D-63)
 
-Status: [Era: 2026 (current, ready now)] Partly done 2026-12-03 (Tier 1, minted 2026-12-02). ADR-059 Accepted; the `php://filter` source-disclosure proof is `detection/lfi_php_source.py` with 18 tests and is not wired into the traversal chain, because Track A has no PHP target to measure it. The bypass matrix and the `file.php` differential stay open. Extends BL-6 (D-29).
+Status: [Era: 2026 (current, gated)] Partly done 2026-12-03 (Tier 1, minted 2026-12-02). ADR-059 is Accepted for the proof function; the `php://filter` source-disclosure proof is `detection/lfi_php_source.py` with 18 tests. It is not wired into the traversal chain because Track A has no PHP target against which to measure it. The bypass matrix and the `file.php` differential remain open and require the D-62 PHP slice before implementation or detection claims. Extends BL-6 (D-29).
 
 Gap: the traversal chain assumes a Java-style read of a host file. Real local-file-inclusion findings are mostly PHP, and the chain has no payload or confirmer for PHP stream wrappers or for validators that strip or prefix-check.
 
@@ -490,7 +490,7 @@ T3-8 gRPC protocol support (FN-17). Out: greenfield build, no existing implement
 
 ## Cross-references
 
-Strategic roadmap: docs/ROADMAP.md
+Strategic roadmap: docs/STRATEGIC-ROADMAP-2026-11-15.md
 Finding-gap registry: docs/PHASE-6-PLAN.md
 Session tracker: WORKFLOW.md
 
@@ -507,3 +507,23 @@ Needs: parallel allocation path in `_ssrf_phase`, or tuple change that ripples t
 Verification: mock server 302s to Interactsh unique URL; poll returns a hit; finding emitted.
 
 Refs: ADR-029 (partial implementation note), ADR-012, ADR-015
+
+### External research review — 2026-12-07 (considered, not minted)
+
+The candidates below are retained as research leads only; none is approved for implementation.
+
+New fixture candidates, not approved for implementation:
+
+- **NGINX alias path-resolution behaviour.** Strongest new lead. Requires an exact vulnerable configuration, a negative control, synthetic files, bounded requests, and evidence distinguishing file access from path reflection or routing behaviour.
+- **Next.js route-authorization differential (conditional).** Validate the current supported router and route form first; do not assume /_next/data/... represents current deployments. Require handler-level authorization evidence and a negative control.
+- **Structured 4xx error-body disclosure.** Compare inaccessible and nonexistent synthetic objects. Status codes and verbose error messages alone are not proof.
+
+These candidates have no backlog IDs and are not queued for implementation. Before consideration for implementation, each candidate must pass a fixture acceptance review covering an exact reproducible configuration, a meaningful negative control, synthetic test data, bounded requests, and evidence that distinguishes a genuine security impact from reflection, routing, or generic error behaviour. Next.js candidates additionally require validation against the current supported router and route form, with handler-level authorization evidence. Structured 4xx candidates require a controlled comparison of inaccessible and nonexistent synthetic objects. All candidates must also pass the 2026/2027 relevance gate: current supported releases, contemporary deployment configurations, and no dependence on end-of-life-only or legacy-only behaviour. Existing compatibility support does not justify expansion.
+
+Priority remains with BL-42 real-application measurement and BL-48/BL-49 path delivery and preflight questions. No traversal payload expansion is approved.
+
+Not adopted:
+- HUNT parameter names as automatic findings.
+- Wholesale semsec rule import.
+- Execution-oriented wrappers or destructive examples.
+- Browser-mediated CSRF as a server-side detection claim.
