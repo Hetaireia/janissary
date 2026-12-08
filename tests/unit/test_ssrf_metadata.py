@@ -98,7 +98,8 @@ def test_marker_no_false_positive_on_safe_content():
 def test_no_marker_occurs_in_its_own_payload():
     """A marker inside its own payload cannot separate fetch from reflection."""
     payloads = {
-        name: value for name, value, category, _ in DEFAULT_PAYLOADS
+        name: value
+        for name, value, category, _ in DEFAULT_PAYLOADS
         if category == "ssrf"
     }
     for name, markers in SSRF_BODY_MARKERS.items():
