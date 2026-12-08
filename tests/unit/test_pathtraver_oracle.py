@@ -190,6 +190,7 @@ def test_does_not_fire_when_baseline_clean_and_signals_identical():
     findings = _call(baseline, snap(text=EXISTS_BODY), snap(text=EXISTS_BODY))
     assert findings == []
 
+
 def test_recorded_benchmark_02303_notfound_token_pair_fires():
     """Amendment 41: the not-found token fallback is the positive signal."""
     exists_body = "Problem getting FileInputStream: offset 0, count -1, length 1000\n"
@@ -233,4 +234,3 @@ def test_recorded_benchmark_01908_remains_inconclusive():
         pb="../../../etc/passwd_janissary_noexist_7ca9d021c266",
     )
     assert findings == []
-
