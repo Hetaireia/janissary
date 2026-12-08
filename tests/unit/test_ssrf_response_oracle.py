@@ -230,7 +230,7 @@ def test_fires_when_mailhog_content_is_outside_html_encoded_reflection():
         "Access to file: "
         "'http&#x3a;&#x2f;mailhog&#x3a;8025&#x2f;Test.txt' "
         "created. But file doesn't exist yet."
-        '<html ng-app=mailHogApp><img src=hog.png>chaos monkey</html>'
+        "<html ng-app=mailHogApp><img src=hog.png>chaos monkey</html>"
     )
     out = _ssrf(body, payload=URL_PAYLOAD)
     assert len(out) == 1
