@@ -249,6 +249,7 @@ def test_no_fire_on_double_encoded_reflection():
 def test_no_fire_on_truncated_reflection():
     assert _ssrf("Formatted like: a and http://mailhog:8025Z.") == []
 
+
 def test_no_fire_on_double_html_entity_encoded_reflection():
     body = (
         "http&amp;&#x23;x3a&#x3b;&amp;&#x23;x2f&#x3b;&amp;&#x23;x2f&#x3b;"
@@ -268,4 +269,3 @@ def test_html_entity_encoded_baseline_marker_suppresses_finding():
         )
         == []
     )
-
