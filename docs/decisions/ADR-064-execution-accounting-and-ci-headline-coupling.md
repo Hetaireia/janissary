@@ -16,11 +16,11 @@ Measured from the Amendment 41 source run, not assumed.
 | Cohort | Vulnerable | Safe |
 |---|---|---|
 | Skipped, excluded category | 20 | 31 |
-| Skipped, DAST-applicable | 22 | 20 |
+| Skipped, DAST-applicable | 22 | 22 |
 
-The 22 DAST-applicable vulnerable skips break down as 14 pathtraver, 4 securecookie-00, 4 trustbound-00/01. Those 22 cases appear in Amendment 41's DAST-applicable FN count of 73 as though they had been scanned and missed.
+The 22 DAST-applicable vulnerable skips break down as 14 pathtraver, 4 securecookie-00, 4 trustbound-00/01. Those 22 vulnerable skips enter Amendment 41's DAST-applicable FN count of 73 as though they had been scanned and missed; the 22 safe skips enter TN under the same rule. Both cohorts are removed from the completed-case universe.
 
-BENCHMARK.md:409–412 states that skipped cases are "absent from both numerator and denominator of every metric below." That is correct for the like-for-like scoring at BENCHMARK.md:632–634 (all 2,740 cases scored, skips as not-fired). It is incorrect for the DAST-applicable scoring. Under the DAST-applicable arithmetic, TP 1083 + FP 0 + FN 73 + TN 1102 = 2,258. Removing the 22 vulnerable skips and the 20 safe skips from both numerator and denominator would give a universe of 2,216, not 2,258. The claim and the arithmetic cannot both be true; under the current scoring the 22 sit inside FN and the 20 sit inside TN.
+BENCHMARK.md:409–412 states that skipped cases are "absent from both numerator and denominator of every metric below." That is correct for the like-for-like scoring at BENCHMARK.md:632–634 (all 2,740 cases scored, skips as not-fired). It is incorrect for the DAST-applicable scoring. Under the DAST-applicable arithmetic, TP 1083 + FP 0 + FN 73 + TN 1102 = 2,258. Removing the 22 vulnerable skips and the 22 safe skips from both numerator and denominator would give a universe of 2,214, not 2,258. The claim and the arithmetic cannot both be true; under the current scoring the 22 sit inside FN and the 20 sit inside TN.
 
 The earlier reconciliation left three competing numbers — 8 (undisclosed provenance), 21 (DAST-applicable excluding the one `out_of_scope_uri` case, BenchmarkTest00348), and 22 (the full DAST-applicable vulnerable skip count including BenchmarkTest00348). 22 is the figure the raw artifacts support. 21 is 22 minus one specific case. 8 is not derivable from any visible filter and should be treated as unsupported.
 
@@ -67,7 +67,7 @@ Amendment 41's run (`20261203T114155Z-janissary-r1`, F1 0.967) is not in the gat
    
    Either is acceptable; the ADR commits to the mechanism being a single artefact, not two divergent ones. The gate fails if the current headline run cannot be located, if its measured F1 falls below the declared floor, or if the declared amendment diverges from BENCHMARK.md's current headline by more than one amendment. The `--min-f1 0.92` first step against `20261024T130735Z-janissary-r1+rec` remains for regression continuity on the oldest committed run.
 
-5. **BENCHMARK.md prose correction.** Lines 409–412 are rewritten. The new text distinguishes the like-for-like scoring (skips as not-fired) from the DAST-applicable scoring (skips enter the registered-case matrix as FN or TN, and are excluded from the completed-case matrix). The 22-vulnerable / 20-safe composition of DAST-applicable skips is stated with provenance: 93 skip records, the seven-category exclusion list in `dast_excluded.txt`, and the `vulnerable` column in `case_vectors.csv`.
+5. **BENCHMARK.md prose correction.** Lines 409–412 are rewritten. The new text distinguishes the like-for-like scoring (skips as not-fired) from the DAST-applicable scoring (skips enter the registered-case matrix as FN or TN, and are excluded from the completed-case matrix). The 22-vulnerable / 22-safe composition of DAST-applicable skips is stated with provenance: 93 skip records, the seven-category exclusion list in `dast_excluded.txt`, and the `vulnerable` column in `case_vectors.csv`.
 
 6. **Path-traversal ceiling language.** `docs/pathtraver.md` currently states an "oracle ceiling" in terms that have been weakened by three successive amendments (ADR-050, ADR-051, ADR-054). The ceiling is restated as an **observed ceiling at the current measurement**, naming the specific case counts that have moved it since the ceiling was first written, and noting that classifier fixes (Decision 3) can move the number without a new oracle.
 
@@ -83,13 +83,13 @@ Amendment 41's run (`20261203T114155Z-janissary-r1`, F1 0.967) is not in the gat
 - Scorer unit test: a pathtraver-00 case (vulnerable=true) whose findings.jsonl contains one finding with class `ssrf` appears in the `wrong_class` cohort with ground truth `pathtraver-00` and emitted class `ssrf`, not as an FN-only attribution in either matrix's narrative.
 - Scorer output schema test: the JSON envelope carries `registered_case` and `completed_case` keys, each with TP/FP/FN/TN, plus a `wrong_class` list of `{testname, ground_truth_class, emitted_class}`.
 - CI workflow shape test: parses `.github/workflows/benchmark-gate.yml` and asserts the second scoring step's run directory matches the single artefact named by Decision 4.
-- Amendment 41 rescore test: running the corrected scorer on `20261203T114155Z-janissary-r1` produces a registered-case result of TP 1083 / FP 0 / FN 73 / TN 1102 over 2,258 cases, and a completed-case result of TP 1083 / FP 0 / FN 51 / TN 1082 over 2,216 cases.
+- Amendment 41 rescore test: running the corrected scorer on `20261203T114155Z-janissary-r1` produces a registered-case result of TP 1083 / FP 0 / FN 73 / TN 1102 over 2,258 cases, and a completed-case result of TP 1083 / FP 0 / FN 51 / TN 1080 over 2,214 cases.
 - `docs/pathtraver.md` revision test: the file no longer claims an architectural ceiling; it names the observed ceiling, the amendments that moved it (ADR-050, 051, 054), and the specific case counts.
 - Full unit and integration suite green, 0 regressions against main's failure set.
 
 ## Consequences
 
-- Amendment 41's headline is restated with two views: registered-case 1083/0/73/1102 (unchanged arithmetic), completed-case 1083/0/51/1082. A third figure — completed-case with the five misfiled pathtraver cases correctly classified — would require a code change and is not published by this ADR.
+- Amendment 41's headline is restated with two views: registered-case 1083/0/73/1102 (unchanged arithmetic), completed-case 1083/0/51/1080. A third figure — completed-case with the five misfiled pathtraver cases correctly classified — would require a code change and is not published by this ADR.
 - The pre-registration gate `--min-f1 0.92` is evaluated against both views. The completed-case view clears a higher bar by construction (smaller FN denominator). This ADR does not raise the gate — that is a separate decision once the corrected views have been stable across runs.
 - The "structural ceiling" narrative for pathtraver is retired as a claim. What remains is an observed ceiling at the current measurement.
 - Downstream tools reading the scorer output that do not expect the new keys continue to work: the top-level `TP/FP/FN/TN` fields retain their registered-case meaning. The `registered_case` and `completed_case` nested objects are additive.
