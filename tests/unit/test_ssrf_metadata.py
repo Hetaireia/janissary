@@ -94,6 +94,7 @@ def test_marker_no_false_positive_on_safe_content():
             f"{name} FPs on safe content"
         )
 
+
 def test_no_marker_occurs_in_its_own_payload():
     """A marker inside its own payload cannot separate fetch from reflection."""
     payloads = {
