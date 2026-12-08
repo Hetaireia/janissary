@@ -19,7 +19,6 @@ from html import unescape as _html_unescape
 
 from janissary.detection.analyzer import Baseline, ResponseSnapshot
 
-
 _MAX_HTML_UNESCAPE_DEPTH = 3
 
 
