@@ -189,3 +189,48 @@ def test_does_not_fire_when_baseline_clean_and_signals_identical():
     baseline = make_baseline([BENIGN])
     findings = _call(baseline, snap(text=EXISTS_BODY), snap(text=EXISTS_BODY))
     assert findings == []
+
+
+def test_recorded_benchmark_02303_notfound_token_pair_fires():
+    """Amendment 41: the not-found token fallback is the positive signal."""
+    exists_body = "Problem getting FileInputStream: offset 0, count -1, length 1000\n"
+    noexist_body = (
+        "Problem getting FileInputStream: "
+        "&#x2f;owasp&#x2f;BenchmarkJava&#x2f;testfiles"
+        "&#x2f;..&#x2f;..&#x2f;..&#x2f;etc&#x2f;passwd_janissary_noexist_"
+        "5a37c63deec1 &#x28;No such file or directory&#x29;\n"
+    )
+    findings = _call(
+        make_baseline([BENIGN]),
+        snap(text=exists_body),
+        snap(text=noexist_body),
+        pa="../../../etc/passwd",
+        pb="../../../etc/passwd_janissary_noexist_5a37c63deec1",
+    )
+    assert len(findings) == 1
+    assert findings[0]["type"] == "pathtraver_existence_oracle"
+    assert findings[0]["evidence"] == "notfound|No such file or directory"
+
+
+def test_recorded_benchmark_01908_remains_inconclusive():
+    """Amendment 41: structural divergence without a recognised signal is silent."""
+    exists_body = (
+        "The beginning of file: "
+        "'&#x2f;owasp&#x2f;BenchmarkJava&#x2f;testfiles"
+        "&#x2f;..&#x2f;..&#x2f;..&#x2f;etc&#x2f;passwd' is:\n\n\n"
+        "Problem getting InputStream: offset 0, count -1, length 1000\n"
+    )
+    noexist_body = (
+        "Problem getting InputStream: "
+        "&#x2f;owasp&#x2f;BenchmarkJava&#x2f;testfiles"
+        "&#x2f;..&#x2f;..&#x2f;..&#x2f;etc&#x2f;passwd_janissary_noexist_"
+        "7ca9d021c266\n"
+    )
+    findings = _call(
+        make_baseline([BENIGN]),
+        snap(text=exists_body),
+        snap(text=noexist_body),
+        pa="../../../etc/passwd",
+        pb="../../../etc/passwd_janissary_noexist_7ca9d021c266",
+    )
+    assert findings == []
