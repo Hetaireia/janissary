@@ -14,8 +14,6 @@ Requires:
 Pure. No I/O.
 """
 
-from __future__ import annotations
-
 import urllib.parse
 from html import unescape as _html_unescape
 
