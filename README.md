@@ -21,13 +21,13 @@
 
 ## What it is
 
+The map below is the whole product in one view: entry points, the differential scanner and its oracles, the confirmer chain that gates what gets emitted, and the two streams it produces.
+
 <p align="center"><img src="docs/branding/janissary-architecture-diagram.png" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its nine-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></p>
 
 - **Baseline-gated detection.** Thirteen oracle functions use baseline comparisons or paired controls; separately graded out-of-band evidence follows its own confirmation rules. A single anomalous response is not sufficient.
 - **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream, never dropped and never promoted. Both carry an evidence grade from P1 to P4.
 - **Measured, with the limits stated.** Precision 1.000 and F1 0.967 on the OWASP Benchmark, alongside what those figures do not show.
-
-<a id="quickstart"></a>
 
 ## Quickstart
 
@@ -42,14 +42,18 @@ janissary scan -u "https://target.example/sqli?q=test" -p q
 
 ```bash
 docker run --rm oraclemode337/janissary:latest scan -u "https://target.example/sqli?q=test" -p q
+```
 
+```bash
 git clone https://github.com/Hetaireia/janissary.git && cd janissary
 pip install -e '.[dev]' && pytest -q
 ```
 
 </details>
 
-Release notes are in [CHANGELOG.md](CHANGELOG.md). There is nothing to accept before scanning.
+Release notes are in [CHANGELOG.md](CHANGELOG.md). The badge is the latest published release on PyPI; `main` can run ahead of it, and nothing on `main` is a release until a version is published.
+
+There is nothing to accept before scanning.
 
 ### What a finding looks like
 
@@ -71,38 +75,60 @@ One verified finding from the committed Amendment 31 run (`benchmark/track_a/run
 }
 ```
 
-The full record carries the exact request and response, so the finding can be replayed. Findings the confirmer cannot prove go to the separate candidate stream instead; this run's file holds verified findings only.
+The full record carries the exact request and response, so the finding can be replayed.
 
-<a id="benchmark"></a>
+Findings the confirmer cannot prove go to the separate candidate stream instead; this run's file holds verified findings only.
 
 ## Benchmark
 
 ![JANISSARY OWASP Benchmark Evidence](docs/assets/owasp-benchmark-card.png)
 
 > [!NOTE]
-> **Attribution.** Against the previous run (`efa7bea`, Amendment 38, F1 0.959) 17 path-traversal true positives are gained and none is lost, all from the new path-echo versus empty-body signal (ADR-054) on pages that print the path they open and return nothing for a missing file; none is on a non-vulnerable case. The request-path assertion (ADR-053) found 0 of 142,405 requests altered (0 of 135,061 in the `98adb22` run and 0 of 132,367 in the `075fb16` run, whose 34 extra requests over Amendment 38 are the confirmations of those 17 findings; the 2,694 more at `98adb22` are the computed-pair probes and the 7,344 more here come with the template probe). The static-asset check (ADR-052) still did not run, because the benchmark container serves none of the public files it looks for. The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 are carried over. This fits the benchmark servlets and is not a general capability jump: 32 write sinks that only print the path they were given cannot be separated by response alone, and 14 header-only cases are not sent.<br>
-> **Repeatability.** On 2026-11-30 three complete runs at `e61afd5` gave identical TP / FP / FN (1,022 / 0 / 134). The `efa7bea` and `075fb16` runs are two runs at different commits on one host and agree on every finding except the 17 the new signal adds, which is a consistency check, not a repeatability measurement.<br>
-> **Scope.** FP 0 and wrong_family 0 on this corpus. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.<br>
-> **Computed-pair proof.** In the Amendment 40 run 401 of 623 SQL findings, in 122 of the 272 cases that have one, carry the `[sqli proof=computed_pair]` marker (ADR-056). It adds no true positive and changes no verdict, and no non-vulnerable case carries it. The other cases are pages that answer the same whatever the condition says, or reject every wrapper, so a response cannot show the proof.<br>
+> **Attribution.** Against the previous run (`efa7bea`, Amendment 38, F1 0.959) 17 path-traversal true positives are gained and none is lost, all from the new path-echo versus empty-body signal (ADR-054) on pages that print the path they open and return nothing for a missing file; none is on a non-vulnerable case.
+>
+> The request-path assertion (ADR-053) found 0 of 142,405 requests altered (0 of 135,061 in the `98adb22` run and 0 of 132,367 in the `075fb16` run, whose 34 extra requests over Amendment 38 are the confirmations of those 17 findings; the 2,694 more at `98adb22` are the computed-pair probes and the 7,344 more here come with the template probe).
+>
+> The static-asset check (ADR-052) still did not run, because the benchmark container serves none of the public files it looks for.
+>
+> The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 are carried over.
+>
+> This fits the benchmark servlets and is not a general capability jump: 32 write sinks that only print the path they were given cannot be separated by response alone, and 14 header-only cases are not sent.
+>
+> **Repeatability.** On 2026-11-30 three complete runs at `e61afd5` gave identical TP / FP / FN (1,022 / 0 / 134). The `efa7bea` and `075fb16` runs are two runs at different commits on one host and agree on every finding except the 17 the new signal adds, which is a consistency check, not a repeatability measurement.
+>
+> **Scope.** FP 0 and wrong_family 0 on this corpus. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
+>
+> **Computed-pair proof.** In the Amendment 40 run 401 of 623 SQL findings, in 122 of the 272 cases that have one, carry the `[sqli proof=computed_pair]` marker (ADR-056). It adds no true positive and changes no verdict, and no non-vulnerable case carries it. The other cases are pages that answer the same whatever the condition says, or reject every wrapper, so a response cannot show the proof.
+>
 > **Template probe.** The ADR-058 probe reported no finding in this run, as predicted: the benchmark has no template-injection case, so no gain is possible here. It sent 7,344 more requests than the Amendment 40 run (142,405 against 135,061) and changed no finding, score or case band. Its detection is measured on loopback pages, not here.
 
-Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 41.
-
-<a id="architecture"></a>
+Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 42.
 
 ## Architecture
 
-The split in the map above is load-bearing. A finding that survives the confirmer has a reproduction, not an opinion, and the two-stream output keeps unproven leads visible without inflating what the tool claims. Seven of the nine confirmers exist to keep a signal unproven; only a paired-probe oracle or in-band analyzer evidence can verify one.
+The split in the map above is load-bearing.
 
-One probe sits beside the chain rather than in it. For a parameter with a verified SQL finding the scanner sends up to thirteen more requests built from two random numbers chosen per scan: a control, then in up to three wrappers (a string AND, a string OR, a CASE expression) two spellings of a true arithmetic condition and two of a false one. When the true pair agree, the false pair agree, the two groups differ and the control matches the group the wrapper ties it to, the finding detail gains `[sqli proof=computed_pair]` (ADR-056). The probe never verifies, demotes or suppresses a finding; a failed or skipped probe changes nothing.
+A finding that survives the confirmer has a reproduction, not an opinion, and the two-stream output keeps unproven leads visible without inflating what the tool claims.
 
-Evidence grades (ADR-033): an out-of-band HTTP callback is P1, a confirmed in-band oracle P3, and unproven candidates and DNS-only resolutions P4. Each confirmer and the reason behind its decision: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Seven of the nine confirmers exist to keep a signal unproven; only a paired-probe oracle or in-band analyzer evidence can verify one.
 
-<a id="capabilities"></a>
+One probe sits beside the chain rather than in it.
+
+For a parameter with a verified SQL finding the scanner sends up to thirteen more requests built from two random numbers chosen per scan: a control, then in up to three wrappers (a string AND, a string OR, a CASE expression) two spellings of a true arithmetic condition and two of a false one.
+
+When the true pair agree, the false pair agree, the two groups differ and the control matches the group the wrapper ties it to, the finding detail gains `[sqli proof=computed_pair]` (ADR-056).
+
+The probe never verifies, demotes or suppresses a finding; a failed or skipped probe changes nothing.
+
+Evidence grades (ADR-033): an out-of-band HTTP callback is P1, a confirmed in-band oracle P3, and unproven candidates and DNS-only resolutions P4.
+
+Each confirmer and the reason behind its decision: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Capabilities
 
-Thirteen baseline-gated oracle functions plus protocol, identity and recon probes. *Result* is what the confirmer chain does with a hit. *Status*: shipped means implemented and tested; partial means a measured gap remains. How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-mechanisms).
+Thirteen baseline-gated oracle functions plus protocol, identity and recon probes. *Result* is what the confirmer chain does with a hit. *Status*: shipped means implemented and tested; partial means a measured gap remains.
+
+How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-mechanisms).
 
 | Class | Detects with | Result | Status |
 |---|---|---|---|
@@ -114,7 +140,7 @@ Thirteen baseline-gated oracle functions plus protocol, identity and recon probe
 | Path traversal | Existence divergence (including a not-found error naming the probe), collapse, convergence on a stable baseline, normalisation; two reflection-guarded | verified | partial, 0.541 recall |
 | Local file inclusion | Content-injection oracle | verified | shipped |
 | Template injection | Per-scan product printed through five template delimiters, confirmed with a second pair; a page that evaluates bare arithmetic is left alone | verified (P1) | shipped; silent on Track A, as predicted |
-| SSRF | Out-of-band collaborator, response-body oracle | verified (P1) on an HTTP callback; DNS-only is a candidate | shipped |
+| SSRF | Out-of-band collaborator; the response-body oracle is withdrawn (Amendment 42) | verified (P1) on an HTTP callback; DNS-only is a candidate | shipped |
 | Weak randomness | RNG class leaked into the response | verified | shipped |
 | Trust boundary | Marker echoed into a session sink | verified | shipped |
 | Insecure cookie | Marker in a cookie without `Secure` | verified | shipped |
@@ -126,11 +152,9 @@ Thirteen baseline-gated oracle functions plus protocol, identity and recon probe
 | Heuristic discovery | Signature engine | candidate | shipped |
 | Recon | WAF detection and pacing, fingerprint, admin probe | informational | shipped |
 
-A row here means the mechanism is implemented and tested. Detection rates are measured only by the OWASP Benchmark run above, and only for the classes it scores.
+*Table note — a row here means the mechanism is implemented and tested. Detection rates are measured only by the OWASP Benchmark run above, and only for the classes it scores.*
 
-<a id="commands"></a>
-
-## Commands
+## Commands <a id="commands"></a>
 
 | Command | Purpose |
 |---|---|
@@ -144,30 +168,34 @@ A row here means the mechanism is implemented and tested. Detection rates are me
 | agent | Orchestrates recon, persists findings |
 | attack sqli-union | UNION extractor, gated |
 
-<a id="scope"></a>
+## Scope, auth and output <a id="scope"></a>
 
-## Scope, auth and output
+Scope enforcement, auth headers and the output writers (text, JSON, JSONL, SARIF 2.1.0, HTML, PDF) are documented in docs/.
 
-Scope enforcement, auth headers and the output writers (text, JSON, JSONL, SARIF 2.1.0, HTML, PDF) are documented in docs/. Scope is enforced at the requester, so an out-of-scope redirect fails closed rather than following.
-
-<a id="licence"></a>
+Scope is enforced at the requester, so an out-of-scope redirect fails closed rather than following.
 
 ## Licence
 
-JANISSARY is open-core. The core is Apache-2.0 because a scanner you cannot read is a scanner you cannot trust, and the free core is the front door rather than a demo.
+JANISSARY is open-core.
+
+The core is Apache-2.0 because a scanner you cannot read is a scanner you cannot trust, and the free core is the front door rather than a demo.
 
 | Part | Licence | Status |
 |---|---|---|
 | Scanner core: detection engine, confirmer chain, differential workflow, IDOR | Apache-2.0 | available |
 | Team control plane: SSO and RBAC, fleet scheduling, ticketing integration | commercial | planned; not available, nothing for sale |
 
-The M89 negative corpus is not published. WAF backoff curves and pacing logic are in the open-source repository.
+The M89 negative corpus is not published.
 
-Governing law is Victoria, Australia. IDOR stays in the Apache-2.0 core, not behind a paid tier. Contribution terms and the outbound licence grant are in CONTRIBUTING.md.
+WAF backoff curves and pacing logic are in the open-source repository.
 
-<a id="limitations"></a>
+Governing law is Victoria, Australia.
 
-## Known limitations
+IDOR stays in the Apache-2.0 core, not behind a paid tier.
+
+Contribution terms and the outbound licence grant are in CONTRIBUTING.md.
+
+## Known limitations <a id="limitations"></a>
 
 - **Path traversal recall is 0.541** (72 of 133), up from 0.414 at Amendment 38, 0.331 at Amendment 30 and 0.075 at baseline; the not-found divergence signal (ADR-038) added 11 and the path-echo versus empty-body signal (ADR-054) added 17. Most remaining misses are target-capped: the responses do not expose the existence signal the oracle reads, so those cases are undetectable by it rather than unimplemented. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-036), are in the code; on Track A they add no detection the existence oracle does not already make (Amendments 31 and 32).
 - **The depth-convergence oracle needs a stable baseline.** Since ADR-040 it fires only when the page answers identical requests identically, which fixed its false alarm on pages that print a changing number (Amendment 32). On an endpoint whose baseline varies it stays silent. On Track A it adds no path-traversal detection the not-found signal does not already make; if that is still true at the first M89 corpus measurement or on 31 March 2027, it is removed.
