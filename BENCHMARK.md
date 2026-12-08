@@ -2989,3 +2989,90 @@ Measured with benchmark/track_a/score_recorder_aware.py at 394fd05. It imports b
 With the 394fd05 path fix, 20261118T093521Z-janissary-r1 can be diagnosed in place. Against the baseline 106 case bands differ, 103 of them to recorder_indeterminate, a band absent from all three complete runs. Its two missing path-traversal detections (42 against 44) are BenchmarkTest01029 and BenchmarkTest01155, both recorder_indeterminate there. Measured, not diagnosed. 065815Z still cannot be diagnosed: its cases.csv fails with KeyError urlpath.
 
 Scope. TP, FP and FN were recomputed for all three runs with benchmark/track_a/score_dast_aware.py (blob b4531010): the scorer output is identical line for line apart from the run path, giving DAST-applicable TP 1,022, FP 0, FN 134 and supported-classes TP 978, FP 0, FN 45 in each, with identical TP, FP and FN in all 33 DAST-applicable categories. The headline remains Amendment 30: DAST-applicable F1 0.938, full-corpus F1 0.839, supported-classes F1 0.978. The DAST-applicable figure excludes the categories in benchmark/track_a/dast_excluded.txt, and the 738 ssrf findings are out_of_scope because the benchmark has no ssrf category; 93 cases are not_reached as deliberate dispatch exclusions. As Amendment 30 states, 0.938 is not a statistically distinguishable improvement over 0.922. No claim is made for Windows runs.
+
+### Amendment 42 -- 2026-12-08 -- MailHog SSRF response-oracle reflection correction (P1a/P1b); Track A rerun preregistered
+
+Preregistered 2026-12-08 22:01:09 +11:00, before the Track A run. This amendment measures the merged SSRF response-oracle correction against the same OWASP Benchmark corpus and target used in Amendment 41. It does not change the scorer, corpus, exclusions, metric definitions, or acceptance gate.
+
+The Amendment 41 run contains 738 out-of-scope SSRF findings. A case-level examination identified 15 path-traversal false-negative cases that also have same-path SSRF emissions:
+
+  - BenchmarkTest00011
+  - BenchmarkTest00061
+  - BenchmarkTest00065
+  - BenchmarkTest00526
+  - BenchmarkTest00527
+  - BenchmarkTest00623
+  - BenchmarkTest00629
+  - BenchmarkTest00698
+  - BenchmarkTest00950
+  - BenchmarkTest01500
+  - BenchmarkTest01571
+  - BenchmarkTest01908
+  - BenchmarkTest02113
+  - BenchmarkTest02302
+  - BenchmarkTest02377
+
+All 15 raw SSRF observations contain the MailHog canary URL HTML-encoded inside an OWASP Benchmark filesystem/path error response. The observed response bodies do not show MailHog page content. This is strong evidence of a reflected-payload false positive in the earlier response oracle; it is not evidence that the target fetched MailHog.
+
+Scorer accounting is unchanged. The 15 cases are already included in the 61 path-traversal FNs and their same-path SSRF emissions are already included in the 738 out-of-scope SSRF findings. The scorer requires a finding from the ground-truth family on the case path to count a true positive. An SSRF finding cannot satisfy that requirement. These 15 are a diagnostic overlap, not 15 additional misses, recovered detections, or a basis for changing the denominator.
+
+Environment:
+  - Host: same native Windows machine and Python 3.14.7 environment as Amendment 41.
+  - Tool: janissary 7.11.8 from the repository checkout.
+  - Harness commit: 9e5f51e. This revision contains the merged P1a and P1b changes.
+  - P1a merge: d8f6c87.
+  - P1b merge: 0d34a80.
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, pinned to target version 20cbf3d.
+  - Target base: http://127.0.0.1:8080/benchmark.
+  - Corpus: benchmark/track_a/case_vectors.csv, unchanged.
+  - Scorer: benchmark/track_a/score_dast_aware.py, unchanged.
+  - Gate: DAST-applicable F1 >= 0.92, unchanged.
+
+Launch command, from the repository root:
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number 1 --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv
+
+Score the resulting run with the unchanged scorer and the existing F1 gate:
+
+  <venv>/Scripts/python.exe benchmark/track_a/score_dast_aware.py benchmark/track_a/runs/<run-directory> --min-f1 0.92
+
+Prediction, registered before the run:
+  - The 15 named cases will produce zero SSRF findings when their response contains only the reflected, HTML-encoded MailHog URL in the observed filesystem/path error forms.
+  - The SSRF response oracle will continue to fire when genuine MailHog response-content markers occur outside the reflected payload. The unit regression suite exercises both the reflected-error negative cases and the independent-content positive case.
+  - The 61 path-traversal FNs in Amendment 41 will not be counted as recovered detections solely because the SSRF false positives disappear. Any path-traversal TP/FN change must be supported by a path-traversal-family finding and the unchanged scorer.
+  - No exact prediction is made for the total SSRF finding count, which may include other cases and mechanisms.
+  - The unchanged DAST-applicable F1 gate remains 0.92. No scoring or corpus changes are made.
+
+Result:
+  - Pending. No Track A run has been launched for this amendment at preregistration time.
+
+Diff against Amendment 41:
+  - The only intended detection change is the merged SSRF response-oracle correction: P1a replaces hostname-based evidence with response-content markers and strips reflected payload/authority variants before marker matching; P1b adds bounded HTML-entity decoding to response and baseline bodies.
+  - The scorer, target version, corpus, exclusions, metric definitions and acceptance gate are unchanged.
+  - Amendment 41 remains the measured historical baseline until this run completes.
+
+Cost:
+  - The additional request cost of the merged SSRF correction has not yet been measured. Record request-path accounting and elapsed runtime from the new run; do not attribute runtime differences to the correction from a single run.
+
+Reported as:
+  - A preregistered test of whether the corrected SSRF response oracle stops treating reflected MailHog URL text in encoded filesystem errors as fetched response content, while preserving detection when actual response markers occur outside the reflected payload.
+
+Does not claim:
+  - That any of the 15 Amendment 41 observations prove an actual outbound network fetch.
+  - That all 738 Amendment 41 SSRF findings are false positives.
+  - That removing an SSRF finding recovers a path-traversal detection.
+  - That the 15 cases should be subtracted from the path-traversal FN count or from the corpus denominator.
+  - A real-world SSRF false-positive rate or repeatability from one run.
+  - Any change to the scorer, target, corpus, exclusion rules, statistical tests or acceptance gate.
+
+Supersedes:
+  - Amendment 41 as the current headline only after this run is completed and its result is recorded. Amendment 41 remains the historical record of the 2026-12-03 run.
+
+Files referenced:
+  - benchmark/track_a/runs/20261203T114155Z-janissary-r1/ - Amendment 41 baseline run.
+  - benchmark/track_a/score_dast_aware.py - unchanged scoring logic.
+  - src/janissary/detection/ssrf_response_oracle.py - corrected SSRF response oracle.
+  - tests/unit/test_ssrf_response_oracle.py - 31 targeted oracle tests, all passing at preregistration.
+  - src/janissary/engine/scanner.py - MailHog response-content marker configuration.
+  - d8f6c87 - P1a merge.
+  - 0d34a80 - P1b merge.
