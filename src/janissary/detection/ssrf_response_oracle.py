@@ -16,6 +16,7 @@ Pure. No I/O.
 
 from __future__ import annotations
 
+import html
 import urllib.parse
 
 from janissary.detection.analyzer import Baseline, ResponseSnapshot
@@ -53,13 +54,11 @@ def check_ssrf_response_oracle(
     # appears only inside the payload URL is XSS evidence, not SSRF.
     # Markers still present after stripping must have come from
     # somewhere else - typically the fetched response body.
-    body_for_markers = body
+    # Decode HTML entities before reflection analysis. Some targets echo
+    # injected URLs inside filesystem paths with HTML-escaped separators.
+    body_for_markers = html.unescape(body)
+
     if payload_value:
-        # Strip all encoding variants of the payload before marker
-        # search. Targets commonly URL-encode query params in links
-        # (e.g. redirect_to=X), sometimes double-encoding. Without
-        # this, a reflected "http://mailhog:8025/" is missed and
-        # markers inside the encoded URL trigger a false positive.
         _encoded_variants = {
             payload_value,
             urllib.parse.quote(payload_value, safe=""),
@@ -67,10 +66,25 @@ def check_ssrf_response_oracle(
             urllib.parse.quote(payload_value, safe="/:"),
             payload_value.replace("/", "%2F").replace(":", "%3A"),
         }
-        # Every copy of every spelling is removed (ADR-057): a page that
-        # prints the payload twice, in a link and in its text, is still a
-        # reflection. Longest spelling first, so a spelling that contains a
-        # shorter one is removed whole.
+
+        # Filesystem error messages can truncate the payload path or
+        # normalise "://" to ":/". Remove only the URL prefix, not the
+        # bare hostname, so independent fetched content remains detectable.
+        try:
+            _parsed_payload = urllib.parse.urlsplit(payload_value)
+        except ValueError:
+            _parsed_payload = None
+
+        if _parsed_payload and _parsed_payload.scheme and _parsed_payload.netloc:
+            for _authority in (
+                f"{_parsed_payload.scheme}://{_parsed_payload.netloc}",
+                f"{_parsed_payload.scheme}:/{_parsed_payload.netloc}",
+            ):
+                _encoded_variants.add(_authority)
+                _encoded_variants.add(urllib.parse.quote(_authority, safe=""))
+                _encoded_variants.add(urllib.parse.quote(_authority, safe="/:"))
+
+        # Remove every copy of every spelling, longest first.
         for _v in sorted(_encoded_variants, key=len, reverse=True):
             if _v:
                 body_for_markers = body_for_markers.replace(_v, "")

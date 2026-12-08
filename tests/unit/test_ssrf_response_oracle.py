@@ -196,3 +196,40 @@ def test_a_marker_outside_two_reflected_copies_still_fires():
     out = _ssrf(body, payload=URL_PAYLOAD)
     assert len(out) == 1
     assert out[0]["markers"] == ["mailhog"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        (
+            "Access to file: "
+            "'http&#x3a;&#x2f;mailhog&#x3a;8025&#x2f;Test.txt' "
+            "created. But file doesn't exist yet."
+        ),
+        (
+            "Problem getting InputStream: "
+            "&#x2f;owasp&#x2f;BenchmarkJava&#x2f;testfiles"
+            "&#x2f;http&#x3a;&#x2f;mailhog&#x3a;8025"
+        ),
+        (
+            "Problem getting FileInputStream: "
+            "&#x2f;owasp&#x2f;BenchmarkJava&#x2f;testfiles"
+            "&#x2f;http&#x3a;&#x2f;mailhog&#x3a;8025 "
+            "(No such file or directory)"
+        ),
+    ],
+)
+def test_no_fire_when_html_encoded_url_authority_is_reflected_in_file_path(body):
+    assert _ssrf(body, payload=URL_PAYLOAD) == []
+
+
+def test_fires_when_mailhog_content_is_outside_html_encoded_reflection():
+    body = (
+        "Access to file: "
+        "'http&#x3a;&#x2f;mailhog&#x3a;8025&#x2f;Test.txt' "
+        "created. But file doesn't exist yet."
+        "<title>MailHog</title><p>Inbox messages</p>"
+    )
+    out = _ssrf(body, payload=URL_PAYLOAD)
+    assert len(out) == 1
+    assert out[0]["markers"] == ["mailhog"]
