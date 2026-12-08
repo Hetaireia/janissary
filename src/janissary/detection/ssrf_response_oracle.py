@@ -16,8 +16,8 @@ Pure. No I/O.
 
 from __future__ import annotations
 
-import html
 import urllib.parse
+from html import unescape as _html_unescape
 
 from janissary.detection.analyzer import Baseline, ResponseSnapshot
 
@@ -29,7 +29,7 @@ def _html_unescape_bounded(value: str) -> str:
     """Decode nested HTML entities at most three times."""
     current = value
     for _ in range(_MAX_HTML_UNESCAPE_DEPTH):
-        decoded = html.unescape(current)
+        decoded = _html_unescape(current)
         if decoded == current:
             break
         current = decoded
