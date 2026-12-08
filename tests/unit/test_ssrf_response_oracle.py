@@ -30,7 +30,7 @@ def _baseline_of(body, count=3):
 
 MAILHOG_BODY = (
     '{"response_from_mechanic_api":"<!DOCTYPE html>\\n<html ng-app=\\"mailHogApp\\">'
-    '\\n<html ng-app=mailHogApp>\\n<img src=\\"images/hog.png\\">'
+    '\\n<title>MailHog</title>\\n<img src=\\"images/hog.png\\">'
     'Jim is a chaos monkey.","status":200}'
 )
 CLEAN_BODY = "<html><body>Welcome to crAPI shop</body></html>"
@@ -60,7 +60,7 @@ def test_no_fire_on_reflected_payload_only():
         response_status=200,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert out == []
 
@@ -72,7 +72,7 @@ def test_no_fire_on_baseline_contains_marker():
         response_status=200,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert out == []
 
@@ -84,7 +84,7 @@ def test_no_fire_on_4xx():
         response_status=404,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert out == []
 
@@ -96,20 +96,20 @@ def test_no_fire_on_empty_body():
         response_status=200,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert out == []
 
 
 def test_multiple_markers_reported():
-    body = '<html ng-app=mailHogApp><img src=hog.png><p>chaos monkey</p></html>'"
+    body = '<html ng-app=mailHogApp><img src=hog.png><p>chaos monkey</p></html>'
     out = check_ssrf_response_oracle(
         baseline=_baseline_of(CLEAN_BODY),
         snapshot=_snap(body),
         response_status=200,
         payload_value=URL_PAYLOAD,
         payload_name="ssrf_mailhog_canary",
-        fetch_markers=["MailHog", "mailhog"],
+        fetch_markers=["mailHogApp", "hog.png", "chaos monkey"],
     )
     assert len(out) == 1
     assert set(out[0]["markers"]) == {"mailHogApp", "hog.png", "chaos monkey"}
