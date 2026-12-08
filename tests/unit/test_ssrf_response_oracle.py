@@ -50,6 +50,7 @@ def test_fires_on_recorded_crapi_fetch():
     assert out[0]["type"] == "ssrf_response_oracle"
     assert out[0]["category"] == "ssrf"
     assert out[0]["severity"] == "critical"
+    assert set(out[0]["markers"]) == {"mailHogApp", "hog.png", "chaos monkey"}
 
 
 def test_no_fire_on_reflected_payload_only():
