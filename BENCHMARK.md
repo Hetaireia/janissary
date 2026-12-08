@@ -32,6 +32,7 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
+> <!-- janissary-current-headline-amendment: 41 -->
 > **Current headline (harness fc0118b, janissary 7.11.8, Amendment 41,
 > 2026-12-03):** DAST-applicable F1 **0.967** (TP 1083, FP 0, FN 73,
 > TN 1102; P 1.000, R 0.937); full-corpus F1 **0.867** (TP 1083, FP 0,
@@ -90,11 +91,13 @@
 > runs) did not; both versions required the recovery protocol to clear
 > the gate (v7.3.0 recovered 0.921). `.github/workflows/ci.yml` runs no
 > benchmark command. A separate workflow,
-> `.github/workflows/benchmark-gate.yml`, re-scores one committed run
-> (`20261024T130735Z-janissary-r1+rec`) with `--min-f1 0.92 --max-fp 0`
-> on every push and pull request to main, and re-scores the current
-> headline run with `--min-f1 0.958 --max-fp 0` (a regression catch, not
-> a target). It does not run the scanner, so a new run is checked by
+> `.github/workflows/benchmark-gate.yml`, re-scores the historical
+> regression baseline (`20261024T130735Z-janissary-r1+rec`) with
+> `--min-f1 0.92 --max-fp 0` on every push and pull request to main.
+> It also reads `benchmark/track_a/current-headline.json`, verifies that
+> its Amendment marker matches this document, and scores the declared
+> current run using the manifest's `min_f1` and `max_fp` thresholds.
+> The workflow does not run the scanner, so a new run is checked by
 > committing it and by review.
 >
 > **Supplemental supported-classes (v7.3.0, Amendment 27):** F1
@@ -405,11 +408,7 @@ BenchmarkTest00001" investigation turned out to be.
 `case_vectors.csv` is generated deterministically from the pinned source
 by `benchmark/track_a/extract_vectors.py`; it is committed as a
 methodology artifact, not as data derived from run output. Cases whose
-vector the scanner does not support (89 `header_any` cases requiring
-header-name-safe payloads, 4 session/URI/stream cases) are recorded in
-each run's `skipped.jsonl` and scored as "not attempted": absent from
-both numerator and denominator of every metric below, consistent with the
-pre-registration commitment to falsifiable claims.
+vector the scanner does not support are recorded in each run's `skipped.jsonl`. The 93 skips comprise 89 `header_any`, 3 `out_of_scope_stream`, and 1 `out_of_scope_uri`. Their scoring treatment depends on the matrix: the registered-case DAST matrix counts skipped vulnerable cases as FN and skipped safe cases as TN; the completed-case matrix excludes skipped cases. In the DAST-applicable skipped cohort, 22 cases are vulnerable and 22 are safe, based on `case_vectors.csv` and the exclusions in `dast_excluded.txt`. The like-for-like comparison retains its separately defined population and must not be conflated with either DAST matrix.
 
 **Result - full corpus, 3 runs, 2026-09-28 (tool version 7.3.0):**
 

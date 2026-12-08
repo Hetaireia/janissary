@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   score-committed:
-    name: Score committed r1+rec (deterministic)
+    name: Score committed Track A gates
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -26,7 +26,7 @@ jobs:
           python-version: "3.14"
           allow-prereleases: true
 
-      - name: Score and enforce threshold
+      - name: Score historical regression baseline
         run: |
           python --version
           python benchmark/track_a/score_dast_aware.py \
@@ -34,12 +34,94 @@ jobs:
             --min-f1 0.92 \
             --max-fp 0
 
-      - name: Score the current headline run (BENCHMARK.md Amendment 35)
+      - name: Validate and score current headline
         run: |
-          python benchmark/track_a/score_dast_aware.py \
-            "benchmark/track_a/runs/20261202T074038Z-janissary-r1" \
-            --min-f1 0.958 \
-            --max-fp 0
+          python - <<'PY'
+          import json
+          import math
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          root = pathlib.Path.cwd()
+          manifest_path = root / "benchmark/track_a/current-headline.json"
+          benchmark_path = root / "BENCHMARK.md"
+
+          data = json.loads(manifest_path.read_text(encoding="utf-8"))
+          required = {
+              "schema_version", "amendment", "run_id", "run_dir",
+              "matrix", "min_f1", "max_fp",
+          }
+          if set(data) != required:
+              raise SystemExit(
+                  f"current-headline.json keys must be exactly {sorted(required)}"
+              )
+
+          if data["schema_version"] != 1:
+              raise SystemExit("Unsupported current-headline schema_version")
+          if not isinstance(data["amendment"], int) or isinstance(data["amendment"], bool) or data["amendment"] < 1:
+              raise SystemExit("amendment must be a positive integer")
+          if data["matrix"] != "registered_case":
+              raise SystemExit("The current CI gate must use registered_case")
+          if not isinstance(data["min_f1"], (int, float)) or isinstance(data["min_f1"], bool):
+              raise SystemExit("min_f1 must be a number")
+          if not math.isfinite(data["min_f1"]) or not 0 <= data["min_f1"] <= 1:
+              raise SystemExit("min_f1 must be finite and between 0 and 1")
+          if not isinstance(data["max_fp"], int) or isinstance(data["max_fp"], bool) or data["max_fp"] < 0:
+              raise SystemExit("max_fp must be a non-negative integer")
+          if not isinstance(data["run_id"], str) or not data["run_id"]:
+              raise SystemExit("run_id must be a non-empty string")
+
+          if not isinstance(data["run_dir"], str) or not data["run_dir"].strip():
+              raise SystemExit("run_dir must be a non-empty string")
+
+          run_dir = pathlib.Path(data["run_dir"])
+          if run_dir.is_absolute() or ".." in run_dir.parts:
+              raise SystemExit("run_dir must be a safe repository-relative path")
+          if run_dir.name != data["run_id"]:
+              raise SystemExit("run_id must match the final component of run_dir")
+          if run_dir.as_posix() != data["run_dir"]:
+              raise SystemExit("run_dir must use canonical forward-slash separators")
+          if len(run_dir.parts) != 4 or run_dir.parts[:3] != ("benchmark", "track_a", "runs"):
+              raise SystemExit("run_dir must identify a direct Track A run directory")
+          resolved_run = (root / run_dir).resolve()
+          if not resolved_run.is_relative_to(root.resolve()):
+              raise SystemExit("run_dir resolves outside the repository")
+          for filename in ("manifest.json", "findings.jsonl", "case_attempts.jsonl", "skipped.jsonl"):
+              if not (resolved_run / filename).is_file():
+                  raise SystemExit(f"Current-headline run is missing {filename}")
+
+          run_manifest = json.loads(
+              (resolved_run / "manifest.json").read_text(encoding="utf-8")
+          )
+          if not isinstance(run_manifest, dict):
+              raise SystemExit("Run manifest must contain a JSON object")
+          if run_manifest.get("track") != "track_a":
+              raise SystemExit("Run manifest track must be track_a")
+          if run_manifest.get("tool") != "janissary":
+              raise SystemExit("Run manifest tool must be janissary")
+          benchmark_text = benchmark_path.read_text(encoding="utf-8")
+          markers = re.findall(
+              r"(?m)^> <!-- janissary-current-headline-amendment: ([0-9]+) -->$",
+              benchmark_text,
+          )
+          if markers != [str(data["amendment"])]:
+              raise SystemExit(
+                  "BENCHMARK.md current-headline amendment marker must exactly "
+                  "match the manifest amendment"
+              )
+
+          command = [
+              sys.executable,
+              "benchmark/track_a/score_dast_aware.py",
+              run_dir.as_posix(),
+              "--min-f1", str(data["min_f1"]),
+              "--max-fp", str(data["max_fp"]),
+          ]
+          print("Scoring current headline:", " ".join(command))
+          subprocess.run(command, cwd=root, check=True)
+          PY
 
       # Phase 0.1b (deferred): end-to-end nightly gate.
       # Blocked on publishing janissary/owasp-benchmark:20cbf3d-ldapfix to
