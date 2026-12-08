@@ -14,8 +14,8 @@ Requires:
 Pure. No I/O.
 """
 
-from html import unescape as _html_unescape
 import urllib.parse
+from html import unescape as _html_unescape
 
 from janissary.detection.analyzer import Baseline, ResponseSnapshot
 
