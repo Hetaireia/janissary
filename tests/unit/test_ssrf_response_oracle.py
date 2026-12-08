@@ -29,7 +29,7 @@ def _baseline_of(body, count=3):
 
 
 MAILHOG_BODY = (
-    '{"response_from_mechanic_api":"<!DOCTYPE html>\\n<html ng-app=\\"mailHogApp\\">'
+    '{"response_from_mechanic_api":"<!DOCTYPE html>\\n<html ng-app=\\"mailhogApp\\">'
     '\\n<title>MailHog</title>\\n<img src=\\"images/hog.png\\">'
     'Jim is a chaos monkey.","status":200}'
 )
