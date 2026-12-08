@@ -22,6 +22,20 @@ import urllib.parse
 from janissary.detection.analyzer import Baseline, ResponseSnapshot
 
 
+_MAX_HTML_UNESCAPE_DEPTH = 3
+
+
+def _html_unescape_bounded(value: str) -> str:
+    """Decode nested HTML entities at most three times."""
+    current = value
+    for _ in range(_MAX_HTML_UNESCAPE_DEPTH):
+        decoded = html.unescape(current)
+        if decoded == current:
+            break
+        current = decoded
+    return current
+
+
 def check_ssrf_response_oracle(
     *,
     baseline: Baseline | None,
@@ -56,7 +70,7 @@ def check_ssrf_response_oracle(
     # somewhere else - typically the fetched response body.
     # Decode HTML entities before reflection analysis. Some targets echo
     # injected URLs inside filesystem paths with HTML-escaped separators.
-    body_for_markers = html.unescape(body)
+    body_for_markers = _html_unescape_bounded(body)
 
     if payload_value:
         _encoded_variants = {
@@ -98,7 +112,9 @@ def check_ssrf_response_oracle(
     if baseline is not None:
         snapshots = getattr(baseline, "snapshots", None) or []
         baseline_bodies = [(s.body or "") for s in snapshots]
-    baseline_joined = "\n".join(baseline_bodies).lower()
+    baseline_joined = "\n".join(
+        _html_unescape_bounded(body) for body in baseline_bodies
+    ).lower()
 
     novel_hits = [m for m in hits if m.lower() not in baseline_joined]
     if not novel_hits:
