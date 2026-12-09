@@ -27,6 +27,10 @@ DEFAULT_SCOPE = (
     "docs/quality/REMEDIATION-REGISTER.md",
     "docs/DETECTION-BACKLOG.md",
     "docs/decisions",
+    "docs/architecture",
+    "docs/policy",
+    "docs/research",
+    "docs/surfaces.yaml",
 )
 EXTS = r"py|md|txt|json|jsonl|csv|yml|yaml|ps1|toml|html|sh|cfg|ini"
 PATH_RE = re.compile(

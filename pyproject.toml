@@ -45,6 +45,7 @@ dev = [
     "graphql-core>=3.2",
     "prance>=23.6",
     "openapi-spec-validator>=0.7",
+    "pyyaml>=6.0",
 ]
 
 [project.scripts]

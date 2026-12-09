@@ -1,0 +1,188 @@
+# Surface currency and frontier register. Read by
+# tests/unit/test_engine_currency.py and the policy in
+# docs/policy/engine-currency.md. States: keep | freeze | retire.
+# An overdue rereview_by fails the release suite.
+# default is quoted, "on" or "off", so YAML 1.1 does not read it as a bool.
+schema: 1
+cycle_days: 180
+reviewed_policy: "2026-12-09"
+
+surfaces:
+  - id: status-change-retention
+    state: keep
+    summary: "4xx-baseline status change feeds CorroboratorConfirmer; pinned by the FN-12 regression."
+    owner_module: src/janissary/engine/scanner.py
+    reviewed: "2026-12-09"
+    rereview_by: "2027-06-07"
+  - id: openapi-importer
+    state: keep
+    summary: "Route and parameter model from a local document or URL; cheapest real route source."
+    owner_module: src/janissary/importers/openapi.py
+    reviewed: "2026-12-09"
+    rereview_by: "2027-06-07"
+  - id: idor-tri-session
+    state: keep
+    summary: "Cross-identity comparison, candidate-only per ADR-031; becomes the BOLA oracle at M115."
+    owner_module: src/janissary/cli.py
+    reviewed: "2026-12-09"
+    rereview_by: "2027-06-07"
+  - id: websocket-capture
+    state: keep
+    summary: "Learns a wire format from observed frames; extended by the browser crawl at M113."
+    owner_module: src/janissary/protocols/websocket.py
+    reviewed: "2026-12-09"
+    rereview_by: "2027-06-07"
+  - id: xmlrpc
+    state: freeze
+    summary: "Endpoint detection, multicall and pingback only. Not wired into the standard scan."
+    owner_module: src/janissary/integrations/xmlrpc.py
+    replaced_by: browser-crawl
+    reviewed: "2026-12-09"
+    rereview_by: "2027-06-07"
+  - id: soap-xml-body-fuzz
+    state: freeze
+    summary: "XML body reflection with no schema awareness. Depth is a subsystem, not a payload."
+    owner_module: src/janissary/engine/scanner.py
+    replaced_by: browser-crawl
+    reviewed: "2026-12-09"
+    rereview_by: "2027-06-07"
+  - id: static-word-lists
+    state: freeze
+    summary: "Fixed directory lists that grow by pull request and are never pruned."
+    owner_module: src/janissary/recon/admin.py
+    replaced_by: source-sink-seeding
+    reviewed: "2026-12-09"
+    rereview_by: "2027-06-07"
+  - id: error-string-verification
+    state: retire
+    summary: "DB and XPath error strings stay as an internal signal; they stop being a verification class."
+    owner_module: src/janissary/detection/analyzer.py
+    retire_when: "the computed-pair confirmer covers the slice the error regexes cover"
+    reviewed: "2026-12-09"
+    rereview_by: "2027-06-07"
+  - id: heuristic-flag-gate
+    state: retire
+    summary: "The --heuristic opt-in gate only. The discovery engine itself stays and goes default-on."
+    owner_module: src/janissary/cli.py
+    retire_when: "the candidate stream is default-on and the flag is redundant"
+    reviewed: "2026-12-09"
+    rereview_by: "2027-06-07"
+
+frontier:
+  - id: soft-404-calibration
+    kind: precondition
+    gate: "404-shaped control and SPA shell hash before any path verdict"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M112
+    adr: null
+    source: "MOD-01 D5 F5 A2"
+  - id: browser-crawl
+    kind: oracle
+    gate: "DOM events, router and bundle routes, XHR and WebSocket capture from a driven browser"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M113
+    adr: null
+    source: "MOD-01 D1 D2 D3 D4"
+  - id: source-sink-seeding
+    kind: oracle
+    gate: "route seeding from bundle and source-map text"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M114
+    adr: null
+    source: "MOD-01 H3 F4"
+  - id: bola-multi-session
+    kind: verifier
+    gate: "same object under two identities with a matching baseline"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M115
+    adr: null
+    source: "MOD-01 H4 F3"
+  - id: oast-callback
+    kind: verifier
+    gate: "DNS or HTTP callback to a self-hosted collector"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M116
+    adr: null
+    source: "MOD-01 H2"
+  - id: blind-ssrf-xxe
+    kind: verifier
+    gate: "callback carries the injected token, DNS and HTTP discriminated"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M117
+    adr: null
+    source: "MOD-01 G4 X3"
+  - id: domxss-taint
+    kind: verifier
+    gate: "differential between the source string and its sink execution"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M118
+    adr: null
+    source: "MOD-01 H5"
+  - id: runtime-sink-trace
+    kind: oracle
+    gate: "sink hook records the argument the page passed"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M119
+    adr: null
+    source: "MOD-01 H1"
+  - id: h2-single-packet
+    kind: oracle
+    gate: "two requests in one TCP write on one HTTP/2 connection"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M120
+    adr: null
+    source: "MOD-01 G1"
+  - id: cache-poison-desync
+    kind: oracle
+    gate: "cache key inferred from a control pair, then a poisoned entry read back"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M121
+    adr: null
+    source: "MOD-01 F2 G2"
+  - id: nextjs-rsc
+    kind: oracle
+    gate: "RSC or Server Action request with a controlled flight payload"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M122
+    adr: null
+    source: "MOD-01 G3"
+  - id: h2-smuggling
+    kind: oracle
+    gate: "edge and origin framing disagreement proven by a differential read"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M123
+    adr: null
+    source: "MOD-01 F1"
+  - id: poc-repro
+    kind: helper
+    gate: "curl plus a JSON or Markdown diff beside the finding"
+    default: "off"
+    corpus_slice: tbd
+    recall_floor: null
+    milestone: M124
+    adr: null
+    source: "MOD-01 A1"

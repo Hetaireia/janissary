@@ -60,3 +60,5 @@ Every finding carries an evidence grade (ADR-033): an out-of-band HTTP callback 
 | Confirmers | `src/janissary/verification/confirmers.py`, `src/janissary/verification/bypass.py` |
 | Evidence grades | `src/janissary/verification/grading.py` (ADR-033) |
 | Oracles | `src/janissary/detection/` |
+
+Currency, the oracle registry and the evidence contract are separate records: `docs/policy/engine-currency.md`, `docs/architecture/oracle-registry.md`, `docs/architecture/evidence-contract.md`. The machine-readable surface list the currency test reads is `docs/surfaces.yaml`.
