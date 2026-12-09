@@ -35,7 +35,9 @@ Amendment 26 (Track C). crAPI breakdown is pending.
 ### FN-12 — SQLi on non-2xx baseline (FIXED 2026-11-01)
 
 **Status:** Fixed. Was Phase 0.2(b); unblocked by Phase 0.1 and fixed
-in commits `faade6c`, `2707a32`, `ef79e31`.
+in commits `fda5b60` (analyzer gate and conditional corroborator
+drop), `77811ca` (template `_categories` opt-in) and `90f856a`
+(CLI display). These replace pre-rewrite hashes that no longer resolve.
 
 **What it was:** a 401-baseline endpoint with SQL injection in the
 payload was not detected. Live investigation (session 13) found

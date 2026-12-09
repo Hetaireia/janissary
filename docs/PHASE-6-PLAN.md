@@ -313,8 +313,8 @@ documented anywhere.
 
 **Status: FIXED 2026-11-01.**
 
-**Fix commits:** `faade6c` (core: analyzer gate + conditional corroborator
-drop), `2707a32` (template `_categories` opt-in), `ef79e31` (CLI display),
+**Fix commits:** `fda5b60` (core: analyzer gate + conditional corroborator
+drop), `77811ca` (template `_categories` opt-in), `90f856a` (CLI display),
 `96e0e49` (JSON/SARIF output), `c4e994a` (`scan_incomplete` flag),
 `fd1c870` (regression suite).
 
