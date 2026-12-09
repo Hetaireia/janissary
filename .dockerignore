@@ -28,3 +28,5 @@ tools
 *.tgz
 *.json
 *.sarif
+# local-only material; never part of a build context
+local/
