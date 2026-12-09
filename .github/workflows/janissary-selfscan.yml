@@ -53,11 +53,11 @@ jobs:
       - name: Install JANISSARY
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e .
+          python -m pip install -e ".[dev]"
 
       - name: Start Juice Shop
         run: |
-          docker run -d --rm --name juice-shop \
+          docker run -d --rm --name janissary-trackc-juice \
             -p 127.0.0.1:3000:3000 \
             bkimminich/juice-shop:v17.1.1
           echo "[*] waiting for Juice Shop on :3000 (up to 120s)"
@@ -70,8 +70,15 @@ jobs:
             sleep 2
           done
           echo "[!] Juice Shop did not become ready in 120s" >&2
-          docker logs juice-shop || true
+          docker logs janissary-trackc-juice || true
           exit 1
+
+      - name: FN-12 live regression (juice-shop)
+        # The live guard skips everywhere else. The container name above must
+        # match tests/regression/test_juice_shop_precision.py.
+        env:
+          JANISSARY_INTEGRATION: "1"
+        run: python -m pytest -q -rs -p no:cacheprovider tests/regression/test_juice_shop_precision.py
 
       - name: Run JANISSARY scan (SARIF export)
         id: scan
@@ -122,4 +129,4 @@ jobs:
 
       - name: Tear down Juice Shop
         if: always()
-        run: docker stop juice-shop || true
+        run: docker stop janissary-trackc-juice || true
