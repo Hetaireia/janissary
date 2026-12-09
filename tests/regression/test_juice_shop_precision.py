@@ -7,8 +7,9 @@ Coverage:
   is DROPPED: the wordpress_admin module no longer exists in the codebase.
   If a future module reintroduces that pattern, add its regression here.
 - Roadmap assertion #2 (missed SQLi reported, not silently dropped) is
-  covered by test_missed_sqli_reported_not_silently_dropped, live against
-  a running juice-shop container.
+  covered by test_fn12_missed_sqli_reported_not_silently_dropped, live
+  against a running juice-shop container, and offline (always run in CI)
+  by tests/unit/test_fn12_status_gate.py.
 - Roadmap assertion #3 (401 mid-scan produces scan_incomplete flag) is
   covered by tests/unit/test_scan_incomplete.py: defaults, preflight
   abort (False), mid-scan abort (True), JSON envelope, human print,
@@ -76,10 +77,12 @@ def _require_juice() -> None:
     )
 
 
-def test_missed_sqli_reported_not_silently_dropped():
+@pytest.mark.regression
+@pytest.mark.gate
+def test_fn12_missed_sqli_reported_not_silently_dropped():
     """FN-12 regression: SQLi on a 401-baseline endpoint must appear in
-    findings as unproven, not silently vanish. See LIMITATIONS.md FN-12
-    and commit faade6c."""
+    summary.candidates as unproven, not silently vanish. See LIMITATIONS.md FN-12
+    and commit fda5b60 (pre-rewrite faade6c)."""
     _require_juice()
     template = json.loads(JUICE_LOGIN.read_text(encoding="utf-8"))
     s = Scanner(
@@ -91,19 +94,23 @@ def test_missed_sqli_reported_not_silently_dropped():
     )
     summary = s.scan(quiet=True)
 
-    assert len(summary.findings) > 0, (
-        "FN-12 regression: 0 findings on juice-shop. Was the fix reverted, "
-        "or has juice-shop stopped 500-ing on the ' payload? Check with: "
-        "curl -X POST http://127.0.0.1:3000/rest/user/login "
-        '-H \'Content-Type: application/json\' -d \'{"email":"\'","password":"x"}\''
+    # M75: summary.findings holds verified findings only; an unproven
+    # finding routes to summary.candidates (see test_record_routing.py).
+    # The FN-12 signal is an unproven status_change, so it is asserted
+    # there. The previous assertion looked for "unproven" inside
+    # summary.findings, which _VerifiedFindingsList forbids.
+    fn12 = [
+        c
+        for c in summary.candidates
+        if c.finding_type == "status_change" and c.category == "sqli"
+    ]
+    seen = [(c.finding_type, c.category) for c in summary.candidates]
+    assert fn12, (
+        "FN-12 regression: no sqli status_change candidate on the "
+        f"401-baseline login endpoint. Candidates seen: {seen}. "
+        "Was the fix reverted, or has juice-shop stopped 500-ing on the "
+        "quote payload?"
     )
-    statuses = {f.verification_status for f in summary.findings}
-    assert "unproven" in statuses, (
-        f"FN-12 regression: findings present but none marked unproven. "
-        f"Statuses seen: {statuses}. CorroboratorConfirmer may have been removed."
-    )
-    categories = {f.category for f in summary.findings}
-    assert "sqli" in categories, (
-        f"FN-12 regression: findings exist but none categorized sqli. "
-        f"Categories: {categories}. Template _categories may have been lost."
-    )
+    for c in fn12:
+        assert c.verification_status == "unproven", c.verification_status
+        assert c.verification_reason == "corroborator_structural", c.verification_reason

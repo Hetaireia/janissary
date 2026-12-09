@@ -91,6 +91,10 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--basetemp=.pytest_tmp -v --strict-markers --tb=short"
+markers = [
+    "regression: permanent guard against a specific filed defect",
+    "gate: must pass before a work package may close",
+]
 
 
 # Per-module overrides for the modules ported from the v7.0 prototype.
