@@ -83,24 +83,26 @@ Findings the confirmer cannot prove go to the separate candidate stream instead;
 
 ![JANISSARY OWASP Benchmark Evidence](docs/assets/owasp-benchmark-card.png)
 
+*The card shows the Amendment 41 run (harness `fc0118b`). Every score on it is unchanged at the current headline, Amendment 43: three runs at `c74317a`.*
+
 > [!NOTE]
-> **Attribution.** Against the previous run (`efa7bea`, Amendment 38, F1 0.959) 17 path-traversal true positives are gained and none is lost, all from the new path-echo versus empty-body signal (ADR-054) on pages that print the path they open and return nothing for a missing file; none is on a non-vulnerable case.
+> **Attribution (Amendment 39).** Against Amendment 38 (`efa7bea`, F1 0.959) 17 path-traversal true positives were gained and none was lost, all from the new path-echo versus empty-body signal (ADR-054) on pages that print the path they open and return nothing for a missing file; none is on a non-vulnerable case.
 >
-> The request-path assertion (ADR-053) found 0 of 142,405 requests altered (0 of 135,061 in the `98adb22` run and 0 of 132,367 in the `075fb16` run, whose 34 extra requests over Amendment 38 are the confirmations of those 17 findings; the 2,694 more at `98adb22` are the computed-pair probes and the 7,344 more here come with the template probe).
+> The request-path assertion (ADR-053) found 0 of 142,405 requests altered in the Amendment 41 run (0 of 135,061 in the `98adb22` run and 0 of 132,367 in the `075fb16` run, whose 34 extra requests over Amendment 38 are the confirmations of those 17 findings; the 2,694 more at `98adb22` are the computed-pair probes and the 7,344 more here come with the template probe).
 >
-> The static-asset check (ADR-052) still did not run, because the benchmark container serves none of the public files it looks for.
+> The static-asset check (ADR-052) has not run on Track A, because the benchmark container serves none of the public files it looks for.
 >
-> The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 are carried over.
+> The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 remain in the headline.
 >
-> This fits the benchmark servlets and is not a general capability jump: 32 write sinks that only print the path they were given cannot be separated by response alone, and 14 header-only cases are not sent.
+> This fits the benchmark servlets and is not a general capability jump. Of the 61 path-traversal misses, 14 header-only cases are not sent, 10 give the same response for an existing and a missing path, and 37 are not yet adjudicated (ADR-067); the Amendment 39 analysis took 32 of those 37 to be write sinks that print the path they were given whether or not it exists.
 >
 > **Repeatability.** Three complete runs at `c74317a` (Amendment 43) gave identical TP / FP / FN / TN (1,083 / 0 / 73 / 1,102) and no per-case outcome difference between any two runs or against the Amendment 42 run; recall 0.937 [0.921, 0.949] and precision 1.000 [0.996, 1.000] (Wilson 95%). One run carried a verified SSRF finding on a safe page that prints a random token, outside the scored classes; the marker it matched by chance is fixed in `c9f81a2`. Earlier, three runs at `e61afd5` (2026-11-30) gave identical TP / FP / FN (1,022 / 0 / 134).
 >
-> **Scope.** FP 0 and wrong_family 0 on this corpus. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
+> **Scope.** FP 0 and wrong_family 0 on this corpus. FP counts only a finding of a safe case's own class; the findings beside it are counted, not gated: in the three Amendment 43 runs, orphan 0 and out_of_scope 1 / 0 / 0, the SSRF finding above. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
 >
 > **Computed-pair proof.** In the Amendment 40 run 401 of 623 SQL findings, in 122 of the 272 cases that have one, carry the `[sqli proof=computed_pair]` marker (ADR-056). It adds no true positive and changes no verdict, and no non-vulnerable case carries it. The other cases are pages that answer the same whatever the condition says, or reject every wrapper, so a response cannot show the proof.
 >
-> **Template probe.** The ADR-058 probe reported no finding in this run, as predicted: the benchmark has no template-injection case, so no gain is possible here. It sent 7,344 more requests than the Amendment 40 run (142,405 against 135,061) and changed no finding, score or case band. Its detection is measured on loopback pages, not here.
+> **Template probe.** The ADR-058 probe reported no finding in the Amendment 41 run, as predicted: the benchmark has no template-injection case, so no gain is possible here. It sent 7,344 more requests than the Amendment 40 run (142,405 against 135,061) and changed no finding, score or case band. Its detection is measured on loopback pages, not here.
 
 Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 43 (three runs at one commit; Amendment 42 is the single-run result it repeats).
 
@@ -110,7 +112,7 @@ The split in the map above is load-bearing.
 
 A finding that survives the confirmer has a reproduction, not an opinion, and the two-stream output keeps unproven leads visible without inflating what the tool claims.
 
-Seven of the nine confirmers exist to keep a signal unproven; only a paired-probe oracle or in-band analyzer evidence can verify one.
+Eight of the ten confirmers exist to keep a signal unproven; only a paired-probe oracle or in-band analyzer evidence can verify one.
 
 One probe sits beside the chain rather than in it.
 
@@ -137,7 +139,7 @@ How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-
 | Command injection | Shell and argument forms | verified | shipped |
 | XPath injection | Parser-error differential | verified | shipped |
 | LDAP injection | Paired wildcard probe | verified | shipped |
-| Path traversal | Existence divergence (including a not-found error naming the probe), collapse, convergence on a stable baseline, normalisation; two reflection-guarded | verified | partial, 0.541 recall |
+| Path traversal | Read: existence divergence (a not-found error naming the probe, or the path echoed against an empty body), collapse, convergence on a stable baseline, normalisation, public static-asset equality; two reflection-guarded. Write: upload-destination linkage, and a filesystem write proof when opted in | verified; upload linkage is a candidate; the write proof needs `--allow-upload-writes`, `--allow-traversal-write-proof`, `--attack-confirm` and `--fs-observer-dir` | partial, 0.541 recall on the read path (Track A); write path not measured on Track A |
 | Local file inclusion | Content-injection oracle | verified | shipped |
 | Template injection | Per-scan product printed through five template delimiters, confirmed with a second pair; a page that evaluates bare arithmetic is left alone | verified (P1) | shipped; silent on Track A, as predicted |
 | SSRF | Out-of-band collaborator; response-body oracle for metadata and canary content (corrected in Amendment 42, ADR-065, ADR-066) | verified (P1) on an HTTP callback, DNS-only is a candidate; response-body match verified (P3) from one response | shipped; Track A does not score SSRF and has no live positive control |
@@ -167,6 +169,9 @@ How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-
 | admin | Admin panel probe |
 | agent | Orchestrates recon, persists findings |
 | attack sqli-union | UNION extractor, gated |
+| attack nuclei | Run Nuclei templates against a target |
+| host-bypass | Host-header ACL bypass probe |
+| explain | Explain a finding from a findings file, and optionally replay its raw request |
 
 ## Scope, auth and output <a id="scope"></a>
 
@@ -197,9 +202,9 @@ Contribution terms and the outbound licence grant are in CONTRIBUTING.md.
 
 ## Known limitations <a id="limitations"></a>
 
-- **Path traversal recall is 0.541** (72 of 133), up from 0.414 at Amendment 38, 0.331 at Amendment 30 and 0.075 at baseline; the not-found divergence signal (ADR-038) added 11 and the path-echo versus empty-body signal (ADR-054) added 17. Most remaining misses are target-capped: the responses do not expose the existence signal the oracle reads, so those cases are undetectable by it rather than unimplemented. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-036), are in the code; on Track A they add no detection the existence oracle does not already make (Amendments 31 and 32).
+- **Path traversal recall is 0.541** (72 of 133), up from 0.414 at Amendment 38, 0.331 at Amendment 30 and 0.075 at baseline; the not-found divergence signal (ADR-038) added 11 and the path-echo versus empty-body signal (ADR-054) added 17. Of the 61 misses, 14 are header-only cases that are not sent and 10 give the same response for an existing and a missing path, a limit of response-based detection; the other 37 are not yet adjudicated, and ADR-067 sets how: a source review of each servlet first. Recall is stated over all 133 cases; over the 119 that are sent it is 0.605. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-037), are in the code; on Track A they add no detection the existence oracle does not already make (Amendments 31 and 32).
 - **The depth-convergence oracle needs a stable baseline.** Since ADR-040 it fires only when the page answers identical requests identically, which fixed its false alarm on pages that print a changing number (Amendment 32). On an endpoint whose baseline varies it stays silent. On Track A it adds no path-traversal detection the not-found signal does not already make; if that is still true at the first M89 corpus measurement or on 31 March 2027, it is removed.
-- **The computed-pair proof marks only pages whose answer depends on the condition.** In the run it marked 122 of 272 cases, including all 95 whose page prints the rows. A page that answers the same whatever the condition says (a write, a constant page), or that rejects every wrapper with a server error, gets no marker, and the missing marker does not demote a finding. The marker is evidence that the injected expression was evaluated; it is not a false-alarm rate, and none is claimed.
+- **The computed-pair proof marks only pages whose answer depends on the condition.** In the Amendment 40 run it marked 122 of 272 cases, including all 95 whose page prints the rows. A page that answers the same whatever the condition says (a write, a constant page), or that rejects every wrapper with a server error, gets no marker, and the missing marker does not demote a finding. The marker is evidence that the injected expression was evaluated; it is not a false-alarm rate, and none is claimed.
 - **Precision scope, repeatability and attribution** are stated in the note under [Benchmark](#benchmark).
 
 ---
