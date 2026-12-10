@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "amendment": 42,
-  "run_id": "20261208T110516Z-janissary-r1",
-  "run_dir": "benchmark/track_a/runs/20261208T110516Z-janissary-r1",
+  "amendment": 43,
+  "run_id": "20261210T130418Z-janissary-r1",
+  "run_dir": "benchmark/track_a/runs/20261210T130418Z-janissary-r1",
   "matrix": "registered_case",
   "min_f1": 0.92,
   "max_fp": 0
