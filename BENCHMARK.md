@@ -3137,3 +3137,29 @@ Files referenced:
   - src/janissary/engine/scanner.py - MailHog response-content marker configuration.
   - d8f6c87 - P1a merge.
   - 0d34a80 - P1b merge.
+
+### Amendment 43 -- 2026-12-10 -- Repeatability: three Track A runs at one commit (ADR-064 decision 7); preregistered
+
+Preregistered 2026-12-10, before any of the three runs. ADR-064 decision 7 requires three runs at the same HEAD under the corrected methodology before a headline is published with its uncertainty. This amendment measures run-to-run repeatability. It does not change the scorer, corpus, exclusions, metric definitions or acceptance gate.
+
+Environment:
+  - Host: the native Windows machine and Python 3.14.7 environment of Amendments 41 and 42.
+  - Tool: janissary 7.11.8 from the repository checkout.
+  - Harness commit: the commit that adds this preregistration (parent `a96f47d`). Between Amendment 42's harness `9e5f51e` and this commit, the only change under `src/` is a docstring in `src/janissary/verification/engine.py` (`1c7d3f7`); the other commits change documentation, CI, tests and committed run artifacts.
+  - Target image: janissary/owasp-benchmark:20cbf3d-ldapfix, pinned to target version 20cbf3d, with a fresh container for each run (the previous container removed first). Readiness: ports 8080 and 10389 open inside the container and HTTP 200 on the ldapi-00 probe, after at least 240 seconds.
+  - Corpus, scorer and gate: as Amendment 42 (benchmark/track_a/case_vectors.csv; benchmark/track_a/score_dast_aware.py; registered-case F1 >= 0.92 and FP 0).
+
+Launch, for N = 1, 2 and 3, from the repository root:
+
+  <venv>/Scripts/python.exe -m benchmark.track_a.runner --tool janissary --run-number N --target-base http://127.0.0.1:8080/benchmark --cases-csv benchmark/track_a/case_vectors.csv
+
+Predictions, registered before the runs:
+  - Each run: registered-case FP 0 and F1 >= 0.92.
+  - No prediction is made that the three runs agree case for case. Five safe path-traversal cases are known to drift between runs (milestone register, M83). Per-case differences are reported with benchmark/track_a/measurement_stats.py (flip table and McNemar's exact test), not assumed away.
+  - A run that fails the gate is reported as a result. A run that does not complete (container not ready, or runner exit code not 0) is an infrastructure failure, is recorded as such and is not scored.
+
+Reporting:
+  - The registered-case and completed-case matrices of all three runs side by side, the range of F1 across runs, Wilson 95% intervals from measurement_stats.py, and every case whose outcome differs between runs.
+  - Whether Amendment 43 replaces Amendment 42 as the current headline is decided after the runs and recorded with the results, not here.
+
+Result: pending.
