@@ -269,3 +269,45 @@ def test_html_entity_encoded_baseline_marker_suppresses_finding():
         )
         == []
     )
+
+
+# Amendment 43, run 20261210T130418Z-janissary-r1: BenchmarkTest01540 (a safe
+# weakrand case) prints a fresh SecureRandom value per request. The bare
+# Azure marker "vmId" matched "VmID" inside it case-insensitively; the value
+# differs from every baseline, so a critical SSRF finding was verified.
+WEAKRAND_01540_BODY = (
+    "SafeByron01540 has been remembered with cookie: rememberMe01540 whose "
+    "value is: ysCwCjGJjn3EPvVmIDpJE6ZazpZX6sB7+d9mzvhy9Y5/khnvfG9nJA==<br/>\n"
+    "Randomness Test java.security.SecureRandom.nextBytes(byte[]) executed\n"
+)
+AZURE_PAYLOAD = "http://169.254.169.254/metadata/instance"
+
+
+def _azure(body, payload_name="ssrf_metadata_azure"):
+    from janissary.engine.scanner import SSRF_BODY_MARKERS
+
+    return check_ssrf_response_oracle(
+        baseline=None,
+        snapshot=_snap(body),
+        response_status=200,
+        payload_value=AZURE_PAYLOAD,
+        payload_name=payload_name,
+        fetch_markers=SSRF_BODY_MARKERS[payload_name],
+    )
+
+
+@pytest.mark.parametrize("name", ["ssrf_metadata_azure", "ssrf_redirect_azure"])
+def test_no_fire_on_random_token_containing_vmid_letters(name):
+    assert "vmid" in WEAKRAND_01540_BODY.lower()
+    assert _azure(WEAKRAND_01540_BODY, name) == []
+
+
+@pytest.mark.parametrize("name", ["ssrf_metadata_azure", "ssrf_redirect_azure"])
+def test_fires_on_azure_imds_json(name):
+    body = (
+        '{"compute":{"location":"westeurope","name":"vm1",'
+        '"vmId":"02aab8a4-74ef-476e-8182-f6d2ba4166a6"}}'
+    )
+    found = _azure(body, name)
+    assert len(found) == 1
+    assert '"vmId"' in found[0]["markers"]

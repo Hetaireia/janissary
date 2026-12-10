@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The SSRF response oracle no longer finds the Azure marker in a random token. It matches markers case-insensitively, and the bare marker `vmId` matched `VmID` inside a random cookie value printed by a safe weakrand page, which differs on every request and so is never in the baseline: one critical, verified `ssrf_response_oracle` finding on BenchmarkTest01540 in one of the three Amendment 43 runs. The Azure marker is now `"vmId"` with its JSON quotes, which a base64 or hex token cannot contain, for the metadata and redirect payloads. A new test bounds the chance that any marker occurs in a random token. The benchmark does not score the SSRF class, so no score changes.
 - The SSRF response oracle removes every copy of the reflected payload before it looks for fetch markers (ADR-057, D-67). It removed the first copy of each spelling only, so a page that prints the payload twice, in a link and in its text, drew a critical finding from the payload's own text. Five new unit tests fail on the previous code; the benchmark does not score the class.
 
 ### Added

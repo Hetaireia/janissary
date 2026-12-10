@@ -131,3 +131,34 @@ def test_redirect_markers_absent_from_constructed_payloads():
             assert marker.lower() not in payload.lower(), (
                 f"{name}: marker {marker!r} occurs in constructed redirect payload"
             )
+
+
+# Characters of the standard and URL-safe base64 alphabets and of hex: the
+# shapes of random tokens a page may print. The oracle matches markers
+# case-insensitively, so a letter in a marker is matched by two symbols.
+_TOKEN_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/-_="
+
+
+def _random_hit_chance_per_position(marker: str) -> float:
+    chance = 1.0
+    for ch in marker.lower():
+        matches = sum(1 for s in _TOKEN_ALPHABET if s.lower() == ch)
+        chance *= matches / len(_TOKEN_ALPHABET)
+    return chance
+
+
+def test_no_marker_is_likely_to_occur_in_a_random_token():
+    """A marker must not be found by chance in a printed random token.
+
+    Bound: under 1e-8 per position of a token drawn uniformly from the
+    alphabet above. A bare "vmId" is about 1e-6 and fired once in four
+    Track A runs (Amendment 43); a marker holding a character outside the
+    alphabet, such as a quote, cannot occur in a token at all.
+    """
+    for name, markers in SSRF_BODY_MARKERS.items():
+        for marker in markers:
+            chance = _random_hit_chance_per_position(marker)
+            assert chance < 1e-8, (
+                f"{name}: marker {marker!r} matches a random token with "
+                f"chance {chance:.1e} per position"
+            )
