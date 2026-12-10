@@ -57,14 +57,14 @@ surfaces:
     state: retire
     summary: "DB and XPath error strings stay as an internal signal; they stop being a verification class."
     owner_module: src/janissary/detection/analyzer.py
-    retire_when: "the computed-pair confirmer covers the slice the error regexes cover"
+    retire_when: "decided at the 2027-06-07 review: retired once the computed-pair confirmer measures at or above the error regexes on the SQLi slice"
     reviewed: "2026-12-09"
     rereview_by: "2027-06-07"
   - id: heuristic-flag-gate
     state: retire
     summary: "The --heuristic opt-in gate only. The discovery engine itself stays and goes default-on."
     owner_module: src/janissary/cli.py
-    retire_when: "the candidate stream is default-on and the flag is redundant"
+    retire_when: "decided at the 2027-06-07 review: retired once the candidate stream is default-on"
     reviewed: "2026-12-09"
     rereview_by: "2027-06-07"
 

@@ -30,8 +30,11 @@ There is no fourth state. "Untouched" is not a state; an untouched surface is a
 
 ## 3. Rules
 
-1. Every capability in the scanner surface or the frontier register carries an
-   entry in `docs/surfaces.yaml` with `state`, `reviewed` and `rereview_by`.
+1. Every capability in the scanner surface carries an entry under `surfaces` in
+   `docs/surfaces.yaml` with `state`, `reviewed` and `rereview_by`. Every
+   frontier capability carries an entry under `frontier`, governed by rule 6
+   and `docs/architecture/oracle-registry.md`; the frontier register as a whole
+   is re-reviewed on the same cycle.
 2. `rereview_by` may not be more than 180 days after `reviewed`. A surface is
    re-reviewed, or retired, not carried.
 3. A `freeze` entry names `replaced_by`. A `retire` entry names `retire_when`.
@@ -139,8 +142,10 @@ browser crawl.
 
 ## 6. Adding a surface
 
-1. Add the entry to `docs/surfaces.yaml` with `state: freeze` if it replaces
-   something, `default: off`, `corpus_slice: tbd`, `recall_floor: null`.
+1. Add the entry to `docs/surfaces.yaml`: under `frontier` with `default: off`,
+   `corpus_slice: tbd` and `recall_floor: null` while it is unmeasured; under
+   `surfaces` with `state`, `reviewed` and `rereview_by` once it ships
+   (`state: freeze` if it replaces something).
 2. Write the ADR. The register
    (`docs/architecture/oracle-registry.md`) records the entry; the ADR records
    the argument.
