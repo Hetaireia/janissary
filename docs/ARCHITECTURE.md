@@ -2,7 +2,7 @@
 
 JANISSARY separates finding a signal from proving it. Discovery components (the HTTP scanner and its oracles, the protocol and identity probes, the heuristic engine) produce candidates. Only `VerificationEngine` can turn a candidate into a verified finding, and anything it cannot prove is kept in a separate candidate stream rather than dropped or promoted.
 
-<p align="center"><img src="branding/janissary-architecture-diagram.png" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its nine-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></p>
+<p align="center"><img src="branding/janissary-architecture-diagram.png" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its ten-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></p>
 
 ## Detection mechanisms
 

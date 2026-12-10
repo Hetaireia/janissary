@@ -23,7 +23,7 @@
 
 The map below is the whole product in one view: entry points, the differential scanner and its oracles, the confirmer chain that gates what gets emitted, and the two streams it produces.
 
-<p align="center"><img src="docs/branding/janissary-architecture-diagram.png" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its nine-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></p>
+<p align="center"><img src="docs/branding/janissary-architecture-diagram.png" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its ten-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></p>
 
 - **Baseline-gated detection.** Thirteen oracle functions use baseline comparisons or paired controls; separately graded out-of-band evidence follows its own confirmation rules. A single anomalous response is not sufficient.
 - **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream, never dropped and never promoted. Both carry an evidence grade from P1 to P4.
