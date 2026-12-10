@@ -3162,4 +3162,49 @@ Reporting:
   - The registered-case and completed-case matrices of all three runs side by side, the range of F1 across runs, Wilson 95% intervals from measurement_stats.py, and every case whose outcome differs between runs.
   - Whether Amendment 43 replaces Amendment 42 as the current headline is decided after the runs and recorded with the results, not here.
 
-Result: pending.
+Result:
+
+Runs (harness commit `c74317a9a9fbd2dbaefad5a5de222c15ea4e0051`, janissary 7.11.8, target `20cbf3d`, 2,740 cases, a fresh container per run, readiness passed before each):
+
+  | Run | Directory | Runtime | Findings |
+  | --- | --- | --- | --- |
+  | 1 | `benchmark/track_a/runs/20261210T130418Z-janissary-r1` | 48.7 min | 1,445 |
+  | 2 | `benchmark/track_a/runs/20261210T135702Z-janissary-r2` | 49.0 min | 1,444 |
+  | 3 | `benchmark/track_a/runs/20261210T145002Z-janissary-r3` | 48.9 min | 1,444 |
+
+  - All three runs completed: runner exit code 0, 2,647 case attempts started and finished (5,294 lines in case_attempts.jsonl), and skipped.jsonl byte-identical across the three runs and Amendment 42.
+
+Scoring, identical in all three runs (benchmark/track_a/score_dast_aware.py, unchanged):
+  - DAST-applicable registered-case: TP=1,083, FP=0, FN=73, TN=1,102; precision 1.000, recall 0.937, F1 0.967. Gate: PASS in each run.
+  - DAST-applicable completed-case: TP=1,083, FP=0, FN=51, TN=1,080; F1 0.977.
+  - Full corpus F1 0.867; supported classes F1 0.994. Wrong-class cohort 0.
+  - Range of registered-case F1 across the three runs: 0.967 to 0.967.
+  - Wilson 95% intervals (measurement_stats.py): recall 0.937 [0.921, 0.949] over 1,156 vulnerable cases; precision 1.000 [0.996, 1.000] over 1,083 detected cases. The 73 false negatives are path traversal 61 (pathtraver-00 24, -01 15, -02 18, -03 4), securecookie 8 and trustbound 4.
+  - Prediction met: FP 0 and F1 >= 0.92 in each run.
+
+Per-case outcomes (measurement_stats.py, flip table and McNemar's exact test on the 2,258 DAST-applicable cases present in both runs of each pair):
+
+  | Pair (before -> after) | Vulnerable gained / lost | Non-vulnerable gained / lost | McNemar exact p |
+  | --- | --- | --- | --- |
+  | Amendment 42 run -> run 1 | 0 / 0 | 0 / 0 | 1 |
+  | run 1 -> run 2 | 0 / 0 | 0 / 0 | 1 |
+  | run 2 -> run 3 | 0 / 0 | 0 / 0 | 1 |
+  | run 1 -> run 3 | 0 / 0 | 0 / 0 | 1 |
+
+  - No case outcome differs between any two of the three runs, or between run 1 and the Amendment 42 run (20261208T110516Z-janissary-r1).
+  - Recorder bands were not compared in this amendment, so the five safe path-traversal cases that drift in recorder band (M83) are neither confirmed nor excluded here; their drift moves no outcome, and none moved.
+
+Finding-level differences. Findings were compared across the four runs on record type, finding type, URL path and parameter; the payload is left out because per-scan nonces and factors (D-58) differ on every run. Two keys differ:
+  - `pathtraver_convergence_oracle` on BenchmarkTest00001 is present in the Amendment 42 run and absent from runs 1 to 3. The case is detected in all four runs by `pathtraver_existence_oracle`, so its outcome is unchanged.
+  - `ssrf_response_oracle` on BenchmarkTest01540 is present in run 1 only. This is a false positive: BenchmarkTest01540 is a safe weakrand case with no fetch sink. The page prints a fresh SecureRandom value per request; the oracle matches markers case-insensitively, and the Azure marker `vmId` matched `VmID` inside that value (`...EPvVmIDpJE6...`), which no baseline contains. The finding was emitted verified, P3, severity critical. The scorer counts ssrf findings as out_of_scope and the wrong-class cohort excludes weakrand, so FP 0 and wrong-class 0 do not see it. Fixed in `c9f81a2` (PR #41): the Azure marker is matched with its JSON quotes, `"vmId"`, which a base64 or hex token cannot contain, and a unit test bounds the chance of a random-token hit for every marker. The fix has not been run on Track A; a single clean run would not show it, since the false positive appeared once in three runs.
+
+Reported as:
+  - Three complete Track A runs at one commit with identical scores and no per-case outcome difference, and one finding-level false positive outside the scored classes, found by the repeat and fixed.
+
+Does not claim:
+  - Zero run-to-run variance: no outcome varied at n = 3, and one finding did.
+  - That FP 0 covers findings in unscored classes or on cases outside the wrong-class families.
+  - Repeatability of recorder bands, of finding counts or of runtime.
+  - Any score at `c9f81a2`.
+
+Headline decision: Amendment 43 replaces Amendment 42 as the current headline. The registered-case DAST-applicable F1 is unchanged at 0.967 and is now stated with its uncertainty (recall 0.937 [0.921, 0.949], precision 1.000 [0.996, 1.000]) and its repeat count (three runs at `c74317a`, identical outcomes), as ADR-064 decision 7 requires. Amendment 42 is retained as the 2026-12-08 single-run result.
