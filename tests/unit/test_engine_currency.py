@@ -107,3 +107,65 @@ def test_every_milestone_is_named_in_the_frontier_register(doc: dict) -> None:
     text = FRONTIER_DOC.read_text(encoding="utf-8")
     missing = [e["id"] for e in doc["frontier"] if e["milestone"] not in text]
     assert not missing, missing
+
+
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def test_rereview_is_within_one_cycle_of_review(doc: dict) -> None:
+    cycle = dt.timedelta(days=doc["cycle_days"])
+    for s in doc["surfaces"]:
+        reviewed = dt.date.fromisoformat(s["reviewed"])
+        rereview_by = dt.date.fromisoformat(s["rereview_by"])
+        assert rereview_by - reviewed <= cycle, s["id"]
+
+
+def _names_a_successor(value: str, known: set[str]) -> bool:
+    return (
+        value in known
+        or re.fullmatch(r"M\d+", value) is not None
+        or ISO_DATE.search(value) is not None
+    )
+
+
+def test_a_successor_resolves(doc: dict) -> None:
+    surface_ids = {s["id"] for s in doc["surfaces"]}
+    known = surface_ids | {e["id"] for e in doc["frontier"]}
+    for s in doc["surfaces"]:
+        for field in ("replaced_by", "retire_when"):
+            value = s.get(field)
+            if value is not None:
+                assert _names_a_successor(str(value), known), (s["id"], field)
+
+
+def test_a_floor_is_a_number(doc: dict) -> None:
+    for e in doc["frontier"]:
+        floor = e["recall_floor"]
+        is_number = isinstance(floor, (int, float)) and not isinstance(floor, bool)
+        assert floor is None or is_number, e["id"]
+        assert str(e["corpus_slice"]).strip(), e["id"]
+
+
+def _registry_rows() -> dict[str, tuple[str, str]]:
+    text = REGISTRY.read_text(encoding="utf-8")
+    entries = text.split("## 4. Accepted entries\n", 1)[1].split("\n## ", 1)[0]
+    rows = re.findall(
+        r"^\| `([a-z0-9-]+)` \| ([a-z]+) \| .*? \| (M\d+) \|", entries, re.M
+    )
+    return {row_id: (kind, milestone) for row_id, kind, milestone in rows}
+
+
+def test_the_registry_columns_agree(doc: dict) -> None:
+    rows = _registry_rows()
+    for e in doc["frontier"]:
+        assert rows.get(e["id"]) == (e["kind"], e["milestone"]), e["id"]
+
+
+def test_the_frontier_register_is_inside_its_review_window(doc: dict) -> None:
+    text = FRONTIER_DOC.read_text(encoding="utf-8")
+    found = re.search(r"\*\*Re-review:\*\* (\d{4}-\d{2}-\d{2})", text)
+    assert found, "the frontier register has no Re-review date"
+    due = dt.date.fromisoformat(found.group(1))
+    opened = dt.date.fromisoformat(doc["reviewed_policy"])
+    assert due - opened <= dt.timedelta(days=doc["cycle_days"]), due
+    assert due >= dt.date.today(), due

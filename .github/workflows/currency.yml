@@ -8,11 +8,15 @@ on:
     paths:
       - docs/surfaces.yaml
       - docs/policy/engine-currency.md
+      - docs/architecture/oracle-registry.md
+      - docs/research/2026-frontier-register.md
       - tests/unit/test_engine_currency.py
   pull_request:
     paths:
       - docs/surfaces.yaml
       - docs/policy/engine-currency.md
+      - docs/architecture/oracle-registry.md
+      - docs/research/2026-frontier-register.md
       - tests/unit/test_engine_currency.py
 
 permissions:

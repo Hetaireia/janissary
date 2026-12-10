@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - docs/surfaces.yaml
+      - docs/architecture/oracle-registry.md
       - docs/research/2026-frontier-register.md
   pull_request:
     paths:
       - docs/surfaces.yaml
+      - docs/architecture/oracle-registry.md
       - docs/research/2026-frontier-register.md
   workflow_dispatch:
 
@@ -67,12 +69,14 @@ jobs:
         entry: ${{ fromJson(needs.enumerate.outputs.entries) }}
     steps:
       - name: ${{ matrix.entry.id }}
+        env:
+          ENTRY_ID: ${{ matrix.entry.id }}
+          ENTRY_KIND: ${{ matrix.entry.kind }}
+          ENTRY_STATE: ${{ matrix.entry.state }}
+          ENTRY_GATE: ${{ matrix.entry.gate }}
         run: |
           {
-            echo "### ${{ matrix.entry.id }}"
-            echo ""
-            echo "kind: ${{ matrix.entry.kind }} | state: ${{ matrix.entry.state }}"
-            echo ""
-            echo "${{ matrix.entry.gate }}"
-            echo ""
+            printf '### %s\n\n' "$ENTRY_ID"
+            printf 'kind: %s | state: %s\n\n' "$ENTRY_KIND" "$ENTRY_STATE"
+            printf '%s\n\n' "$ENTRY_GATE"
           } >> "$GITHUB_STEP_SUMMARY"
