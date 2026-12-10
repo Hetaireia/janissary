@@ -94,7 +94,7 @@ Findings the confirmer cannot prove go to the separate candidate stream instead;
 >
 > This fits the benchmark servlets and is not a general capability jump: 32 write sinks that only print the path they were given cannot be separated by response alone, and 14 header-only cases are not sent.
 >
-> **Repeatability.** On 2026-11-30 three complete runs at `e61afd5` gave identical TP / FP / FN (1,022 / 0 / 134). The `efa7bea` and `075fb16` runs are two runs at different commits on one host and agree on every finding except the 17 the new signal adds, which is a consistency check, not a repeatability measurement.
+> **Repeatability.** Three complete runs at `c74317a` (Amendment 43) gave identical TP / FP / FN / TN (1,083 / 0 / 73 / 1,102) and no per-case outcome difference between any two runs or against the Amendment 42 run; recall 0.937 [0.921, 0.949] and precision 1.000 [0.996, 1.000] (Wilson 95%). One run carried a verified SSRF finding on a safe page that prints a random token, outside the scored classes; the marker it matched by chance is fixed in `c9f81a2`. Earlier, three runs at `e61afd5` (2026-11-30) gave identical TP / FP / FN (1,022 / 0 / 134).
 >
 > **Scope.** FP 0 and wrong_family 0 on this corpus. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
 >
@@ -102,7 +102,7 @@ Findings the confirmer cannot prove go to the separate candidate stream instead;
 >
 > **Template probe.** The ADR-058 probe reported no finding in this run, as predicted: the benchmark has no template-injection case, so no gain is possible here. It sent 7,344 more requests than the Amendment 40 run (142,405 against 135,061) and changed no finding, score or case band. Its detection is measured on loopback pages, not here.
 
-Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 42.
+Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 43 (three runs at one commit; Amendment 42 is the single-run result it repeats).
 
 ## Architecture
 
