@@ -12,8 +12,9 @@ HTTP differential, WebSocket, GraphQL, IDOR, and specialised
 detector paths. Host-bypass observations are retained directly as
 candidates per ADR-030 Rule 1 and do not pass through verify().
 
-Current call sites: engine/scanner.py (21), heuristic/engine.py (2),
-heuristic/__init__.py (1) -- 24 total.
+Current call sites: engine/scanner.py (19), all direct ``_ENGINE.verify()``
+calls. The heuristic modules produce candidates and leave routing to the
+caller.
 
 See docs/ROADMAP.md Phase 0.1 and 0.2(b).
 """

@@ -14,8 +14,8 @@
 There are 19 call sites into the engine, all direct `_ENGINE.verify(...)` calls
 in `src/janissary/engine/scanner.py`. The heuristic modules produce candidates
 and leave routing to that caller. The module docstring of
-`src/janissary/verification/engine.py` (lines 15-16) still gives 24; it is
-corrected separately. Every call site produces candidates, not findings.
+`src/janissary/verification/engine.py` (lines 15-17) gives the same count.
+Every call site produces candidates, not findings.
 
 The evidence a confirmer must return is fixed at
 `src/janissary/verification/engine.py:36` (`_EVIDENCE_FIELDS`). A confirmer that
