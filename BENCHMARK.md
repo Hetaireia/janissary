@@ -32,21 +32,34 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> <!-- janissary-current-headline-amendment: 42 -->
-> **Current headline (harness 9e5f51e, janissary 7.11.8, Amendment 42,
-> 2026-12-08):** DAST-applicable F1 **0.967** (TP 1083, FP 0, FN 73,
-> TN 1102; P 1.000, R 0.937); full-corpus F1 **0.867** (TP 1083, FP 0,
-> FN 332, TN 1325); supported-classes F1 **0.994**. Single complete
-> corpus run, baseline-only, native Windows, runner exit 0.
-> wrong_family 0. Completed-case F1 0.977 (TP 1083, FP 0, FN 51, TN 1080)
-> is reported beside it as a smaller population, not a better detector
-> score (ADR-064). Every registered-case figure of Amendment 41 is
-> unchanged: the run measures the SSRF response-oracle reflection
-> corrections, after which SSRF findings fell from 738 to zero and no
-> score moved. Source run:
-> `benchmark/track_a/runs/20261208T110516Z-janissary-r1` (committed).
+> <!-- janissary-current-headline-amendment: 43 -->
+> **Current headline (harness c74317a, janissary 7.11.8, Amendment 43,
+> 2026-12-10):** DAST-applicable F1 **0.967** (TP 1083, FP 0, FN 73,
+> TN 1102; P 1.000 [0.996, 1.000], R 0.937 [0.921, 0.949], Wilson 95%);
+> full-corpus F1 **0.867** (TP 1083, FP 0, FN 332, TN 1325);
+> supported-classes F1 **0.994**. Three complete corpus runs at one
+> commit, baseline-only, native Windows, runner exit 0 in each, with
+> identical scores and no per-case outcome difference between any two
+> runs or against the Amendment 42 run (McNemar exact p = 1 for every
+> pair). Completed-case F1 0.977 (TP 1083, FP 0, FN 51, TN 1080) is
+> reported beside it as a smaller population, not a better detector
+> score (ADR-064). Findings outside the FP count, per run (r1 / r2 /
+> r3): wrong_family 0 / 0 / 0, orphan 0 / 0 / 0, out_of_scope 1 / 0 / 0.
+> FP 0 means that no safe registered case drew a finding of its own
+> ground-truth family; it does not mean that no false finding was
+> emitted. The one out_of_scope finding in r1 is a verified SSRF finding
+> on a safe weakrand case, a false positive fixed in `c9f81a2`
+> (Amendment 43). Gated source run:
+> `benchmark/track_a/runs/20261210T130418Z-janissary-r1` (committed);
+> runs `20261210T135702Z-janissary-r2` and `20261210T145002Z-janissary-r3`
+> are not committed and are not reproducible from a clean checkout.
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 42 (harness 9e5f51e, v7.11.8, 2026-12-08): DAST-applicable
+> F1 0.967 (TP 1083, FP 0, FN 73), wrong_family 0; single run measuring
+> the SSRF response-oracle reflection corrections (SSRF findings 738 to
+> 0); source run `benchmark/track_a/runs/20261208T110516Z-janissary-r1`
+> (committed).
 > Amendment 41 (harness fc0118b, v7.11.8, 2026-12-03): DAST-applicable
 > F1 0.967 (TP 1083, FP 0, FN 73), wrong_family 0; the template-injection
 > probe (ADR-058) reported no finding and moved no score; source run
@@ -91,7 +104,7 @@
 > `benchmark/track_a/runs/20261112T180530Z-janissary-r1` (committed).
 >
 > **Gate status.** The pre-registration gate is `--min-f1 0.92`. The
-> current headline clears it (F1 0.967), as did Amendments 41 (0.967), 40 (0.967), 39 (0.967), 38 (0.959), 37 (0.959), 36 (0.959), 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
+> current headline clears it (F1 0.967), as did Amendments 42 (0.967), 41 (0.967), 40 (0.967), 39 (0.967), 38 (0.959), 37 (0.959), 36 (0.959), 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
 > 30 (0.938) and 29 (0.922). The v7.11.0
 > baseline (0.913) and the historical v7.3.0 baseline (0.903 mean, three
 > runs) did not; both versions required the recovery protocol to clear
@@ -3179,6 +3192,7 @@ Scoring, identical in all three runs (benchmark/track_a/score_dast_aware.py, unc
   - DAST-applicable completed-case: TP=1,083, FP=0, FN=51, TN=1,080; F1 0.977.
   - Full corpus F1 0.867; supported classes F1 0.994. Wrong-class cohort 0.
   - Range of registered-case F1 across the three runs: 0.967 to 0.967.
+  - Findings outside the FP count (scorer stats line), r1 / r2 / r3: findings 1,445 / 1,444 / 1,444; wrong_family 0 / 0 / 0; orphan 0 / 0 / 0; out_of_scope 1 / 0 / 0. FP counts only a finding of a safe registered case's own ground-truth family; out_of_scope (class ssrf), wrong_family and orphan findings are counted beside it and gate nothing, and an unscored class on a case outside the wrong-class families (weakrand, securecookie, ldapi, xpathi) is listed nowhere else. A finding of another class on a safe case is unadjudicated, not a confirmed false positive, because each case is labelled for one class only.
   - Wilson 95% intervals (measurement_stats.py): recall 0.937 [0.921, 0.949] over 1,156 vulnerable cases; precision 1.000 [0.996, 1.000] over 1,083 detected cases. The 73 false negatives are path traversal 61 (pathtraver-00 24, -01 15, -02 18, -03 4), securecookie 8 and trustbound 4.
   - Prediction met: FP 0 and F1 >= 0.92 in each run.
 
@@ -3208,3 +3222,5 @@ Does not claim:
   - Any score at `c9f81a2`.
 
 Headline decision: Amendment 43 replaces Amendment 42 as the current headline. The registered-case DAST-applicable F1 is unchanged at 0.967 and is now stated with its uncertainty (recall 0.937 [0.921, 0.949], precision 1.000 [0.996, 1.000]) and its repeat count (three runs at `c74317a`, identical outcomes), as ADR-064 decision 7 requires. Amendment 42 is retained as the 2026-12-08 single-run result.
+
+Correction (headline mechanism): the results commit (`59cb854`) declared Amendment 43 the current headline without moving `benchmark/track_a/current-headline.json` or the headline marker, which still named Amendment 42; Benchmark Gate passed because it compares the manifest with the marker, not with the newest amendment (BL-52 residual, ADR-064 defect C). The follow-up commit commits the eight run files of `20261210T130418Z-janissary-r1`, following the Amendment 42 precedent (`5a90484`), points the manifest and the marker at that run and moves Amendment 42 into the previous-headline list. Run 1 is gated because it is the first of the three; it is also the run that carries the out_of_scope SSRF finding, which stays in the committed findings as evidence. Runs 2 and 3 are not committed.
