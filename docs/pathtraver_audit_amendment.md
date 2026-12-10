@@ -64,6 +64,8 @@ The earlier notes state 133 vulnerable cases. Their own disposition breakdown, t
 
 **M83 still owes** the denominator rule and the adjudication rule for the 49 `inconclusive` cases. What it no longer owes is the census itself.
 
+**Settled 2026-12-11 by ADR-067.** Primary denominator: all 133 registered vulnerable cases; reached cases (119) reported beside it. The 49 are superseded: at the Amendment 43 headline 17 of them are detected and 32 remain `recorder_inconclusive`, joined by 5 of the former SSRF-only cases (37 unadjudicated); 10 former SSRF-only cases are `agree_clean`. The adjudication rule (source review, then instrumentation only where needed) is ADR-067 decision 5.
+
 ## 4. Exit-code semantics recorded
 
 `benchmark/track_a/runner.py:18-20` states:
