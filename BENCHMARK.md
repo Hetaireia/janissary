@@ -32,19 +32,25 @@
 > run directory is untracked (`.gitignore:166`); not independently
 > reproducible from a clean checkout.
 >
-> <!-- janissary-current-headline-amendment: 41 -->
-> **Current headline (harness fc0118b, janissary 7.11.8, Amendment 41,
-> 2026-12-03):** DAST-applicable F1 **0.967** (TP 1083, FP 0, FN 73,
+> <!-- janissary-current-headline-amendment: 42 -->
+> **Current headline (harness 9e5f51e, janissary 7.11.8, Amendment 42,
+> 2026-12-08):** DAST-applicable F1 **0.967** (TP 1083, FP 0, FN 73,
 > TN 1102; P 1.000, R 0.937); full-corpus F1 **0.867** (TP 1083, FP 0,
 > FN 332, TN 1325); supported-classes F1 **0.994**. Single complete
 > corpus run, baseline-only, native Windows, runner exit 0.
-> wrong_family 0. Every finding of Amendment 40 is present and nothing
-> is added: the run measures the template-injection probe (ADR-058),
-> which reports no finding on a corpus with no template case and moves
-> no score. Source run:
-> `benchmark/track_a/runs/20261203T114155Z-janissary-r1` (committed).
+> wrong_family 0. Completed-case F1 0.977 (TP 1083, FP 0, FN 51, TN 1080)
+> is reported beside it as a smaller population, not a better detector
+> score (ADR-064). Every registered-case figure of Amendment 41 is
+> unchanged: the run measures the SSRF response-oracle reflection
+> corrections, after which SSRF findings fell from 738 to zero and no
+> score moved. Source run:
+> `benchmark/track_a/runs/20261208T110516Z-janissary-r1` (committed).
 >
 > **Previous headlines (historical; their amendments are unchanged):**
+> Amendment 41 (harness fc0118b, v7.11.8, 2026-12-03): DAST-applicable
+> F1 0.967 (TP 1083, FP 0, FN 73), wrong_family 0; the template-injection
+> probe (ADR-058) reported no finding and moved no score; source run
+> `benchmark/track_a/runs/20261203T114155Z-janissary-r1` (committed).
 > Amendment 40 (harness 98adb22, v7.11.8, 2026-12-03): DAST-applicable
 > F1 0.967 (TP 1083, FP 0, FN 73), wrong_family 0; the SQL computed-pair
 > marker on 401 of 623 SQL findings; source run
