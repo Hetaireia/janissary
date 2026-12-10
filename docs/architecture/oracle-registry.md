@@ -26,9 +26,11 @@ test resolves both directions.
 | `precondition` | Calibrates or seeds another surface. Acquires nothing on its own. | no |
 | `helper` | Turns evidence into output. Acquires nothing. | no |
 
-`OracleConfirmer` (`src/janissary/verification/confirmers.py:284`) reads
-`_ORACLE_TYPES` (`confirmers.py:295`); an id outside that set cannot be verified
-by an oracle, whatever kind this register gives it. That set is why `verifier`
+`OracleConfirmer` (`src/janissary/verification/confirmers.py:284`) verifies a
+candidate only when its `finding_type` is in `_ORACLE_TYPES`
+(`confirmers.py:295`). That set holds finding types, not register ids: an
+`oracle` entry verifies nothing until the finding types it emits are added to
+the set, in the same commit as the confirmer change (evidence contract, §6). That set is why `verifier`
 is a kind: a verifier proves its case without it.
 
 No registry entry may construct `VerifiedFinding` directly.
@@ -71,12 +73,14 @@ All are `default: off`, `corpus_slice: tbd`, `recall_floor: null`. The
 
 ## 5. What is not here
 
-Six MOD-01 items are neither a new oracle nor a new verifier because an
-existing surface already does the work. Each is a change to a surface already in
-the mechanisms table in `docs/ARCHITECTURE.md`, and each gets its own ADR.
+Six MOD-01 items are neither a new oracle nor a new verifier
+(`docs/research/2026-12-09-MOD-01-research-review-and-change-set.md`, tally).
+Three are subsumed into accepted oracle work and get no entry of their own.
 
-Three items land as the preconditions above rather than as acquisition surfaces:
-soft-404 calibration, oracle grouping, and the reproducible proof output. A
+The other three are carried by entries above without being acquisition
+surfaces: soft-404 and SPA shell calibration (D5) and oracle grouping (A2) are
+both carried by `soft-404-calibration` (`precondition`, M112), and reproducible
+proof output (A1) is `poc-repro` (`helper`, M124). A
 precondition that acquires nothing still needs the slice, because a
 mis-calibrated precondition is the most expensive defect class in a
 precision-first engine.

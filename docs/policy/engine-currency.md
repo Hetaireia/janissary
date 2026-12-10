@@ -68,8 +68,9 @@ The source document is the 2026-12-09 research PDF.
 
 ### 5.1 Freeze
 
-**XML-RPC.** `src/janissary/integrations/xmlrpc.py`, 46 references across four
-modules. It does endpoint detection, `multicall` and a `pingback.ping` fetch
+**XML-RPC.** `src/janissary/integrations/xmlrpc.py`, imported only by
+`src/janissary/integrations/__init__.py` and `src/janissary/agent/adapters.py`.
+It does endpoint detection, `multicall` and a `pingback.ping` fetch
 probe, and nothing else. It is not wired into the standard scan. Freezing it
 costs nothing today and stops the next "should XML-RPC do more" cycle.
 
@@ -92,18 +93,20 @@ route model produce paths from the application instead of from a list.
 `analyzer.py:429`, which emits `"type": "db_error"` at `analyzer.py:446`. The
 XPath equivalent is `_XPATH_ERROR_PATTERNS` at `analyzer.py:212`. Reported
 SQLi/XPath findings keyed on the presence of an error string are retired as a
-verification class: the regexes stay as an internal signal (the blind oracle at
-`src/janissary/detection/blind_sqli_oracle.py:27` and the computed-pair
-confirmer at `src/janissary/detection/sqli_computed_pair.py:159` both read
-them), but a finding may not be verified on the string alone once the successor
-lands.
+verification class: the regexes stay as an internal signal inside
+`src/janissary/detection/analyzer.py` (lines 430, 1001 and 1038), but a finding
+may not be verified on the string alone once the successor lands. The blind
+oracle and the computed-pair confirmer do not read them: both use a separate
+regex, `_SQL_ERROR_SIGNATURES` (`src/janissary/detection/blind_sqli_oracle.py:27`),
+and only to reject a response (lines 73-75 of that file, and
+`src/janissary/detection/sqli_computed_pair.py:159`).
 
 Reason: an error string proves the query broke, not that the input reached it.
 There is already a computed-pair confirmer (ADR-056) that proves more.
 
 **`--heuristic` as an opt-in gate.** `src/janissary/cli.py:2569`, consumed at
 `cli.py:469` and `cli.py:1180`. The discovery engine
-(`src/janissary/heuristic/`) is complete and every one of its output is
+(`src/janissary/heuristic/`) is complete and every one of its outputs is
 candidate-only by construction (`heuristic/engine.py:5` sets
 `discovery_reason='heuristic:<sig_id>'`, and `HeuristicConfirmer` at
 `src/janissary/verification/confirmers.py:205` refuses to promote it). A

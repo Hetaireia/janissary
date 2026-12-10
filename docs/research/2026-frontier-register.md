@@ -1,14 +1,14 @@
 # Frontier register
 
 **Status:** Living document, opened 2026-12-09.
-**Re-review:** 2027-06-09, then every 180 days with the currency cycle.
+**Re-review:** 2027-06-07, then every 180 days with the currency cycle.
 **Source of the first cohort:** the 2026-12-09 research PDF, adjudicated in
 `docs/research/2026-12-09-MOD-01-research-review-and-change-set.md`.
 
 ## 1. Purpose
 
 A record of every technique weighed against the engine, so that a rejection is
-as findable as an acceptance. Without this, the same nine proposals arrive again
+as findable as an acceptance. Without this, the same proposals arrive again
 next year with new names, from a vendor changelog or a conference talk, and get
 weighed again from scratch.
 

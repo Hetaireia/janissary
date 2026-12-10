@@ -1,6 +1,6 @@
 # Surface discovery
 
-**Status:** Design note for M113-M117. Nothing here is implemented.
+**Status:** Design note for M113-M118. Nothing here is implemented.
 **Depends on:** `docs/architecture/oracle-registry.md`.
 
 ## 1. The shape of the problem
@@ -58,8 +58,10 @@ not fail because a collector is unreachable.
 
 Egress goes through an explicit allowlist of the collector host and port. The
 `--collaborator` and `--interactsh` flags already exist
-(`src/janissary/verification/confirmers.py:94` is the consumer); self-hosting
-changes the default endpoint, not the flags.
+(`src/janissary/cli.py:2436`, `src/janissary/cli.py:2442`; checked at
+`src/janissary/cli.py:587`); `DnsOnlyOobConfirmer`
+(`src/janissary/verification/confirmers.py:94`) classifies their DNS-only hits.
+Self-hosting changes the default endpoint, not the flags.
 
 DNS-only resolutions stay unproven and `P4`. Only an HTTP callback carrying the
 injected token is `P1`.

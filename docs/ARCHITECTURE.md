@@ -33,9 +33,9 @@ Thirteen oracle functions in `src/janissary/detection/`, each gated by a baselin
 
 Path traversal recall and every other detection rate are measured only by the OWASP Benchmark run in the README, and only for the classes it scores.
 
-## One emitter, nine confirmers
+## One emitter, ten confirmers
 
-`VerificationEngine` is the only component that can create a verified finding. Each candidate walks an ordered chain and the first confirmer that recognises it decides the outcome. Seven of the nine exist to keep a signal unproven.
+`VerificationEngine` is the only component that can create a verified finding. Each candidate walks an ordered chain and the first confirmer that recognises it decides the outcome. Eight of the ten exist to keep a signal unproven.
 
 | # | Confirmer | Decides |
 |---|---|---|
@@ -45,9 +45,10 @@ Path traversal recall and every other detection rate are measured only by the OW
 | 4 | GraphQL recon | GraphQL exposure findings stay candidates. |
 | 5 | Heuristic | Signature matches from the discovery engine stay candidates. |
 | 6 | IDOR | Cross-identity access stays a candidate for human review. |
-| 7 | DNS-only OOB (ADR-034) | A DNS lookup with no HTTP callback stays a candidate. |
-| 8 | Oracle | A paired-probe oracle hit is verified. |
-| 9 | Analyzer | In-band analyzer evidence is verified. |
+| 7 | Upload linkage (ADR-061) | A filename that landed on a server path stays a candidate until an independent filesystem observation proves the write. |
+| 8 | DNS-only OOB (ADR-034) | A DNS lookup with no HTTP callback stays a candidate. |
+| 9 | Oracle | A paired-probe oracle hit is verified. |
+| 10 | Analyzer | In-band analyzer evidence is verified. |
 
 Every finding carries an evidence grade (ADR-033): an out-of-band HTTP callback is P1, a confirmed in-band oracle P3, and unproven candidates and DNS-only resolutions P4.
 
