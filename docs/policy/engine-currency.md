@@ -140,6 +140,17 @@ comparison, candidate-only per ADR-031
 that learns its wire format from observed traffic. Kept and extended by the
 browser crawl.
 
+### 5.4 Keep, with a removal deadline (2026-12-10)
+
+**Depth-convergence oracle.** `src/janissary/detection/pathtraver_convergence_oracle.py`
+(ADR-037; baseline-stability precondition ADR-040). Per-oracle attribution
+(`benchmark/track_a/attribute_oracles.py`) found 10 cases and none unique on
+two runs. ADR-040 removes it, in a separate ADR, if it shows no unique true
+positive by the first M89 corpus measurement or 2027-03-31, whichever comes
+first. Its `rereview_by` is that date, so the currency test fails the build if
+the date passes without a decision. Whether the D-9 floor run of 2026-12-01
+counts as the first M89 corpus measurement is not decided here.
+
 ## 6. Adding a surface
 
 1. Add the entry to `docs/surfaces.yaml`: under `frontier` with `default: off`,

@@ -32,6 +32,12 @@ surfaces:
     owner_module: src/janissary/protocols/websocket.py
     reviewed: "2026-12-09"
     rereview_by: "2027-06-07"
+  - id: depth-convergence-oracle
+    state: keep
+    summary: "Path-traversal depth-convergence oracle (ADR-037; baseline-stability precondition ADR-040). Kept until the ADR-040 removal trigger is decided."
+    owner_module: src/janissary/detection/pathtraver_convergence_oracle.py
+    reviewed: "2026-12-10"
+    rereview_by: "2027-03-31"
   - id: xmlrpc
     state: freeze
     summary: "Endpoint detection, multicall and pingback only. Not wired into the standard scan."
