@@ -2412,6 +2412,27 @@ class Scanner:
 
         return retry_event_id if retry_succeeded else initial_event_id
 
+    def _maybe_record_indeterminate(
+        self,
+        *,
+        url: str,
+        param: str,
+        reason: str,
+        payload_exists: str | None = None,
+        payload_noexist: str | None = None,
+    ) -> None:
+        """Record an absent pathtraver probe if a recorder is present. Never raises."""
+        if self._recorder is None:
+            return
+        with contextlib.suppress(Exception):
+            self._recorder.record_indeterminate(
+                url=url,
+                param=param,
+                reason=reason,
+                payload_exists=payload_exists,
+                payload_noexist=payload_noexist,
+            )
+
     def _record_xpath_oracle_evaluation(
         self,
         *,
@@ -3961,16 +3982,41 @@ class Scanner:
                 ldap_wild_snap = None
 
             # Paired-probe: pathtraver existence oracle.
+            # ADR-067 D6: an absent probe response is recorded as indeterminate,
+            # so that it cannot pass for a case that ran and observed nothing.
+            if (
+                (traversal_snap is None or traversal_snap_payload is None)
+                and self._recorder is not None
+                and any(p[0] == "traversal_passwd" for p in self._payloads)
+            ):
+                self._maybe_record_indeterminate(
+                    url=self.target,
+                    param=param,
+                    reason="exists probe (traversal_passwd) produced no response",
+                )
             if traversal_snap is not None and traversal_snap_payload is not None:
                 noexist_path = (
                     traversal_snap_payload
                     + "_janissary_noexist_"
                     + self._traversal_nonce
                 )
+                r2_error = None
                 try:
                     r2 = self._paced_request(self.target, param, noexist_path)
-                except requests.RequestException:
+                except requests.RequestException as exc:
                     r2 = None
+                    r2_error = type(exc).__name__
+                if r2 is None:
+                    self._maybe_record_indeterminate(
+                        url=self.target,
+                        param=param,
+                        reason=(
+                            "noexist probe produced no response"
+                            + (f": {r2_error}" if r2_error else "")
+                        ),
+                        payload_exists=traversal_snap_payload,
+                        payload_noexist=noexist_path,
+                    )
                 if r2 is not None:
                     # D-7 audit: MEASURED -- one observed response per traversal noexist probe
                     summary.requests_measured += 1
@@ -4048,10 +4094,13 @@ class Scanner:
                     "status_code": traversal_snap.status,
                     "body": traversal_snap.body,
                 }
-                canary_dict = {
-                    "status_code": r2.status_code,
-                    "body": r2.text or "",
-                }
+                # The nonexistent canary is the noexist response; without it
+                # (ADR-067 D6, recorded above) neither oracle below can run.
+                canary_dict = (
+                    {"status_code": r2.status_code, "body": r2.text or ""}
+                    if r2 is not None
+                    else None
+                )
 
                 # Self-referential normalization probe (ADR-036 Phase 3).
                 # ADR-051: only on a baseline that is stable under the oracle
@@ -4060,7 +4109,8 @@ class Scanner:
                 baseline_bodies = [s.body for s in baseline.snapshots]
                 probe_payload = build_self_referential_probe(traversal_snap_payload)
                 if (
-                    probe_payload is not None
+                    canary_dict is not None
+                    and probe_payload is not None
                     and baseline.snapshots
                     and baseline_is_stable(baseline_bodies)
                 ):
@@ -4128,7 +4178,11 @@ class Scanner:
                 # own hash, checked before the ladder so a volatile page costs
                 # no requests.
                 variants = derive_depth_variants(traversal_snap_payload)
-                if variants is not None and baseline_is_stable(baseline_bodies):
+                if (
+                    canary_dict is not None
+                    and variants is not None
+                    and baseline_is_stable(baseline_bodies)
+                ):
                     shallower, deeper = variants
                     try:
                         r_prev = self._paced_request(self.target, param, shallower)

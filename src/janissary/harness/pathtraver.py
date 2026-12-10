@@ -184,6 +184,46 @@ class PathtraverRecorder:
             self._diagnostics.failures_total += 1
             self._record_failure_safe(url=url, param=param, exception=repr(exc))
 
+    def record_indeterminate(
+        self,
+        *,
+        url: str,
+        param: str,
+        reason: str,
+        payload_exists: str | None = None,
+        payload_noexist: str | None = None,
+    ) -> None:
+        """Record that the existence oracle could not be evaluated (ADR-067 D6).
+
+        Written when a probe response the oracle needs is absent, so that the
+        case is not mistaken for one that ran and produced no observation.
+        """
+        self._diagnostics.records_attempted += 1
+        self._observation_counter += 1
+        observation_id = f"{self.case_id}_obs{self._observation_counter:04d}"
+        try:
+            record = {
+                "observation_id": observation_id,
+                "case_id": self.case_id,
+                "url": url,
+                "param": param,
+                "delivery": {
+                    "request_path": url,
+                    "payload_verbatim": payload_exists,
+                    "payload_noexist": payload_noexist,
+                },
+                "probes": None,
+                "classification": "indeterminate",
+                "classification_reason": str(reason)[:500],
+                "oracle_fired": False,
+            }
+            with self._raw_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(record) + "\n")
+            self._diagnostics.records_written += 1
+        except Exception as exc:
+            self._diagnostics.failures_total += 1
+            self._record_failure_safe(url=url, param=param, exception=repr(exc))
+
     def _record_failure_safe(self, *, url: str, param: str, exception: str) -> None:
         try:
             with self._failure_path.open("a", encoding="utf-8") as fh:

@@ -155,6 +155,9 @@ def _classify_finding(finding: dict, case: dict | None) -> dict:
 
 
 def _diagnostic_band(*, cls: str, fired: bool, eff: bool) -> str:
+    if cls == "indeterminate":
+        # ADR-067 D6: a probe response was absent, so the oracle did not run.
+        return "recorder_indeterminate"
     if cls == "no_observable_divergence":
         return "scorer_finding_no_recorder" if eff else "agree_clean"
     if cls == "inconclusive":

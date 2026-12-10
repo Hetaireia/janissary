@@ -267,6 +267,24 @@ def _write_run_level_recording_status(
         pass
 
 
+_ABORT_PREFIX = "[!] aborted:"
+
+
+def _abort_reason(stderr: str) -> str | None:
+    """Return the scanner's abort reason from its stderr, or None.
+
+    The scanner prints "[!] aborted: <reason>" even under --quiet (exit code
+    2). Keeping it lets a case that aborted before any probe be told from one
+    that ran and observed nothing.
+    """
+    reason = None
+    for line in (stderr or "").splitlines():
+        line = line.strip()
+        if line.startswith(_ABORT_PREFIX):
+            reason = line[len(_ABORT_PREFIX) :].strip()[:300]
+    return reason or None
+
+
 def _read_attempts(attempts_path: Path) -> dict:
     """Parse case_attempts.jsonl into {case_id: {started_at, finished_at, rc, timed_out, errored_at}}."""
     result: dict = {}
@@ -295,6 +313,7 @@ def _read_attempts(attempts_path: Path) -> dict:
             d["finished_at"] = evt.get("finished_at")
             d["finished_rc"] = evt.get("rc")
             d["finished_timed_out"] = evt.get("timed_out")
+            d["abort_reason"] = evt.get("abort_reason")
         elif etype == "attempt_errored":
             d["errored_at"] = evt.get("errored_at")
     return result
@@ -475,8 +494,12 @@ def _enrich_and_write(
                 with out["missing"].open("a", encoding="utf-8") as fh:
                     fh.write(json.dumps({**base_record, "reason": detail}) + "\n")
             elif disposition == "zero_observations":
+                attempt = attempts.get(cid) or {}
+                zero_record = {**base_record, "rc": attempt.get("finished_rc")}
+                if attempt.get("abort_reason"):
+                    zero_record["abort_reason"] = attempt["abort_reason"]
                 with out["zero"].open("a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(base_record) + "\n")
+                    fh.write(json.dumps(zero_record) + "\n")
             elif disposition == "recording_failed":
                 rw = (status or {}).get("records_written", 0)
                 with out["failed"].open("a", encoding="utf-8") as fh:
@@ -732,7 +755,7 @@ def run_janissary(run_dir: Path, cases: list[dict], base: str, env: dict) -> int
             )
 
         try:
-            rc, out_s, _err_s, timed_out = _run_subprocess_tree(cmd, timeout)
+            rc, out_s, err_s, timed_out = _run_subprocess_tree(cmd, timeout)
         except Exception as exc:
             with attempts_path.open("a", encoding="utf-8") as fh:
                 fh.write(
@@ -749,19 +772,18 @@ def run_janissary(run_dir: Path, cases: list[dict], base: str, env: dict) -> int
             failures += 1
             continue
 
+        finished = {
+            "case_id": cid,
+            "event": "attempt_finished",
+            "finished_at": _now_iso(),
+            "rc": rc,
+            "timed_out": timed_out,
+        }
+        abort_reason = _abort_reason(err_s)
+        if abort_reason is not None:
+            finished["abort_reason"] = abort_reason
         with attempts_path.open("a", encoding="utf-8") as fh:
-            fh.write(
-                json.dumps(
-                    {
-                        "case_id": cid,
-                        "event": "attempt_finished",
-                        "finished_at": _now_iso(),
-                        "rc": rc,
-                        "timed_out": timed_out,
-                    }
-                )
-                + "\n"
-            )
+            fh.write(json.dumps(finished) + "\n")
 
         if timed_out:
             # A single slow target must not abort the whole corpus run.
