@@ -249,6 +249,12 @@ DEFAULT_PAYLOADS: list[tuple[str, str, str, str]] = [
 # Response-body markers for SSRF payloads that expect content in the
 # target's response (not OOB via collaborator). Keyed by payload name;
 # value is a list of substrings where any single match triggers emission.
+# The oracle matches case-insensitively, so a short marker made only of
+# base64 characters can be found by chance inside a random token a page
+# prints (a bare "vmId" matched "...EPvVmIDpJE6..." in a weakrand cookie
+# value in the Amendment 43 runs). Azure's key is therefore matched with
+# its JSON quotes; tests/unit/test_ssrf_metadata.py bounds the chance of
+# a random hit for every marker.
 # ADR-012 D2 note: metadata_http/metadata_v6/file were deferred to a
 # response-body path; this dict is that path.
 SSRF_BODY_MARKERS: dict[str, list[str]] = {
@@ -271,13 +277,13 @@ SSRF_BODY_MARKERS: dict[str, list[str]] = {
         "service-accounts/",
     ],
     "ssrf_metadata_azure": [
-        "vmId",
+        '"vmId"',
         "subscriptionId",
         "resourceGroupName",
     ],
     "ssrf_redirect_aws": ["ami-id", "ami-launch-index", "instance-id", "placement/"],
     "ssrf_redirect_gcp": ["project/project-id", "instance/zone"],
-    "ssrf_redirect_azure": ["vmId", "subscriptionId", "resourceGroupName"],
+    "ssrf_redirect_azure": ['"vmId"', "subscriptionId", "resourceGroupName"],
 }
 
 DEFAULT_USER_AGENT = (
