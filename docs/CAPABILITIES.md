@@ -29,7 +29,7 @@ Four distinct meanings, not four colours. A row may change status tier without c
 | XSS (reflected) | 🟢 Implemented | Context-aware reflection check; not a parser differential |
 | XPath injection | 🟢 Implemented | SQL-style oracle reuse; broad benchmark coverage not established |
 | Command injection | 🟢 Implemented | — |
-| Path traversal | 🟠 Partial | Recall **0.541** (72/133) on Track A Amendment 41. This is benchmark-specific response-shape evidence, not a real-world recall estimate. |
+| Path traversal | 🟠 Partial | Recall **0.541** (72/133) on Track A Amendment 42 (unchanged from Amendment 41). This is benchmark-specific response-shape evidence, not a real-world recall estimate. |
 | SSRF | 🟠 Partial | OOB + metadata-marker only; `file://` deferred; confidence-aware attribution pending |
 | IDOR | 🟡 Discovery candidates | Candidate-only per ADR-031; two identities required; manual triage |
 | Host-header ACL bypass | 🟡 Discovery candidates | Bypasses VerificationEngine by design (ADR-030 Rule 1) |

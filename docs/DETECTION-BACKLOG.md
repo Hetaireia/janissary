@@ -367,6 +367,24 @@ Refs: D-68; D-62; benchmark/real_apps/slices.json; src/janissary/engine/scanner.
 Minted 2026-12-04 from the same run. preflight() probes params[0] with the literal value "1" regardless of inject_in and returns a server error on any status >= 500; --baseline-value is read only later, in collect_baseline, and only when inject_in is path. On an endpoint whose not-found response is HTTP 500 (the Langflow profile_pictures route) the "1" probe 500s and the scan aborts with params_unbaselined before a single payload is sent. The baseline_value-ignore is specific to path mode; the 5xx preflight abort itself is mode-agnostic, but body mode carries no baseline_value, so the D-62 WordPress body arm is not confounded (gate-checked 2026-12-04). Fix candidate: preflight should use baseline_value in path mode. Small and self-contained; its own ADR, sequenced with the D-68 delivery work.
 Refs: D-69; D-62; src/janissary/engine/scanner.py
 
+### BL-50 -- Skipped vulnerable cases counted as FN with no completed-case view (D-70)
+
+Status: Done 2026-12-08 (minted 2026-12-10 from ADR-064 defect A; ADR-064). The scorer reports a per-case disposition and both a registered-case and a completed-case matrix (`005371d`); BENCHMARK.md states the 22 vulnerable and 22 safe DAST-applicable skips and how each matrix treats them (`9e5f51e`). Amendment 42: registered-case TP 1083 / FN 73, completed-case TP 1083 / FN 51. The completed-case F1 describes a smaller population, not a better detector.
+
+Refs: D-70; ADR-064; benchmark/track_a/score_dast_aware.py; tests/unit/test_score_dast_aware_disposition.py; BENCHMARK.md
+
+### BL-51 -- Path-traversal cases emitted as SSRF and counted FN without disclosure (D-71)
+
+Status: Disclosure done and misattribution removed 2026-12-08 (minted 2026-12-10 from ADR-064 defect B). The scorer's wrong-class cohort lists such cases (`005371d`). The SSRF response-oracle corrections (ADR-065, `0d34a80`; ADR-066, retroactive, `0f65c76` and `d8f6c87`) removed all 15 SSRF emissions in Amendment 42 (cohort 15 to 0). The 15 cases remain path-traversal false negatives; nothing is recovered and the denominator is unchanged.
+
+Refs: D-71; ADR-064; ADR-065; ADR-066; BENCHMARK.md; src/janissary/detection/ssrf_response_oracle.py
+
+### BL-52 -- CI headline gate scored a fixed historical run (D-72)
+
+Status: Done 2026-12-10 (minted 2026-12-10 from ADR-064 defect C). Benchmark Gate reads benchmark/track_a/current-headline.json and requires an exact match with the BENCHMARK.md headline marker (`9e5f51e`). The manifest still named Amendment 41 after Amendment 42 declared itself current; `5a90484` committed the Amendment 42 run files and moved the manifest and the marker, and Benchmark Gate then scored run 20261208T110516Z-janissary-r1 on a clean checkout (F1 0.967, FP 0). Residual: the gate compares the manifest with the marker, not with the newest amendment's own declaration, so the two can drift again if an amendment declares itself current without moving the marker.
+
+Refs: D-72; ADR-064; .github/workflows/benchmark-gate.yml; benchmark/track_a/current-headline.json; BENCHMARK.md
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.

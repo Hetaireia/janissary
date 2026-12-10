@@ -1,6 +1,6 @@
 # Path-traversal detection: measured results and residuals
 
-**Current measurement:** OWASP Benchmark Track A, Amendment 41, 2026-12-03.
+**Current measurement:** OWASP Benchmark Track A, Amendment 42, 2026-12-08: 72 of 133, the same as Amendment 41 (2026-12-03). The residual analysis below is drawn from the Amendment 41 run; in Amendment 42 the 15 cases with SSRF-class findings have none and remain false negatives (ADR-066).
 
 ## Current result
 

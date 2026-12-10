@@ -1,6 +1,6 @@
 # ADR-065 — Bounded HTML-entity normalisation for the SSRF response oracle
 
-**Status:** Accepted  
+**Status:** Accepted (2026-12-08); implemented in `0d34a80` (#39); measured in BENCHMARK.md Amendment 42 jointly with the corrections recorded in ADR-066  
 **Date:** 2026-12-08  
 **Related:** ADR-012 (SSRF response-body markers), ADR-057 (payload reflection stripping), ADR-064 (classifier corrections are separately governed), P1a MailHog marker correction
 
@@ -51,3 +51,4 @@ The change is expected to remove findings caused solely by nested-entity reflect
 - Independent repeat: `benchmark/track_c/runs/20261105T055315Z-crapi/003-ssrf.jsonl`
 - Both records have fingerprint `jfv1:4ed717e6028bad4d5e8a2dfaa5d180c2`, identical payloads, and byte-identical response bodies.
 - Amendment 41 source: `benchmark/track_a/runs/20261203T114155Z-janissary-r1/findings.jsonl`
+- Amendment 42 result: `benchmark/track_a/runs/20261208T110516Z-janissary-r1/findings.jsonl` (committed in `5a90484`): no `ssrf_response_oracle` finding; registered-case score unchanged. The run measures this ADR together with ADR-066 and does not separate their effects.

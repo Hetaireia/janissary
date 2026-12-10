@@ -1,8 +1,8 @@
 # ADR-064 — Execution accounting and CI headline coupling
 
-**Status:** Proposed
+**Status:** Accepted (2026-12-10). Implemented in `005371d` (scorer: dispositions, registered-case and completed-case matrices, wrong-class cohort), `9e5f51e` (manifest-driven CI headline gate, skip prose, `docs/pathtraver.md`) and `5a90484` (manifest moved to the declared current headline, Amendment 42). Open: decision 7, the repeatability campaign. Classifier changes made under defect B are outside this ADR (decision 8) and are recorded in ADR-065 and ADR-066.
 **Date:** 2026-12-07
-**Defects:** Three, to be minted: (A) skipped vulnerable cases enter the DAST-applicable confusion matrix as FN; (B) path-traversal cases emitted as SSRF are counted as FN without disclosure; (C) CI headline gate scores a fixed historical run, not the current headline
+**Defects:** D-70 / BL-50 (A), D-71 / BL-51 (B), D-72 / BL-52 (C), minted 2026-12-10, for: (A) skipped vulnerable cases enter the DAST-applicable confusion matrix as FN; (B) path-traversal cases emitted as SSRF are counted as FN without disclosure; (C) CI headline gate scores a fixed historical run, not the current headline
 **Related:** ADR-001 (benchmark methodology), ADR-036 (request-count provenance), ADR-053 (request-path integrity), ADR-054 (path-echo existence signal), ADR-056 (computed-pair proof), ADR-058 (template probe), BENCHMARK.md Amendments 38–41
 
 ## Context

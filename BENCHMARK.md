@@ -91,7 +91,7 @@
 > `benchmark/track_a/runs/20261112T180530Z-janissary-r1` (committed).
 >
 > **Gate status.** The pre-registration gate is `--min-f1 0.92`. The
-> current headline clears it (F1 0.967), as did Amendments 38 (0.959), 37 (0.959), 36 (0.959), 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
+> current headline clears it (F1 0.967), as did Amendments 41 (0.967), 40 (0.967), 39 (0.967), 38 (0.959), 37 (0.959), 36 (0.959), 35 (0.959), 34 (0.957), 33 (0.951), 32 (0.944),
 > 30 (0.938) and 29 (0.922). The v7.11.0
 > baseline (0.913) and the historical v7.3.0 baseline (0.903 mean, three
 > runs) did not; both versions required the recovery protocol to clear
@@ -121,7 +121,8 @@
 > **Path traversal:** recall 0.541 at the current headline (72 TP /
 > 61 FN / 133 total), up from 0.414 at Amendment 38, 0.331 at
 > Amendment 30 and 0.075 at Amendment 29; still the lowest-recall class. See `docs/pathtraver.md`
-> for the oracle-ceiling analysis.
+> for the measured result and the unresolved causal attribution of its
+> false negatives (ADR-064).
 
 ---
 
