@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
 import subprocess
 import sys
@@ -162,6 +163,15 @@ def _popen_with_retry(
     run (BenchmarkTest01512, 2026-11-17). Retry is bounded and specific to
     PermissionError; every other OSError propagates unchanged.
     """
+    # Force the child into UTF-8 mode and decode its streams as UTF-8 with
+    # a lossless fallback. Without this the child's stdout encoding follows
+    # the machine locale (cp1252 on a default Windows console), so a single
+    # non-ASCII byte -- janissary prints an em dash in its banner -- is read
+    # as an invalid UTF-8 start byte and the reader thread dies, dropping
+    # that case's entire output. -X utf8 on the parent does not propagate to
+    # the child; only the environment variable does. errors="replace" keeps
+    # one odd byte from ever voiding a case.
+    child_env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     last_exc: Exception | None = None
     for i in range(attempts):
         try:
@@ -171,6 +181,9 @@ def _popen_with_retry(
                 stdin=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=child_env,
                 creationflags=creationflags,
             )
         except PermissionError as exc:
@@ -213,7 +226,6 @@ def _run_subprocess_tree(
                 capture_output=True,
             )
         else:
-            import os
             import signal
 
             try:
