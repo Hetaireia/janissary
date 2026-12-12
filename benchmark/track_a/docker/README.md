@@ -40,6 +40,20 @@ a fresh base:
 4. Tomcat started on 0.0.0.0:8080
 5. 2740 servlets deployed (~3 minutes)
 
+## One container per run
+
+Servlets write into `/owasp/BenchmarkJava/testfiles/`, and those files
+survive `docker start`. A container that has already served a run is
+therefore a different target from a new one: BenchmarkTest00134 and
+BenchmarkTest00135 abort at preflight on a fresh target and are scanned
+on a reused one (BENCHMARK.md Amendment 45). Start every Track A run on
+a newly created container:
+
+    docker rm -f janissary-owasp
+    docker run -d --name janissary-owasp -p 8080:8080 janissary/owasp-benchmark:20cbf3d-ldapfix
+
+then wait for the checks below.
+
 ## Verification
 
     docker exec janissary-owasp bash -c "(exec 3<>/dev/tcp/localhost/10389) 2>/dev/null && echo OPEN 10389 || echo CLOSED 10389"
