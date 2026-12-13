@@ -385,6 +385,12 @@ Status: Done 2026-12-10 (minted 2026-12-10 from ADR-064 defect C). Benchmark Gat
 
 Refs: D-72; ADR-064; .github/workflows/benchmark-gate.yml; benchmark/track_a/current-headline.json; BENCHMARK.md
 
+### BL-53 -- Path mode leaves non-injected placeholders literal in multi-placeholder templates (D-73)
+
+Status: Done 2026-12-13 (minted 2026-12-13 from the ADR-069 implementation review). In `--inject-in path` mode the send path substituted only the injected parameter's placeholder, and construction validation (`scanner.py:1113`) required only that one placeholder be present, so a route with more than one placeholder -- the Langflow `/api/v1/files/profile_pictures/{folder_name}/{file_name}` -- emitted a literal `{file_name}` segment and never reached the vulnerable join; ADR-069's raw-separator payload could not be measured on it. Fixed by ADR-070: the path branch fills non-injected placeholders from the percent-encoded `--baseline-value`, and a multi-placeholder template with no baseline value is rejected at construction. Single-placeholder path scans are byte-for-byte unchanged. Unblocks the ADR-069 Langflow measurement. Adjacent to BL-49 (D-69), which shares the baseline-value path and the same multi-placeholder exposure in its preflight.
+
+Refs: D-73; ADR-070; ADR-069; src/janissary/engine/scanner.py; tests/unit/test_path_placeholder_fill.py; benchmark/real_apps/slices.json
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
