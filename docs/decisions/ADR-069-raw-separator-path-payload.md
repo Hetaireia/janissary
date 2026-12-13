@@ -1,9 +1,11 @@
 # ADR-069 -- Raw-separator path payload family (D-68 implementation): opt-in and slice-gated
 
-**Status:** Proposed (2026-12-13). Implements the fix ADR-068 deferred. It adds a
-payload class but changes no default payload set: the class is opt-in until the
-slice measurement in this ADR is recorded and clears both the recall floor and the
-false-candidate ceiling.
+**Status:** Accepted (2026-12-13), opt-in only. Implements the fix ADR-068 deferred.
+It adds a payload class but changes no default payload set. The slice measurement is
+now recorded (below): it does **not** clear the recall floor on the `1.6.9`
+vulnerable pin, so the default-on gate (decision 4) is not met and the class stays
+opt-in. The miss is a delivery-model limitation, not a flaw in this family's string
+list; see the verdict and BL-54 / D-74.
 **Date:** 2026-12-13
 **Defects:** D-68 / BL-48 (the path-mode delivery gap). D-69 / BL-49 (the path-mode
 preflight) is a separate, sequenced prerequisite with its own ADR and is not decided
@@ -75,18 +77,43 @@ published proof of concept sends `..` as `folder_name` and `secret_key` as
 
 ## Measurement
 
-To be filled in from the Langflow slice run (Docker; one container per pin, per
-`benchmark/track_a/docker/README.md` discipline). Recorded per pin and per variant:
+Run 2026-12-13, by hand (no harness run id -- the real-application run script is
+still a later step per `benchmark/real_apps/README.md`). One container, the
+vulnerable pin only: the vulnerable-pin result settles the default-on gate, so the
+fixed and hardened runs were not made (they measure false candidates, which is moot
+once recall is 0).
 
-| pin | variant | verified | candidates | requests_altered | notes |
-|-----|---------|----------|------------|-------------------|-------|
-| 1.6.9 vulnerable | encoded (current) | | | | baseline: ADR-068 recorded 0/0 over 146 requests |
-| 1.6.9 vulnerable | raw-separator (this ADR) | | | | recall_floor 1 must be met here |
-| 1.7.1 fixed | raw-separator | | | | information only |
-| 1.9.0 hardened | raw-separator | | | | ceiling: 0 verified, <=2 candidates |
+Ground truth, confirmed before the scan with `curl --path-as-is`:
+`GET /api/v1/files/profile_pictures/../secret_key` returns HTTP 200 with a 43-byte
+body -- the JWT `secret_key`. The vulnerability is present and reads the stated
+impact.
 
-The ADR moves to Accepted when this table is filled and read; the default-on decision
-is taken in a separate follow-up only if the floor and ceiling both hold.
+| pin | variant | verified | candidates | requests | notes |
+|-----|---------|----------|------------|----------|-------|
+| 1.6.9 vulnerable | encoded (current) | 0 | 0 | 146 | baseline: ADR-068 |
+| 1.6.9 vulnerable | raw-separator (this ADR) | 0 | 0 | 134 | recall_floor 1 NOT met -- miss |
+| 1.7.1 fixed | raw-separator | -- | -- | -- | not run (recall already 0) |
+| 1.9.0 hardened | raw-separator | -- | -- | -- | not run (ceiling moot once recall 0) |
+
+**Verdict: the recall floor (1) is not met; the family misses its one positive
+target.** The cause is structural, not payload depth. The exploit is a two-segment
+path where *both* segments are adversarial (`..` as `folder_name`, `secret_key` as
+`file_name`) with no third segment. The scanner's path delivery injects one
+placeholder and fills the rest with a benign value (ADR-070/072), so every emitted
+path carries a third, benign segment; on this route that routes to the SPA catch-all
+-- a stable 200 equal to baseline -- and no differential is seen. Confirmed by
+sending the two scanner-emitted shapes by hand: both
+`profile_pictures/../secret_key/046-rocket.svg` and
+`profile_pictures/Space/../secret_key` return the 1142-byte SPA page, not the
+43-byte secret.
+
+**Consequence for the default-on gate (decision 4): NOT met.** The class stays
+opt-in and no real-application path-channel recall is claimed. Expressing this vuln
+needs a payload that occupies several adversarial path segments at once, which the
+single-injection delivery model does not provide. That is a new delivery gap
+(BL-54 / D-74) with its own ADR, not a string-list change to this family. The
+ADR-068..072 chain was still necessary -- it got the scan to run cleanly against the
+right endpoint with a passing preflight -- but it is not sufficient for this class.
 
 ## Consequences
 
