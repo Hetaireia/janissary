@@ -47,3 +47,43 @@ The null-byte and extension-trim tricks (legacy, closed with BL-3); log and proc
 ## Refs
 
 D-63; BL-43; BL-6; D-29; D-62; src/janissary/detection/lfi_php_source.py; benchmark/real_apps/slices.json
+
+## 2026-12-13 addendum
+
+Run: Shield 18.5.9, CVE-2023-6989. Evidence: `shield-18.5.9-vuln.json`,
+the live probe, plugin archive inspection, and the recorded arms.
+
+**The zero is under-coverage, not absence.** The export records `findings 0`
+with `armed=false / unarmed_no_html_samples` and `stable_body=false`. Neither
+oracle fired, so the run never reached a state in which a finding could be
+recorded.
+
+**Cause: non-deterministic envelope.** The route returns a JSON envelope
+carrying a fresh `unique_render_id` and `nonce_field` per response. Body
+comparison is therefore unstable across requests and the stable-body check
+cannot pass.
+
+**Wrong success condition.** The oracle was written against `render_template`,
+which only echoes the request input. The value identified as reflecting
+renderer output is `render_output/html`. Any oracle change must target that
+field and compare it after handling the volatile envelope.
+
+**Fixture qualification.** The 18.5.9 archive inspection found the native
+`templates/twig` tree and no `templates/php` tree. The corrected fixture
+mounts an empty stub only at `templates/php`, leaving the native Twig tree
+intact. The earlier Twig-overlay configuration masked that native tree and
+must not be used as evidence of stock loader behaviour. The recorded loader
+errors do not demonstrate PHP source disclosure, successful PHP inclusion,
+or reachability of the PHP-engine branch.
+
+**Falsifier.** An envelope-stripped oracle returning `armed=true` against this
+version would refute the coverage claim. Until that exists the run is a lower
+bound only.
+
+**Scope.** Oracle work may strip the volatile envelope fields and compare
+`render_output/html`, but it must remain a separately measured change and be
+corpus-gated per the `recall_floor` field on the
+`wordpress-shield-security-lfi` entry in `benchmark/real_apps/slices.json`.
+The PHP source proof remains unwired. The slice has not passed its recall floor
+or false-candidate ceiling. No oracle change or proof wiring is authorised by
+this addendum.

@@ -41,3 +41,40 @@ This raises one question the Langflow run cannot answer by itself: is the gap sp
 - `src/janissary/engine/scanner.py`
 - `docs/decisions/ADR-063-real-apps-path-traversal-recall.md`
 - `docs/DETECTION-BACKLOG.md`
+
+## 2026-12-13 addendum
+
+Run: Shield 18.5.9, CVE-2023-6989. Evidence: `shield-18.5.9-vuln.json`,
+the live probe, the plugin archive inspection, and the recorded arms.
+
+**Delivery channel confirmed; scope limited to reachability.** The render action
+dispatches unauthenticated and without a nonce. The source read gives
+`AuthNotRequired` and `NonceVerifyNotRequired` on the action, and the live probe
+sent `exnonce=1` against `action_slug generic_render` and received a 200 JSON
+envelope carrying `running_version 18.5.9` and `is_premium false`. The request
+therefore reaches the renderer with neither session nor nonce. Reachability is
+not execution: nothing in this addendum establishes that a shaped payload is
+included or run.
+
+**Correction: the loader error is not proof of traversal or PHP disclosure.**
+The plugin archive inspection found the native `templates/twig` tree and no
+`templates/php` tree in the 18.5.9 ZIP. The recorded loader error names the
+Twig template directory. The forced `.twig` suffix is consistent with lookup
+through the Twig loader; it does not establish that traversal reached a PHP
+file or that PHP source was included.
+
+**Fixture conditions must remain distinct.** The corrected fixture mounts an
+empty repository stub at the plugin's `templates/php` path. It leaves the
+plugin's native `templates/twig` tree intact. This is a PHP-root-stubbed
+condition, not a stock ZIP-only condition. The earlier staged Twig-overlay
+configuration mounted an empty host directory over `templates/twig`, masking
+the templates supplied by the plugin archive. Results from that altered
+condition cannot be treated as representative of the stock plugin's Twig
+loader behaviour.
+
+**Consequence for the PHP branch.** `render_action_template` and the forced
+`.twig` suffix do not establish that the PHP-engine branch is reachable from
+this dispatch point. Whether a request can select that branch, and what path
+shape it would require, remains open. No PHP source disclosure or successful
+local-file inclusion has been demonstrated by these results. The oracle and
+measurement questions remain scoped in ADR-059.
