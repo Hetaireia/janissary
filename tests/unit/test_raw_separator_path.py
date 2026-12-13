@@ -59,3 +59,30 @@ def test_normal_payload_still_fully_encoded():
     s = _scanner(raw_separator_path=True)
     out = s._encode_path_value("../../../etc/passwd")  # a DEFAULT value, not raw
     assert "/" not in out and "%2F" in out.upper()
+
+
+def test_cli_flag_defaults_false():
+    from janissary.cli import build_parser
+
+    args = build_parser().parse_args(
+        ["scan", "-u", "http://t/{p}", "-p", "p", "--inject-in", "path"]
+    )
+    assert args.raw_separator_path is False
+
+
+def test_cli_flag_sets_true():
+    from janissary.cli import build_parser
+
+    args = build_parser().parse_args(
+        [
+            "scan",
+            "-u",
+            "http://t/{p}",
+            "-p",
+            "p",
+            "--inject-in",
+            "path",
+            "--raw-separator-path",
+        ]
+    )
+    assert args.raw_separator_path is True
