@@ -1,0 +1,119 @@
+# ADR-069 -- Raw-separator path payload family (D-68 implementation): opt-in and slice-gated
+
+**Status:** Proposed (2026-12-13). Implements the fix ADR-068 deferred. It adds a
+payload class but changes no default payload set: the class is opt-in until the
+slice measurement in this ADR is recorded and clears both the recall floor and the
+false-candidate ceiling.
+**Date:** 2026-12-13
+**Defects:** D-68 / BL-48 (the path-mode delivery gap). D-69 / BL-49 (the path-mode
+preflight) is a separate, sequenced prerequisite with its own ADR and is not decided
+here.
+**Related:** ADR-068 (the decision of record this implements), ADR-063 (real-application
+path-traversal recall slices), `benchmark/real_apps/slices.json` (the
+`langflow-profile-picture` entry), `src/janissary/engine/scanner.py`, the queue and
+engine-boundary rules in WORKFLOW.md, `docs/DETECTION-BACKLOG.md`
+
+## Context
+
+ADR-068 characterised D-68: in `--inject-in path` mode the scanner encodes the
+payload with `_quote(value, safe="")` (`scanner.py:1358`), so every separator becomes
+`%2F`. Starlette -- the framework under Langflow -- decodes `%2F` and removes dot
+segments before routing, so `../` collapses and the request falls through to the
+single-page-application catch-all. No traversal reaches the vulnerable join. A manual
+request carrying a raw literal `..` segment read the JWT `secret_key` with HTTP 200;
+the payload set emits no such vector.
+
+ADR-068 decided the fix is a new raw-separator payload class, added *alongside* the
+encoded variant (not a replacement, because percent-encoding is correct for a
+framework that does not decode `%2F`), gated behind a corpus slice and a per-family
+recall floor, and deferred to this ADR "which carries the slice measurement and the
+precision gate." The corpus gate is the Langflow slice in `slices.json`:
+
+- vulnerable pin `langflowai/langflow:1.6.9` -- `recall_floor` 1 (one verified finding);
+- fixed pin `1.7.1` -- recorded as information only;
+- hardened pin `1.9.0` -- `false_candidate_ceiling` `{verified_on_fixed: 0, candidates_on_fixed: 2}`, the negative control for the precision gate (1.7.1 rejects `..` by a string-prefix compare, which may leave a real residual, so it is not a fair ceiling; 1.9.0 uses `Path.is_relative_to`).
+
+The route is `GET /api/v1/files/profile_pictures/{folder_name}/{file_name}`; the
+published proof of concept sends `..` as `folder_name` and `secret_key` as
+`file_name` as a raw path (`curl --path-as-is`).
+
+## Decision
+
+1. **New opt-in payload class `RAW_SEPARATOR_PATH_PAYLOADS`.** It is not added to
+   `DEFAULT_PAYLOADS`. It is appended to `self._payloads` only when an explicit opt-in
+   flag is set *and* `inject_in == "path"`, mirroring the existing opt-in `extend`
+   pattern (the `ssrf_redirector` block at `scanner.py:1145`). The flag is off by
+   default and surfaced on the CLI (e.g. `--raw-separator-path`).
+
+2. **Path-mode send preserves separators for this class only.** The names in the class
+   are held in a module-level set; in the `inject_in == "path"` branch
+   (`scanner.py:1356`) a payload in that set is quoted with `safe="/"` so its `/`
+   separators survive to a `%2F`-decoding framework, while every other payload keeps
+   `_quote(value, safe="")` unchanged. The encoded variant is untouched; the raw family
+   is strictly additional.
+
+3. **Family and targets.** The class carries raw-separator traversal targets (family
+   `traversal`): the Langflow two-segment shape plus the standard `../../../etc/passwd`
+   style targets in raw form. Exact payload strings are an implementation detail fixed
+   by the TDD build and confirmed by the measurement below; the ADR fixes the class, the
+   gate and the delivery, not the string list.
+
+4. **Default-on gate.** The class may be promoted into `DEFAULT_PAYLOADS` only after the
+   measurement recorded in this ADR shows, with the opt-in flag on: (a) at least one
+   verified finding on the `1.6.9` vulnerable pin (meets `recall_floor` 1), and (b) the
+   `1.9.0` hardened pin holding the ceiling (0 verified, no more than 2 candidates).
+   Until both are recorded here the class stays opt-in, and no real-application
+   path-channel recall is claimed. Promotion to default-on is a separate change that
+   cites this ADR.
+
+5. **D-69 prerequisite.** The path-mode preflight probes with a hardcoded `1` and
+   aborts on a 5xx, ignoring `--baseline-value` (D-69 / BL-49). On the Langflow route
+   that can abort the scan before any payload is sent, which would make the slice
+   unmeasurable. D-69 is sequenced before (or with) the measurement and gets its own
+   ADR; this ADR does not fix it, but the measurement cannot be recorded until it is
+   handled.
+
+## Measurement
+
+To be filled in from the Langflow slice run (Docker; one container per pin, per
+`benchmark/track_a/docker/README.md` discipline). Recorded per pin and per variant:
+
+| pin | variant | verified | candidates | requests_altered | notes |
+|-----|---------|----------|------------|-------------------|-------|
+| 1.6.9 vulnerable | encoded (current) | | | | baseline: ADR-068 recorded 0/0 over 146 requests |
+| 1.6.9 vulnerable | raw-separator (this ADR) | | | | recall_floor 1 must be met here |
+| 1.7.1 fixed | raw-separator | | | | information only |
+| 1.9.0 hardened | raw-separator | | | | ceiling: 0 verified, <=2 candidates |
+
+The ADR moves to Accepted when this table is filled and read; the default-on decision
+is taken in a separate follow-up only if the floor and ceiling both hold.
+
+## Consequences
+
+- D-68 gets an implementation of record, opt-in and measured rather than shipped blind.
+- No change to `DEFAULT_PAYLOADS`, no finding or score change on any existing target,
+  until the gate in decision 4 is cleared by a separate, ADR-citing change.
+- Precision on frameworks that do *not* decode `%2F` is protected: the encoded variant
+  is unchanged and the raw family is opt-in and path-only.
+- The path-versus-body generality question stays open per ADR-068; this ADR is a
+  path-channel implementation only.
+
+## Alternatives considered
+
+- **Extend the payload tuple with an encoding-mode field** (option A in the design
+  conversation). Rejected: the `(name, value, family, severity)` 4-tuple is unpacked in
+  many places, a wide ripple for no behavioural gain over an opt-in family.
+- **A per-request `path_encode_mode` side-channel** (option C). Rejected: more moving
+  parts than an opt-in family, no gain here.
+- **Stop percent-encoding path payloads / ship the raw payload default-on now.**
+  Rejected per ADR-068: correct only for `%2F`-decoding frameworks, and a new payload
+  class with no slice and no recall floor is exactly what the queue and engine-boundary
+  rules hold back.
+
+## Refs
+
+- D-68; BL-48; D-69; BL-49; D-62
+- ADR-068; ADR-063; ADR-059
+- `benchmark/real_apps/slices.json`
+- `src/janissary/engine/scanner.py`
+- `docs/DETECTION-BACKLOG.md`
