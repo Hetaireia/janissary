@@ -246,6 +246,23 @@ DEFAULT_PAYLOADS: list[tuple[str, str, str, str]] = [
 ]
 
 
+# D-68 (ADR-069): raw-separator path payload family. Opt-in and path-only.
+# Separators here are NOT percent-encoded on the wire (see _encode_path_value),
+# so `../` survives to a framework that decodes %2F and strips dot segments
+# before routing (e.g. Starlette under Langflow), which the encoded variant
+# cannot reach. NOT part of DEFAULT_PAYLOADS: enabled only when
+# raw_separator_path is set AND inject_in == "path". Every value here must be
+# disjoint from DEFAULT_PAYLOADS values, because path encoding keys on value
+# (test_raw_values_disjoint_from_defaults enforces it).
+RAW_SEPARATOR_PATH_PAYLOADS: list[tuple[str, str, str, str]] = [
+    ("traversal_raw_secret_key", "../secret_key", "traversal", "critical"),
+    ("traversal_raw_passwd", "../../etc/passwd", "traversal", "critical"),
+    ("traversal_raw_passwd_deep", "../../../../etc/passwd", "traversal", "critical"),
+]
+RAW_SEPARATOR_PATH_NAMES: set[str] = {p[0] for p in RAW_SEPARATOR_PATH_PAYLOADS}
+RAW_SEPARATOR_PATH_VALUES: set[str] = {p[1] for p in RAW_SEPARATOR_PATH_PAYLOADS}
+
+
 # Response-body markers for SSRF payloads that expect content in the
 # target's response (not OOB via collaborator). Keyed by payload name;
 # value is a list of substrings where any single match triggers emission.
@@ -992,6 +1009,7 @@ class Scanner:
         auth_sessions: list | None = None,
         record_case_dir: Path | None = None,
         seed: int | None = None,
+        raw_separator_path: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1106,6 +1124,7 @@ class Scanner:
         # a run can record them and a seed can fix them (src/janissary/engine/
         # scan_random.py). With no seed the draws are the secrets draws as before.
         self.seed = seed
+        self.raw_separator_path = raw_separator_path
         self._rand = ScanRandom(seed)
         self._traversal_nonce = self._rand.token_hex("traversal_nonce", 6)
         # ADR-052 (D-51): the public asset of the scan, fetched once on first use.
@@ -1164,6 +1183,9 @@ class Scanner:
                     ),
                 ]
             )
+        # D-68 (ADR-069): opt-in raw-separator path family, path mode only.
+        if self.raw_separator_path and self.inject_in == "path":
+            self._payloads.extend(RAW_SEPARATOR_PATH_PAYLOADS)
         if self.inject_in == "json-body":
             # json-body: filter to categories declared in the template's
             # _categories field. Default ["ssrf"] preserves backward
@@ -1322,6 +1344,22 @@ class Scanner:
         with contextlib.suppress(Exception):
             log.observe(url, target, method=verb)
 
+    def _encode_path_value(self, value: str) -> str:
+        """Percent-encode a path-segment payload value.
+
+        D-68 (ADR-069): a raw-separator payload keeps its `/` separators
+        (safe="/") so `../` survives a framework that decodes %2F before
+        routing; every other value is fully encoded (safe="") as before.
+        Keyed on value, not name, because the send path carries no payload
+        name; the raw values are disjoint from DEFAULT_PAYLOADS values
+        (test_raw_values_disjoint_from_defaults), and the family is only in
+        self._payloads when opted in, so this never fires with the flag off.
+        """
+        from urllib.parse import quote as _quote
+
+        safe = "/" if value in RAW_SEPARATOR_PATH_VALUES else ""
+        return _quote(value, safe=safe)
+
     def _request(
         self, url: str, param: str, value: str, allow_redirects: bool = False
     ) -> requests.Response | None:
@@ -1354,9 +1392,7 @@ class Scanner:
             return self._send(self.target, verb="POST", json=body, **common)
 
         if self.inject_in == "path":
-            from urllib.parse import quote as _quote
-
-            path_url = url.replace(f"{{{param}}}", _quote(value, safe=""))
+            path_url = url.replace(f"{{{param}}}", self._encode_path_value(value))
             return self._send(path_url, **common)
 
         if self.inject_in == "body":
