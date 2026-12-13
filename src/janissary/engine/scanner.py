@@ -1383,7 +1383,9 @@ class Scanner:
         single-placeholder template leaves nothing to fill and is unchanged.
         """
         out = url.replace(f"{{{param}}}", self._encode_path_value(value))
-        if "{" in out:
+        # ADR-071: fill only from a set baseline value; with none, a leftover
+        # placeholder stays literal rather than becoming an empty segment.
+        if "{" in out and self.baseline_value:
             from urllib.parse import quote as _quote
 
             filler = _quote(self.baseline_value, safe="")
@@ -1734,8 +1736,16 @@ class Scanner:
         are not rejected before scanning begins.
         """
         param = self.params[0] if self.params else "q"
+        # D-69 (ADR-071): in path mode probe with the operator's known-good
+        # value, as collect_baseline does; "1" can 5xx on a route whose
+        # not-found answer is a server error. The 5xx abort itself stays.
+        value = (
+            self.baseline_value
+            if self.inject_in == "path" and self.baseline_value
+            else "1"
+        )
         try:
-            r = self._request(self.target, param, "1", allow_redirects=True)
+            r = self._request(self.target, param, value, allow_redirects=True)
         except requests.RequestException as e:
             return False, f"request error: {e}", False
         if r is None:
