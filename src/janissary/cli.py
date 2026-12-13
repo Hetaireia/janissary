@@ -447,6 +447,7 @@ def _build_scanner(
         detect_waf=not args.no_waf,
         session=session,
         inject_in=inject_in,
+        raw_separator_path=getattr(args, "raw_separator_path", False),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2344,6 +2345,16 @@ def build_parser() -> argparse.ArgumentParser:
         default="auto",
         help="where to place the payload "
         "(default: auto = query for GET, body for POST). For 'path', also pass --baseline-value with a known-good value; URL templates like /users/v1/{username} are substituted per request.",
+    )
+    scan.add_argument(
+        "--raw-separator-path",
+        action="store_true",
+        help=(
+            "opt-in (ADR-069, D-68): also emit raw-separator path-traversal "
+            "payloads whose '/' separators are not percent-encoded, for "
+            "frameworks that decode %%2F before routing. Path mode only; off "
+            "by default."
+        ),
     )
     scan.add_argument(
         "--openapi",
