@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import re
 import sys
 import time
 from dataclasses import dataclass, field
@@ -1109,10 +1110,20 @@ class Scanner:
             raise ValueError("inject_in='json-body' requires json_template")
         if self.inject_in == "multipart-upload" and not self.upload_field:
             raise ValueError("inject_in='multipart-upload' requires upload_field")
-        if self.inject_in == "path":  # noqa: SIM102
+        if self.inject_in == "path":
             if not any(f"{{{p}}}" in self.target for p in self.params):
                 raise ValueError(
                     "inject_in='path' requires a {param} placeholder in URL"
+                )
+            # D-73 (ADR-070): a multi-placeholder template fills its
+            # non-injected segments from the baseline value, so one is required.
+            if (
+                len(set(re.findall(r"\{([^{}]+)\}", self.target))) > 1
+                and not self.baseline_value
+            ):
+                raise ValueError(
+                    "inject_in='path' with multiple placeholders requires "
+                    "--baseline-value to fill the non-injected segments"
                 )
 
         cfg = pacer_config or PacerConfig(base_delay=delay)
@@ -1360,6 +1371,25 @@ class Scanner:
         safe = "/" if value in RAW_SEPARATOR_PATH_VALUES else ""
         return _quote(value, safe=safe)
 
+    def _build_path_url(self, url: str, param: str, value: str) -> str:
+        """Substitute the injected placeholder, then fill the rest (D-73, ADR-070).
+
+        The injected ``{param}`` takes the payload value, raw-separator-aware
+        via ``_encode_path_value``. Any remaining ``{placeholder}`` is a
+        non-injected path segment, filled with the percent-encoded baseline
+        value so a multi-placeholder route emits a well-formed request instead
+        of a literal ``{token}``. Construction validation guarantees
+        ``baseline_value`` is set whenever a fill can be needed; a
+        single-placeholder template leaves nothing to fill and is unchanged.
+        """
+        out = url.replace(f"{{{param}}}", self._encode_path_value(value))
+        if "{" in out:
+            from urllib.parse import quote as _quote
+
+            filler = _quote(self.baseline_value, safe="")
+            out = re.sub(r"\{[^{}]+\}", lambda _m: filler, out)
+        return out
+
     def _request(
         self, url: str, param: str, value: str, allow_redirects: bool = False
     ) -> requests.Response | None:
@@ -1392,7 +1422,7 @@ class Scanner:
             return self._send(self.target, verb="POST", json=body, **common)
 
         if self.inject_in == "path":
-            path_url = url.replace(f"{{{param}}}", self._encode_path_value(value))
+            path_url = self._build_path_url(url, param, value)
             return self._send(path_url, **common)
 
         if self.inject_in == "body":
