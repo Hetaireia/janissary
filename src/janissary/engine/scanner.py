@@ -1004,6 +1004,7 @@ class Scanner:
         upload_required_fields: list | None = None,
         upload_field_examples: dict | None = None,
         baseline_value: str = "",
+        path_fill: dict[str, str] | None = None,
         normalizer: BaselineNormalizer | None = None,
         collect_observations: bool = False,
         verbose: bool = False,
@@ -1053,6 +1054,8 @@ class Scanner:
         self.upload_field_examples = dict(upload_field_examples or {})
         self.normalizer = normalizer if normalizer is not None else HTTPNormalizer()
         self.baseline_value = baseline_value
+        # D-73 approach B (ADR-072): per-placeholder benign path values.
+        self.path_fill = path_fill or {}
         self._ssrf_poll_delays: list[float] = [2.0, 3.0, 5.0]
         self._consecutive_401s: int = 0
         self._ua = DEFAULT_USER_AGENT
@@ -1115,16 +1118,19 @@ class Scanner:
                 raise ValueError(
                     "inject_in='path' requires a {param} placeholder in URL"
                 )
-            # D-73 (ADR-070): a multi-placeholder template fills its
-            # non-injected segments from the baseline value, so one is required.
-            if (
-                len(set(re.findall(r"\{([^{}]+)\}", self.target))) > 1
-                and not self.baseline_value
-            ):
-                raise ValueError(
-                    "inject_in='path' with multiple placeholders requires "
-                    "--baseline-value to fill the non-injected segments"
-                )
+            # D-73 (ADR-070/072): a multi-placeholder template fills its
+            # non-injected segments, so each placeholder needs a benign value
+            # from --path-fill or --baseline-value.
+            placeholders = set(re.findall(r"\{([^{}]+)\}", self.target))
+            if len(placeholders) > 1:
+                missing = sorted(n for n in placeholders if not self._path_benign(n))
+                if missing:
+                    raise ValueError(
+                        "inject_in='path' with multiple placeholders needs a "
+                        "benign value for each; missing: "
+                        + ", ".join(missing)
+                        + " (set --baseline-value or --path-fill NAME=VAL)"
+                    )
 
         cfg = pacer_config or PacerConfig(base_delay=delay)
         if cfg.min_delay < delay:
@@ -1371,6 +1377,14 @@ class Scanner:
         safe = "/" if value in RAW_SEPARATOR_PATH_VALUES else ""
         return _quote(value, safe=safe)
 
+    def _path_benign(self, name: str) -> str:
+        """Benign value for a path placeholder (ADR-072).
+
+        The per-placeholder --path-fill map takes precedence, then the single
+        --baseline-value, else "" (meaning no value is available).
+        """
+        return self.path_fill.get(name) or self.baseline_value
+
     def _build_path_url(self, url: str, param: str, value: str) -> str:
         """Substitute the injected placeholder, then fill the rest (D-73, ADR-070).
 
@@ -1383,13 +1397,16 @@ class Scanner:
         single-placeholder template leaves nothing to fill and is unchanged.
         """
         out = url.replace(f"{{{param}}}", self._encode_path_value(value))
-        # ADR-071: fill only from a set baseline value; with none, a leftover
-        # placeholder stays literal rather than becoming an empty segment.
-        if "{" in out and self.baseline_value:
+        # ADR-072: fill each remaining placeholder from its benign value; with
+        # none (ADR-071) the placeholder stays literal, not an empty segment.
+        if "{" in out:
             from urllib.parse import quote as _quote
 
-            filler = _quote(self.baseline_value, safe="")
-            out = re.sub(r"\{[^{}]+\}", lambda _m: filler, out)
+            def _fill(m: re.Match) -> str:
+                benign = self._path_benign(m.group(1))
+                return _quote(benign, safe="") if benign else m.group(0)
+
+            out = re.sub(r"\{([^{}]+)\}", _fill, out)
         return out
 
     def _request(
@@ -1736,14 +1753,12 @@ class Scanner:
         are not rejected before scanning begins.
         """
         param = self.params[0] if self.params else "q"
-        # D-69 (ADR-071): in path mode probe with the operator's known-good
-        # value, as collect_baseline does; "1" can 5xx on a route whose
-        # not-found answer is a server error. The 5xx abort itself stays.
-        value = (
-            self.baseline_value
-            if self.inject_in == "path" and self.baseline_value
-            else "1"
-        )
+        # D-69 (ADR-071/072): in path mode probe with the operator's known-good
+        # value (per-placeholder map or baseline), as collect_baseline does;
+        # "1" can 5xx on a route whose not-found answer is a server error. The
+        # 5xx abort itself stays.
+        benign = self._path_benign(param) if self.inject_in == "path" else ""
+        value = benign or "1"
         try:
             r = self._request(self.target, param, value, allow_redirects=True)
         except requests.RequestException as e:
@@ -1796,8 +1811,9 @@ class Scanner:
         """
         baseline = Baseline()
         parsed = urlparse(self.target)
-        if self.inject_in == "path" and self.baseline_value:
-            value = self.baseline_value
+        benign = self._path_benign(param) if self.inject_in == "path" else ""
+        if benign:
+            value = benign
         else:
             existing = parse_qs(parsed.query, keep_blank_values=True).get(param)
             value = existing[0] if existing else "1"

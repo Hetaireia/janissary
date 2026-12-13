@@ -402,6 +402,14 @@ def _ssrf_headers_enabled(requested: bool | None, has_collaborator: bool) -> boo
     return requested and has_collaborator
 
 
+def _path_fill_kv(s: str) -> tuple[str, str]:
+    """Parse one --path-fill NAME=VAL entry (ADR-072)."""
+    name, sep, val = s.partition("=")
+    if not sep or not name:
+        raise argparse.ArgumentTypeError(f"--path-fill expects NAME=VAL, got {s!r}")
+    return name, val
+
+
 def _build_scanner(
     args: argparse.Namespace,
     *,
@@ -467,6 +475,7 @@ def _build_scanner(
         upload_required_fields=upload_required_fields,
         upload_field_examples=upload_field_examples,
         baseline_value=args.baseline_value or "",
+        path_fill=dict(getattr(args, "path_fill", None) or []),
         collect_observations=getattr(args, "heuristic", False)
         or getattr(args, "idor", False),
         verbose=getattr(args, "verbose", False),
@@ -2514,6 +2523,20 @@ def build_parser() -> argparse.ArgumentParser:
         default="",
         metavar="VAL",
         help="Known-good value for --inject-in path baseline. URL templates like /users/v1/{username} substitute this value as the baseline request, then fuzz the segment.",
+    )
+    scan.add_argument(
+        "--path-fill",
+        action="append",
+        type=_path_fill_kv,
+        default=None,
+        metavar="NAME=VAL",
+        help=(
+            "Per-placeholder known-good value for --inject-in path (ADR-072). "
+            "Repeatable, e.g. --path-fill folder_name=Space --path-fill "
+            "file_name=046-rocket.svg. Takes precedence over --baseline-value "
+            "for the named placeholder; needed when a route's segments require "
+            "distinct valid values."
+        ),
     )
     scan.add_argument(
         "--record-case-dir",
