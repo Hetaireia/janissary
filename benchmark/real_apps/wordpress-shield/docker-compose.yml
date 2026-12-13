@@ -29,7 +29,7 @@ services:
       WORDPRESS_DB_NAME: wordpress
     volumes:
       - wpdata:/var/www/html
-      - ./shield-stub/templates-php:/var/www/html/wp-content/plugins/wp-simple-firewall/templates/php
+      - ./shield-stub/templates-twig:/var/www/html/wp-content/plugins/wp-simple-firewall/templates/twig
 
   wpcli:
     image: wordpress:cli-php8.2@sha256:0bb59d89320441c8bd632c85e692ef6e2a8e6f21221bbeb3ac9233c75c86da0f

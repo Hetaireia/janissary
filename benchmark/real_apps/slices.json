@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "defined": "2026-12-03",
-  "status": "defined, not run: no image has been pulled, no scan has been made",
-  "revised": "2026-12-04, from a second reading of the advisories and the public detection template; nothing was run",
+  "status": "defined, not run to completion: no other image has been pulled, no other scan has been made; the Shield 18.5.9 arm was run once on 2026-12-13 and returned unarmed",
+  "revised": "2026-12-04, from a second reading of the advisories and the public detection template; nothing was run; 2026-12-13, after the Shield 18.5.9 run: entry note corrected (nonce check read and accepted live, correct oracle target identified as render_output/html (not implemented), loader suffix and base dir recorded), open point partly resolved, status narrowed",
   "rules": [
     "A target enters the slice only with an advisory read from a primary or database page, an affected range, a fixed version and an entry point the scanner can reach with a request value.",
     "Each target has a vulnerable pin (the positive) and a fixed pin (the negative). The floor and the ceiling below were written before any run and are not relaxed after one.",
@@ -67,11 +67,13 @@
         "method": "POST",
         "path": "/wp-admin/admin-ajax.php",
         "position": "form body parameter render_action_template",
-        "note": "the public detection template sends the form fields action=shield_action, ex=generic_render and exnonce (a fixed value in that template; whether the plugin checks it was not read) together with render_action_template=../../icwp-wpsf.php, the plugin main file. A hit is a 200 JSON reply that names dashboard_shield, shield_action and search_shield. The vendor write-up says the plugin joins the template path and includes it after checking that it is an existing file, so a php://filter wrapper would probably fail that check"
+        "template_base_dir": "templates/twig",
+        "template_suffix_forced": ".twig",
+        "note": "The public detection template sends action=shield_action, ex=generic_render and exnonce together with render_action_template=../../icwp-wpsf.php. The action is registered AuthNotRequired and NonceVerifyNotRequired, and exnonce=1 is accepted live (18.5.9 run, 2026-12-13). The plugin archive contains templates/twig and no templates/php root. The loader appends .twig; the observed loader error does not prove traversal or PHP inclusion. The corrected fixture supplies an empty templates/php stub and leaves native Twig templates intact. The former Twig-overlay mount masked the native Twig tree and is not representative of the stock plugin. A hit oracle must compare render_output/html, not render_template, after accounting for volatile unique_render_id and nonce_field values. The vendor write-up describes an existing-file check before inclusion; whether a PHP source proof can pass that check remains unmeasured."
       },
       "vulnerable": {"version": "18.5.9", "image": "build: wordpress + wp-simple-firewall 18.5.9", "image_verified": false},
       "fixed": {"version": "18.5.10", "image": "build: wordpress + wp-simple-firewall 18.5.10", "image_verified": false},
-      "scanner_mode": "--method POST --inject-in body --params render_action_template; the body mode posts only the named field, so the fixed fields (action, ex, exnonce) travel in the target URL query string, which works only if the plugin reads them from there (unread). This is the PHP slice that ADR-059 waits for",
+      "scanner_mode": "--method POST --inject-in body --params render_action_template; the body mode posts only the named field, while action, ex and exnonce travel in the target URL query string. Live evidence confirms the action and nonce-free dispatch are accepted. The 18.5.9 run remains unarmed and does not establish PHP source disclosure. This is the PHP slice that ADR-059 waits for.",
       "positive_cases": 1,
       "recall_floor": 1,
       "false_candidate_ceiling": {"verified_on_fixed": 0, "candidates_on_fixed": 2},
@@ -80,7 +82,11 @@
         "the plugin archive for 18.5.9 must be fetched from the wordpress.org plugin archive; the script that builds the image must record its SHA-256",
         "the CVSS (9.8) and the parameter name come from the vendor blog and the Wordfence database; the NVD entry was not read",
         "the plugin archive for 18.5.10 is fetched the same way and its SHA-256 recorded; neither archive URL was fetched in this reading",
-        "ADR-059 (the php://filter source proof) waits on this slice, but the sink checks that the named file exists before including it, so the proof may not be measurable here; the first run decides and the result goes into ADR-059"
+        "PARTLY RESOLVED 2026-12-13: the 18.5.9 run returned 0 findings unarmed (unarmed_no_html_samples, stable_body=false), because the oracle was aimed at render_template and the reply envelope is non-deterministic. The correct oracle target was identified as render_output/html; envelope stripping and oracle implementation remain outstanding, as recorded in ADR-059. Whether the sink's existence check makes the proof measurable here at all is still open",
+        "RESOLVED 2026-12-13: archive inspection found the native templates/twig tree and no templates/php root in Shield 18.5.9; the corrected fixture mounts an empty templates/php stub without overlaying the native Twig templates.",
+        "RESOLVED 2026-12-13: the former templates/twig bind mount masked the plugin archive's native Twig templates; results from that altered fixture are not treated as stock-plugin loader evidence.",
+        "OPEN: the current evidence does not demonstrate that the PHP-engine branch is reachable from generic_render, that a PHP file is included, or that the php://filter source proof can pass the sink's existence check.",
+        "OPEN: the envelope-stripped render_output/html oracle has not yet been shown armed on the vulnerable pin; neither the recall_floor nor false_candidate_ceiling has passed."
       ]
     }
   ],
