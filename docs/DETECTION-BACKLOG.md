@@ -398,6 +398,12 @@ Status: Done 2026-12-14 by ADR-073 (opt-in `--consume-trailing-path-placeholders
 
 Refs: D-74; ADR-073; ADR-069; ADR-070; ADR-072; D-62; src/janissary/engine/scanner.py; src/janissary/cli.py; tests/unit/test_path_suffix_consume.py; benchmark/real_apps/slices.json
 
+### BL-55 -- No path-traversal oracle recognises a private-file read (D-75)
+
+Status: Minted 2026-12-14 from the ADR-069 Langflow remeasurement after D-74. The delivery chain D-68..D-74 is now complete: the scanner emits the exploit URL GET /api/v1/files/profile_pictures/../secret_key and the response carries the 43-byte JWT secret_key. The scan still scores 0 findings because no oracle recognises "the response is a non-baseline private file read across a boundary": the existence oracle (analyzer.check_pathtraver_oracle) wants a paired exists/nonexist phrase divergence in the body; the static-asset oracle (ADR-052) matches the payload body against the target's own *public* assets (robots.txt, sitemap.xml, humans.txt, security.txt) and the secret is private; the normalization, convergence and echo-empty oracles are shaped for echo/depth/empty-path patterns, not file-content read. Shape of a candidate oracle: when a traversal-class payload returns a body that (a) differs sharply from the baseline body (length, content-type, structure), (b) is not a reflection or echo of the payload (pathtraver_reflection_guard), and (c) looks like a file (small, non-HTML, non-JSON with high-entropy or distinctive content-type), emit a candidate for verification. Must be slice-gated against the hardened pin ceiling before default-on, matching ADR-069's discipline. Its own ADR; not a payload-list change.
+
+Refs: D-75; ADR-069; ADR-052; ADR-073; D-62; D-74; BL-54; src/janissary/detection/analyzer.py; src/janissary/detection/pathtraver_static_asset_oracle.py; src/janissary/detection/pathtraver_reflection_guard.py; benchmark/real_apps/slices.json
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
