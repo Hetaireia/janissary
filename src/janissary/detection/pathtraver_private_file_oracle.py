@@ -1,0 +1,160 @@
+"""Private-file-read oracle for path traversal (ADR-074, D-75).
+
+Complementary to the public-asset oracle (ADR-052). This oracle fires when
+a traversal-class payload's response is observably a *private* file read
+across a boundary: a non-baseline, non-reflected, non-public-asset body
+whose shape diverges sharply from baseline (content-type class, length
+ratio, or HTML-tags presence). Verification is a control + repeat pair
+in the same style as `pathtraver_static_asset_oracle`.
+
+Pure functions: the scanner sends the requests, this module decides.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from typing import Any
+
+from janissary.detection.pathtraver_reflection_guard import is_payload_reflected
+from janissary.detection.pathtraver_static_asset_oracle import PublicAsset
+
+LENGTH_RATIO_MIN = 0.2
+LENGTH_RATIO_MAX = 5.0
+
+_HTML_TAG_RE = re.compile(r"<[a-zA-Z][a-zA-Z0-9]*\b[^>]*>")
+
+
+def _content_type_class(ct: str) -> str:
+    """Normalize a Content-Type header to a coarse class name."""
+    if not ct:
+        return "unknown"
+    base = ct.split(";", 1)[0].strip().lower()
+    if base.startswith("text/html") or base.endswith("+html"):
+        return "html"
+    if base.startswith("text/"):
+        return "text"
+    if base.endswith("/json") or base.endswith("+json"):
+        return "json"
+    if base.endswith("/xml") or base.endswith("+xml"):
+        return "xml"
+    if base.startswith("application/"):
+        return "application"
+    if base:
+        return base
+    return "unknown"
+
+
+def _has_html_tags(body: str) -> bool:
+    return bool(_HTML_TAG_RE.search(body or ""))
+
+
+def _median_length(bodies: Sequence[str]) -> int:
+    if not bodies:
+        return 0
+    lengths = sorted(len(b or "") for b in bodies)
+    mid = len(lengths) // 2
+    if len(lengths) % 2 == 1:
+        return lengths[mid]
+    return (lengths[mid - 1] + lengths[mid]) // 2
+
+
+def _shape_diverges(
+    *,
+    body: str,
+    content_type: str,
+    baseline_bodies: Sequence[str],
+    baseline_content_types: Sequence[str],
+) -> bool:
+    """At least one of: content-type class differs, length ratio diverges,
+    or HTML-tags shape differs."""
+    baseline_classes = [
+        _content_type_class(ct) for ct in (baseline_content_types or [])
+    ]
+    if baseline_classes:
+        majority = max(set(baseline_classes), key=baseline_classes.count)
+        if _content_type_class(content_type) != majority:
+            return True
+
+    median_len = _median_length(baseline_bodies)
+    if median_len > 0:
+        ratio = len(body or "") / median_len
+        if ratio < LENGTH_RATIO_MIN or ratio > LENGTH_RATIO_MAX:
+            return True
+
+    baseline_any_tags = any(_has_html_tags(b) for b in (baseline_bodies or []))
+    return baseline_any_tags and not _has_html_tags(body)
+
+
+def private_file_candidate(
+    *,
+    payload: str,
+    payload_class: str,
+    response: dict[str, Any],
+    baseline_bodies: Sequence[str],
+    baseline_content_types: Sequence[str],
+    public_assets: Sequence[PublicAsset],
+) -> bool:
+    """Candidate predicate (ADR-074 decision 3)."""
+    if payload_class != "traversal":
+        return False
+    if response.get("status_code") != 200:
+        return False
+    body = (response.get("body") or "").strip()
+    if not body:
+        return False
+    for baseline_body in baseline_bodies or []:
+        if (baseline_body or "").strip() == body:
+            return False
+    if is_payload_reflected(payload, body):
+        return False
+    for asset in public_assets or []:
+        if (asset.body or "").strip() == body:
+            return False
+    content_type = response.get("content_type") or ""
+    return _shape_diverges(
+        body=body,
+        content_type=content_type,
+        baseline_bodies=baseline_bodies,
+        baseline_content_types=baseline_content_types,
+    )
+
+
+def check_private_file_oracle(
+    *,
+    payload: str,
+    payload_class: str,
+    response: dict[str, Any],
+    baseline_bodies: Sequence[str],
+    baseline_content_types: Sequence[str],
+    public_assets: Sequence[PublicAsset],
+    control_response: dict[str, Any] | None,
+    repeat_response: dict[str, Any] | None,
+) -> bool:
+    """Full verification (ADR-074 decisions 4 and 5)."""
+    if not private_file_candidate(
+        payload=payload,
+        payload_class=payload_class,
+        response=response,
+        baseline_bodies=baseline_bodies,
+        baseline_content_types=baseline_content_types,
+        public_assets=public_assets,
+    ):
+        return False
+    if control_response is None or repeat_response is None:
+        return False
+
+    body = (response.get("body") or "").strip()
+
+    # Decision 5: baseline-poison guard.
+    for baseline_body in baseline_bodies or []:
+        if (baseline_body or "").strip() == body:
+            return False
+
+    control_body = (control_response.get("body") or "").strip()
+    if control_body == body:
+        return False
+
+    if repeat_response.get("status_code") != 200:
+        return False
+    return (repeat_response.get("body") or "").strip() == body
