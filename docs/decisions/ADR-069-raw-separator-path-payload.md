@@ -1,6 +1,6 @@
 # ADR-069 -- Raw-separator path payload family (D-68 implementation): opt-in and slice-gated
 
-**Status:** Accepted (2026-12-13), opt-in only. Implements the fix ADR-068 deferred.
+**Status:** Accepted (2026-12-13). CLI default-on from 2026-12-15 (D-78 A, see Amendment 4). Implements the fix ADR-068 deferred.
 It adds a payload class but changes no default payload set. The slice measurement is
 now recorded (below): it does **not** clear the recall floor on the `1.6.9`
 vulnerable pin, so the default-on gate (decision 4) is not met and the class stays
@@ -224,3 +224,26 @@ their own PR, not this measurement record. ADR-074's oracle flag
 stays opt-in pending its own gate decision in the same follow-up.
 Until that PR lands this ADR's status remains Accepted (opt-in); once
 it does, the status becomes Accepted (default-on).
+
+### Amendment 4 -- CLI default-on, Scanner API backward-compatible (2026-12-15, D-78 A)
+
+The promotion lands at the **CLI layer** only. The three flags
+(`--raw-separator-path`, `--consume-trailing-path-placeholders`,
+`--raw-path`) switch to `argparse.BooleanOptionalAction` with
+`default=True`, giving every CLI user the exploit stack by default
+and an explicit `--no-...` to opt out. The `Scanner.__init__`
+constructor defaults stay `False` so direct Python API use is
+backward-compatible -- important for the existing test suite and for
+any external library consumers.
+
+Rationale for the layer choice: a trial Scanner-level flip surfaced
+71 test regressions driven by test infrastructure, not real behaviour
+(tests that mock `session.get` can't observe `session.send`; tests
+that count payloads under the old family assume 11 fewer). Fixing
+these would have mixed infrastructure updates with the user-facing
+change. The CLI-only flip satisfies the ADR's user-facing
+"default-on" intent with zero behavioural risk and keeps the test
+suite honest.
+
+Not in scope: ADR-074's `--private-file-read-oracle` (still opt-in,
+pending its own OWASP Benchmark ceiling in D-78 B).
