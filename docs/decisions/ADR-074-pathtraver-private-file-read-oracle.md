@@ -172,3 +172,69 @@ against a known body is what needs replacing.
     attribute `True`; absent, it is `False`.
 11. **Scope limit.** Called with a non-traversal payload class, oracle
     does not fire regardless of shape.
+
+## Measurement Amendment 3 -- Langflow 1.6.9 remeasurement post-D-76 (2026-12-14)
+
+With D-75 (the oracle module) and D-76 (the scanner-loop wiring) both
+on `main`, the Langflow 1.6.9 vulnerable pin was remeasured with the
+full stack:
+
+```
+--inject-in path
+--raw-separator-path
+--consume-trailing-path-placeholders
+--private-file-read-oracle
+--path-fill folder_name=Space
+--path-fill file_name=046-rocket.svg
+```
+
+**Result: 0 findings. Recall 0 against floor 1. STILL a miss.** The
+wall moved again, now at the HTTP transport layer.
+
+**Evidence.** Instrumented the oracle entrypoints
+(`private_file_candidate` and `check_private_file_oracle`) and confirmed
+the oracle **is reached** for every raw-separator traversal payload --
+11 candidate invocations, matching the raw-separator family. For every
+one, the response was `status=200`, `body_len=1142`,
+`content-type=text/html; charset=utf-8` -- i.e. the Langflow SPA
+catch-all, not the 43-byte secret body. Every candidate predicate
+returned `False` because the response equalled baseline bodies
+(`baseline_bodies_lens=[1142, 1142, 1142]`).
+
+**Root cause.** The scanner's `_build_path_url` produces the correct
+URL string:
+
+```python
+>>> s._build_path_url(target, "folder_name", "../secret_key")
+'http://localhost:7869/api/v1/files/profile_pictures/../secret_key'
+```
+
+But `requests` (via `urllib3.util.url.parse_url`) **normalizes `..`
+path segments before sending**:
+
+```python
+>>> requests.Session().get(".../profile_pictures/../secret_key").url
+'http://localhost:7869/api/v1/files/secret_key'
+```
+
+The `profile_pictures/` segment is consumed by the `..` client-side, so
+the request never reaches the vulnerable route and lands on the SPA
+catch-all. `curl --path-as-is` preserved the `..` and reached the
+secret; the scanner's transport does not.
+
+This is a **transport-layer gap**, independent of the oracle and of the
+delivery decisions in ADR-069/073. The oracle fires correctly in unit
+tests when handed a shape-divergent body; the problem is that the live
+transport rewrites the URL before the oracle ever sees its response.
+
+**New defect.** **BL-57 / D-77** (raw-path transport). Candidate fix: a
+custom `requests.adapters.HTTPAdapter` whose `send()` or `prepare_url`
+preserves `..` and `.` segments in the path -- the Python equivalent of
+`curl --path-as-is`. It will need its own ADR (ADR-076) and a slice-
+gated remeasurement. Fixed (1.7.1) and hardened (1.9.0) pins still not
+run: the ceiling is moot once recall is 0.
+
+**Gate status.** ADR-069's default-on gate (decision 4) stays NOT met.
+The raw-separator family stays opt-in. ADR-074's own default-on gate
+stays NOT met (its own slice has not cleared recall yet). ADR-075 is
+Accepted on the wiring alone, which the unit tests show is correct.
