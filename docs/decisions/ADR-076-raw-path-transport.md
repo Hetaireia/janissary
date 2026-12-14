@@ -193,3 +193,22 @@ A Python equivalent exists and is small: after `session.prepare_request(Request(
 
 Tests 1-7 are unit tests that stub the session and assert on
 `prepared.url` and the call log. Test 8 is the live acceptance.
+
+## Amendment -- F8 passed + default-on eligibility (2026-12-15)
+
+**F8 passed.** The full-stack Langflow 1.6.9 scan with
+`--raw-path --raw-separator-path --consume-trailing-path-placeholders
+--private-file-read-oracle --path-fill folder_name=Space --path-fill
+file_name=046-rocket.svg` reported 1 finding of type
+`pathtraver_private_file_oracle` (F-001 CRITICAL, length 43,
+content-type text/plain). Recorded in ADR-074 Measurement Amendment
+4 at commit 444fe5c on main. The transport fix works on a real
+target.
+
+**Default-on eligibility.** The 1.9.0 hardened-pin ceiling held (0
+verified, 0 candidates) under the same stack, so `--raw-path` is
+eligible for default-on promotion alongside ADR-069 and ADR-073 --
+the three flags only make sense together.
+
+**Promotion deferred to follow-up** (D-78 / BL-58). The flag stays
+opt-in in the meantime.

@@ -238,3 +238,81 @@ run: the ceiling is moot once recall is 0.
 The raw-separator family stays opt-in. ADR-074's own default-on gate
 stays NOT met (its own slice has not cleared recall yet). ADR-075 is
 Accepted on the wiring alone, which the unit tests show is correct.
+
+## Measurement Amendment 4 -- Full-stack remeasurement (2026-12-14/15)
+
+With D-77 on `main` (PR #64, commit 444fe5c), the full path-traversal
+stack -- raw-separator payloads (ADR-069), consume-trailing truncation
+(ADR-073), raw-path transport (ADR-076), and the private-file-read
+oracle with its wiring (ADR-074/075) -- is now complete and the
+Langflow slice can be measured end to end.
+
+### 1.6.9 vulnerable pin (2026-12-14)
+
+Command:
+
+```
+janissary scan -u 'http://localhost:7869/api/v1/files/profile_pictures/{folder_name}/{file_name}'
+  -p folder_name --inject-in path
+  --path-fill folder_name=Space --path-fill file_name=046-rocket.svg
+  --raw-separator-path --consume-trailing-path-placeholders --raw-path
+  --private-file-read-oracle --no-waf
+```
+
+Result:
+
+```
+Total requests:  67 (measured: 57, estimated: 10)
+Findings:        1 in 1 group
+F-001  CRITICAL  traversal:pathtraver_private_file_oracle  (param=folder_name)
+       [traversal_raw_secret_key]  (length 43, content-type text/plain)
+```
+
+**Recall 1 against floor 1. PASS.** First positive finding on the
+Langflow slice since the arm was defined 2026-12-03.
+
+### 1.9.0 hardened pin (2026-12-15)
+
+Same command, port 7890 against the 1.9.0 image. Verified upfront that
+the plugin rejects `..` with HTTP 400 and the message "Invalid folder
+name. Use a simple folder name without directory paths", so the
+baseline is the benign 7270-byte SVG from the known-good folder/file
+pair, not an SPA catch-all.
+
+Result:
+
+```
+Total requests:  65 (measured: 55, estimated: 10)
+Findings:        0 in 0 groups
+Negative result: no findings after 65 request(s); target responded normally.
+```
+
+**Ceiling: 0 findings, 0 candidates. PASS** (ceiling is 0 verified and
+<= 2 candidates).
+
+### ADR-069 default-on gate decision
+
+Both gate conditions are met from the same test harness revision
+(commit 444fe5c on main). **ADR-069's default-on gate is CLEARED.**
+The raw-separator path payload family is eligible for promotion to
+default-on. By symmetry, the two transport flags that make the family
+effective (`--consume-trailing-path-placeholders` and `--raw-path`)
+are eligible as well; without them, the default-on raw-separator
+payloads would add candidates but not reach vulnerable routes.
+
+**Promotion deferred to a follow-up PR.** Flipping the three defaults
+on in `Scanner.__init__` surfaces **71 test regressions** -- tests
+count payloads (raw-separator family adds ~11), mock `session.get`
+rather than `session.send` (raw-path transport uses the send-path),
+and assert URL shapes that differ under consume-trailing/raw-path.
+The fixups are routine but numerous; bundling them with this
+measurement record would mix concerns. Minted as **BL-58 / D-78**
+(promote the path-traversal exploit stack to default-on). ADR-074's
+own oracle flag (`--private-file-read-oracle`) also stays opt-in
+pending its own slice-gated measurement and promotion decision in the
+same follow-up.
+
+**ADR-074 status.** The oracle is correct and reached; the Langflow
+pin shows it produces a verified finding under the full stack. The
+ADR stays Accepted; its own default-on gate is left for the follow-up
+alongside ADR-069's promotion.

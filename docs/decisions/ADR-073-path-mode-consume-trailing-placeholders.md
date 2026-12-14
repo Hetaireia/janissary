@@ -185,3 +185,16 @@ skips validation.
 TDD note: **F1 and F2 must be red on current main before the fix lands.**
 F3-F6 are permitted to be green on current main only where they assert
 unchanged behaviour -- F3 and F4 must not be.
+
+## Amendment -- Default-on eligibility (2026-12-15)
+
+The full-stack Langflow slice measurement (ADR-074 Measurement
+Amendment 4) shows that the `--consume-trailing-path-placeholders`
+flag is required for the raw-separator family (ADR-069) to produce the
+CRITICAL finding on 1.6.9 and is silent on 1.9.0. Together with the
+1.9.0 ceiling (0 verified, 0 candidates), the evidence supports
+promoting this flag to default-on alongside ADR-069.
+
+**Promotion deferred to follow-up** (D-78 / BL-58), together with
+ADR-069's default-on flip and ADR-076's. The flag stays opt-in in the
+meantime.
