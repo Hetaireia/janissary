@@ -54,6 +54,10 @@ from janissary.detection.pathtraver_normalization_probe import (
     build_self_referential_probe,
     check_normalization_probe,
 )
+from janissary.detection.pathtraver_private_file_oracle import (
+    check_private_file_oracle,
+    private_file_candidate,
+)
 from janissary.detection.pathtraver_static_asset_oracle import (
     MAX_DEPTH as _ASSET_MAX_DEPTH,
 )
@@ -3670,6 +3674,109 @@ class Scanner:
                                 f"  [{param}] {name} -> traversal_collapse "
                                 f"| {cf['detail'][:80]}"
                             )
+
+                # Private-file-read oracle (ADR-074/075, D-75/D-76).
+                # Opt-in: rides existing traversal-class payloads; fires
+                # when the response shape diverges from baseline and the
+                # body is not a public asset or reflection. Verifies with
+                # a control + repeat probe (+2 requests per candidate).
+                # Independent of arming: it has its own verification stage.
+                if self.private_file_read_oracle and category == "traversal":
+                    pfo_response = {
+                        "status_code": r.status_code,
+                        "body": r.text or "",
+                        "content_type": snapshot.content_type,
+                    }
+                    pfo_baseline_bodies = [s.body for s in baseline.snapshots]
+                    pfo_baseline_types = [s.content_type for s in baseline.snapshots]
+                    _asset_for_pfo = self._public_asset(summary)
+                    pfo_public_assets = (
+                        [_asset_for_pfo] if _asset_for_pfo is not None else []
+                    )
+                    if private_file_candidate(
+                        payload=value,
+                        payload_class=category,
+                        response=pfo_response,
+                        baseline_bodies=pfo_baseline_bodies,
+                        baseline_content_types=pfo_baseline_types,
+                        public_assets=pfo_public_assets,
+                    ):
+                        benign = self._path_benign(param)
+                        if benign:
+                            try:
+                                r_ctl = self._paced_request(self.target, param, benign)
+                            except requests.RequestException:
+                                r_ctl = None
+                            summary.requests_measured += 1
+                            try:
+                                r_rep = self._paced_request(self.target, param, value)
+                            except requests.RequestException:
+                                r_rep = None
+                            summary.requests_measured += 1
+                            pfo_control = (
+                                None
+                                if r_ctl is None
+                                else {
+                                    "status_code": r_ctl.status_code,
+                                    "body": r_ctl.text or "",
+                                }
+                            )
+                            pfo_repeat = (
+                                None
+                                if r_rep is None
+                                else {
+                                    "status_code": r_rep.status_code,
+                                    "body": r_rep.text or "",
+                                }
+                            )
+                            if check_private_file_oracle(
+                                payload=value,
+                                payload_class=category,
+                                response=pfo_response,
+                                baseline_bodies=pfo_baseline_bodies,
+                                baseline_content_types=pfo_baseline_types,
+                                public_assets=pfo_public_assets,
+                                control_response=pfo_control,
+                                repeat_response=pfo_repeat,
+                            ):
+                                pfo_req = getattr(r, "request", None)
+                                candidate = CandidateFinding(
+                                    param=param,
+                                    payload_name=name,
+                                    payload_value=value,
+                                    category="traversal",
+                                    severity="critical",
+                                    finding_type="pathtraver_private_file_oracle",
+                                    detail=(
+                                        "The parameter returned a private, "
+                                        "shape-divergent body (length "
+                                        f"{len(r.text or '')}, content-type "
+                                        f"{snapshot.content_type!r}) that is "
+                                        "not baseline, not a reflection, and "
+                                        "not a known public asset; verified "
+                                        "by a control probe with a benign "
+                                        "value and a repeat probe"
+                                    ),
+                                    response_status=r.status_code,
+                                    response_length=len(r.text or ""),
+                                    response_time=snapshot.elapsed,
+                                    response_content_type=snapshot.content_type,
+                                    url=(getattr(pfo_req, "url", None) or self.target),
+                                    method=self.method,
+                                    raw_request=serialize_request(pfo_req),
+                                    raw_response=serialize_response(r),
+                                    oracle_mechanism=("private_file_shape_divergence"),
+                                )
+                                pfo_result = _ENGINE.verify(candidate)
+                                if isinstance(pfo_result, VerifiedFinding):
+                                    pfo_finding = _to_scan_finding(pfo_result)
+                                    summary.record(pfo_finding)
+                                    if not quiet:
+                                        _say(
+                                            f"  [{param}] {name} -> "
+                                            "pathtraver_private_file_oracle"
+                                            f" | {pfo_finding.detail[:80]}"
+                                        )
 
                     # LFI content-injection oracle (Phase 4, FN-2/FN-3).
                     # Complements collapse oracle: collapse catches when
