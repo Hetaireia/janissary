@@ -1012,6 +1012,7 @@ class Scanner:
         record_case_dir: Path | None = None,
         seed: int | None = None,
         raw_separator_path: bool = False,
+        consume_trailing_path_placeholders: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1120,17 +1121,31 @@ class Scanner:
                 )
             # D-73 (ADR-070/072): a multi-placeholder template fills its
             # non-injected segments, so each placeholder needs a benign value
-            # from --path-fill or --baseline-value.
-            placeholders = set(re.findall(r"\{([^{}]+)\}", self.target))
-            if len(placeholders) > 1:
-                missing = sorted(n for n in placeholders if not self._path_benign(n))
-                if missing:
-                    raise ValueError(
-                        "inject_in='path' with multiple placeholders needs a "
-                        "benign value for each; missing: "
-                        + ", ".join(missing)
-                        + " (set --baseline-value or --path-fill NAME=VAL)"
-                    )
+            # from --path-fill or --baseline-value. ADR-073 decision 5
+            # relaxes the rule for path placeholders when the flag is on,
+            # because they are either the injection or truncated.
+            _marker_idx = next(
+                (i for i, ch in enumerate(self.target) if ch in "?#"), -1
+            )
+            if _marker_idx == -1:
+                _path_part, _rest = self.target, ""
+            else:
+                _path_part, _rest = self.target[:_marker_idx], self.target[_marker_idx:]
+            _path_placeholders = set(re.findall(r"\{([^{}]+)\}", _path_part))
+            _rest_placeholders = set(re.findall(r"\{([^{}]+)\}", _rest))
+            _all = _path_placeholders | _rest_placeholders
+            if consume_trailing_path_placeholders:
+                required = _rest_placeholders
+            else:
+                required = _all if len(_all) > 1 else set()
+            missing = sorted(n for n in required if not self._path_benign(n))
+            if missing:
+                raise ValueError(
+                    "inject_in='path' with multiple placeholders needs a "
+                    "benign value for each; missing: "
+                    + ", ".join(missing)
+                    + " (set --baseline-value or --path-fill NAME=VAL)"
+                )
 
         cfg = pacer_config or PacerConfig(base_delay=delay)
         if cfg.min_delay < delay:
@@ -1142,6 +1157,12 @@ class Scanner:
         # scan_random.py). With no seed the draws are the secrets draws as before.
         self.seed = seed
         self.raw_separator_path = raw_separator_path
+        # D-74 (ADR-073): opt-in path-suffix truncation at the injection.
+        self.consume_trailing_path_placeholders = consume_trailing_path_placeholders
+        # ADR-073 decision 3: a shadow annotation sink so a payload bound to
+        # a later path placeholder never disappears silently. Callers may
+        # assign a callable taking (name, payload) as a single 2-tuple.
+        self.shadowed_injection_sink: object | None = None
         self._rand = ScanRandom(seed)
         self._traversal_nonce = self._rand.token_hex("traversal_nonce", 6)
         # ADR-052 (D-51): the public asset of the scan, fetched once on first use.
@@ -1385,29 +1406,76 @@ class Scanner:
         """
         return self.path_fill.get(name) or self.baseline_value
 
-    def _build_path_url(self, url: str, param: str, value: str) -> str:
-        """Substitute the injected placeholder, then fill the rest (D-73, ADR-070).
+    def _build_path_url(
+        self,
+        url: str,
+        param: str,
+        value: str,
+        also_injected: dict[str, str] | None = None,
+    ) -> str:
+        """Substitute the injected placeholder; fill or truncate the rest.
 
-        The injected ``{param}`` takes the payload value, raw-separator-aware
-        via ``_encode_path_value``. Any remaining ``{placeholder}`` is a
-        non-injected path segment, filled with the percent-encoded baseline
-        value so a multi-placeholder route emits a well-formed request instead
-        of a literal ``{token}``. Construction validation guarantees
-        ``baseline_value`` is set whenever a fill can be needed; a
-        single-placeholder template leaves nothing to fill and is unchanged.
+        Flag off (ADR-070/072): the injected ``{param}`` takes the payload,
+        raw-separator-aware via ``_encode_path_value``; each remaining
+        ``{placeholder}`` fills from its benign value.
+
+        Flag on (ADR-073): the emitted path is the static prefix before the
+        injection, then the payload, then end of path. Everything after
+        placeholder N in the path -- further placeholders *and* literal
+        segments between them -- is truncated. Query and fragment keep the
+        ADR-070/072 fill rule. ``raw_separator_path`` on emits the payload
+        verbatim; off emits it percent-encoded.
         """
-        out = url.replace(f"{{{param}}}", self._encode_path_value(value))
-        # ADR-072: fill each remaining placeholder from its benign value; with
-        # none (ADR-071) the placeholder stays literal, not an empty segment.
-        if "{" in out:
-            from urllib.parse import quote as _quote
+        from urllib.parse import quote as _quote
 
-            def _fill(m: re.Match) -> str:
+        def _fill_placeholders(s: str) -> str:
+            def _sub(m: re.Match) -> str:
                 benign = self._path_benign(m.group(1))
                 return _quote(benign, safe="") if benign else m.group(0)
 
-            out = re.sub(r"\{([^{}]+)\}", _fill, out)
-        return out
+            return re.sub(r"\{([^{}]+)\}", _sub, s)
+
+        if not self.consume_trailing_path_placeholders:
+            out = url.replace(f"{{{param}}}", self._encode_path_value(value))
+            if "{" in out:
+                out = _fill_placeholders(out)
+            return out
+
+        # Flag on: split at the first ? or # into path and rest.
+        marker_idx = next((i for i, ch in enumerate(url) if ch in "?#"), -1)
+        if marker_idx == -1:
+            path_part, rest = url, ""
+        else:
+            path_part, rest = url[:marker_idx], url[marker_idx:]
+
+        token = f"{{{param}}}"
+        pos = path_part.find(token)
+        if pos == -1:
+            # Injected placeholder isn't in the path -- fall back to flag-off.
+            out = url.replace(token, self._encode_path_value(value))
+            if "{" in out:
+                out = _fill_placeholders(out)
+            return out
+
+        prefix = path_part[:pos]
+        if "{" in prefix:
+            prefix = _fill_placeholders(prefix)
+
+        # Decisions 2/6: raw-sep on -> verbatim; raw-sep off -> %-encoded.
+        payload_out = value if self.raw_separator_path else _quote(value, safe="")
+
+        # Decision 3: shadow annotations for placeholders in the truncated
+        # suffix that the caller also meant to inject into.
+        if also_injected and self.shadowed_injection_sink is not None:
+            truncated_suffix = path_part[pos + len(token) :]
+            for name, payload in also_injected.items():
+                if ("{" + name + "}") in truncated_suffix:
+                    self.shadowed_injection_sink((name, payload))  # type: ignore[misc]
+
+        if rest and "{" in rest:
+            rest = _fill_placeholders(rest)
+
+        return prefix + payload_out + rest
 
     def _request(
         self, url: str, param: str, value: str, allow_redirects: bool = False
