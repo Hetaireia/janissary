@@ -1018,6 +1018,7 @@ class Scanner:
         raw_separator_path: bool = False,
         consume_trailing_path_placeholders: bool = False,
         private_file_read_oracle: bool = False,
+        raw_path: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1166,6 +1167,9 @@ class Scanner:
         self.consume_trailing_path_placeholders = consume_trailing_path_placeholders
         # D-75 (ADR-074): opt-in private-file-read oracle.
         self.private_file_read_oracle = private_file_read_oracle
+        # D-77 (ADR-076): opt-in raw-path transport (preserve '..' and '.'
+        # path segments on the wire by bypassing prepare_url normalization).
+        self.raw_path = raw_path
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.
@@ -1358,7 +1362,40 @@ class Scanner:
         self._observe_emission(url, v, response)
         return response
 
+    def _send_raw(self, v: str, url: str, **kwargs) -> requests.Response | None:
+        """ADR-076 D-77: send a request with raw path segments preserved.
+
+        `requests.PreparedRequest.prepare_url` normalizes '..' and '.'
+        segments in the URL path before send. Bypass by preparing the
+        request, overwriting prepared.url with the raw URL, then calling
+        session.send directly. The TCP write carries the literal path.
+        """
+        req_kwargs = {
+            "headers": kwargs.get("headers"),
+            "data": kwargs.get("data"),
+            "json": kwargs.get("json"),
+            "params": kwargs.get("params"),
+            "cookies": kwargs.get("cookies"),
+            "files": kwargs.get("files"),
+            "auth": kwargs.get("auth"),
+        }
+        req_kwargs = {k: v2 for k, v2 in req_kwargs.items() if v2 is not None}
+        req = requests.Request(v, url, **req_kwargs)
+        prepared = self.session.prepare_request(req)
+        prepared.url = url
+        send_kwargs = {
+            "timeout": kwargs.get("timeout"),
+            "allow_redirects": kwargs.get("allow_redirects", True),
+            "proxies": kwargs.get("proxies"),
+            "verify": kwargs.get("verify", True),
+            "stream": kwargs.get("stream", False),
+        }
+        send_kwargs = {k: v2 for k, v2 in send_kwargs.items() if v2 is not None}
+        return self.session.send(prepared, **send_kwargs)
+
     def _dispatch_verb(self, v: str, url: str, **kwargs) -> requests.Response | None:
+        if self.raw_path:
+            return self._send_raw(v, url, **kwargs)
         if v == "GET":
             return self.session.get(url, **kwargs)
         if v == "POST":

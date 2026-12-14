@@ -460,6 +460,7 @@ def _build_scanner(
             args, "consume_trailing_path_placeholders", False
         ),
         private_file_read_oracle=getattr(args, "private_file_read_oracle", False),
+        raw_path=getattr(args, "raw_path", False),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2391,6 +2392,18 @@ def build_parser() -> argparse.ArgumentParser:
             "diverges sharply from baseline (content-type, length, or "
             "HTML-tags presence); verified with a control + repeat probe. "
             "Off by default."
+        ),
+    )
+    scan.add_argument(
+        "--raw-path",
+        action="store_true",
+        help=(
+            "opt-in (ADR-076, D-77): preserve literal '..' and '.' segments "
+            "in the request path on the wire by bypassing "
+            "requests.PreparedRequest.prepare_url normalization. Python "
+            "equivalent of 'curl --path-as-is'. Required to reach "
+            "path-traversal routes whose exploit shape relies on "
+            "cross-boundary segments. Off by default."
         ),
     )
     scan.add_argument(
