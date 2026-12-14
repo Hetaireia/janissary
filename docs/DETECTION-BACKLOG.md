@@ -392,6 +392,12 @@ Status: Done 2026-12-13 (minted 2026-12-13 from the ADR-069 implementation revie
 
 Refs: D-73; ADR-070; ADR-071; ADR-072; ADR-069; src/janissary/engine/scanner.py; src/janissary/cli.py; tests/unit/test_path_placeholder_fill.py; tests/unit/test_path_fill_map.py; benchmark/real_apps/slices.json
 
+### BL-54 -- Path delivery cannot express a multi-segment exploit where more than one path segment is adversarial (D-74)
+
+Status: Minted 2026-12-13 from the ADR-069 Langflow measurement. Path-mode delivery injects the payload into one URL placeholder and fills every other placeholder with a benign value (ADR-070/072), so a vulnerability that needs two or more adversarial path segments at once cannot be expressed. On langflow 1.6.9 the real exploit is GET /api/v1/files/profile_pictures/../secret_key -- folder_name=.., file_name=secret_key, no third segment -- which reads the 43-byte JWT secret_key (confirmed by hand). The scanner always emits a three-segment path (the non-injected placeholder is filled), which routes to the Starlette SPA catch-all (a stable 200 equal to baseline) and reads nothing, so it scores 0: recall 0 against floor 1, a miss. This is why ADR-069's raw-separator family cannot go default-on; the ADR-068..072 chain got the scan to run cleanly but does not provide this. Fix candidate: a path-delivery mode that spreads one adversarial payload across several segments, or a whole-suffix payload that drops trailing placeholders. Its own ADR; not a string-list change to the raw family.
+
+Refs: D-74; ADR-069; ADR-070; ADR-072; D-62; src/janissary/engine/scanner.py; benchmark/real_apps/slices.json
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
