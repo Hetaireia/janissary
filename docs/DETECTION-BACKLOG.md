@@ -406,9 +406,15 @@ Refs: D-75; ADR-074; ADR-069; ADR-052; ADR-073; D-62; D-74; BL-54; src/janissary
 
 ### BL-56 -- Scanner-loop wiring for the private-file-read oracle (D-76)
 
-Status: Minted 2026-12-14 as a follow-up to BL-55. The oracle module from ADR-074 is pure functions; it needs the scanner-loop plumbing (control + repeat probe generation on traversal-class candidates, baseline content-type collection, PublicAsset list threading) to fire on a real scan. Shape mirrors the ADR-052 static-asset oracle loop at scanner.py:4420-4510. Once wired, the Langflow 1.6.9 slice is remeasured with `--raw-separator-path --consume-trailing-path-placeholders --private-file-read-oracle`; the result is recorded as an ADR-074 measurement amendment and (if recall 1 clears) opens ADR-069's default-on gate for the raw-separator family.
+Status: Done 2026-12-14 by ADR-075 (PR #62, commit 580b652). The oracle is wired into the main payload loop at scanner.py:3523, alongside the collapse oracle. For each traversal-class payload response, if `--private-file-read-oracle` is on, the candidate predicate runs; on pass, a control probe (benign value from `_path_benign`) and a repeat probe verify, and `check_private_file_oracle` decides whether to record a finding. Independent of arming. Four integration tests cover the four falsifier scenarios. The Langflow 1.6.9 remeasurement with `--raw-separator-path --consume-trailing-path-placeholders --private-file-read-oracle` still returned 0 findings because the HTTP transport normalizes `..` before send (BL-57); the oracle itself is correct and reached, as instrumentation confirms.
 
-Refs: D-76; ADR-074; ADR-069; ADR-052; src/janissary/engine/scanner.py; benchmark/real_apps/slices.json
+Refs: D-76; ADR-074; ADR-075; ADR-069; ADR-052; src/janissary/engine/scanner.py; benchmark/real_apps/slices.json
+
+### BL-57 -- Raw-path HTTP transport (requests normalizes `..` before send) (D-77)
+
+Status: Minted 2026-12-14 from the ADR-074 Measurement Amendment 3. The scanner's `_build_path_url` correctly emits `http://host/api/v1/files/profile_pictures/../secret_key`, but `requests` -- via `urllib3.util.url.parse_url` -- normalizes `..` and `.` path segments **before** the HTTP request leaves the client. The URL is rewritten to `http://host/api/v1/files/secret_key` and the request lands on the SPA catch-all, not the vulnerable route. `curl --path-as-is` preserves the segments and reaches the 43-byte secret; the Python transport does not. Confirmed by direct `requests.Session().get(...)` test and by instrumenting the oracle, which shows every candidate response is the 1142-byte SPA body equal to baseline. Shape of the fix: a custom `requests.adapters.HTTPAdapter` whose `send()` or `prepare_url` preserves literal `..` and `.` segments in the request's path -- the Python equivalent of `curl --path-as-is`. Could be opt-in behind a `--raw-path` flag, or always on when `--consume-trailing-path-placeholders` is on (coupling candidate for the ADR to decide). Must be slice-gated against the hardened pin (1.9.0) before any default-on promotion of the raw-separator family. Its own ADR (ADR-076).
+
+Refs: D-77; ADR-074; ADR-075; ADR-069; ADR-073; src/janissary/engine/scanner.py; benchmark/real_apps/slices.json
 
 ### Considered and not minted (2026-12-02)
 
