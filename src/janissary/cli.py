@@ -456,6 +456,9 @@ def _build_scanner(
         session=session,
         inject_in=inject_in,
         raw_separator_path=getattr(args, "raw_separator_path", False),
+        consume_trailing_path_placeholders=getattr(
+            args, "consume_trailing_path_placeholders", False
+        ),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2363,6 +2366,18 @@ def build_parser() -> argparse.ArgumentParser:
             "payloads whose '/' separators are not percent-encoded, for "
             "frameworks that decode %%2F before routing. Path mode only; off "
             "by default."
+        ),
+    )
+    scan.add_argument(
+        "--consume-trailing-path-placeholders",
+        action="store_true",
+        help=(
+            "opt-in (ADR-073, D-74): in path mode, truncate the emitted path "
+            "at the injected placeholder -- discard every later path "
+            "placeholder and the literal segments between them. Query and "
+            "fragment placeholders still fill. Combine with "
+            "--raw-separator-path to express a multi-adversarial-segment "
+            "exploit like Langflow CVE-2026-33497. Path mode only; off by default."
         ),
     )
     scan.add_argument(
