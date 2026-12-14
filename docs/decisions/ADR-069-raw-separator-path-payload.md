@@ -137,10 +137,59 @@ right endpoint with a passing preflight -- but it is not sufficient for this cla
   class with no slice and no recall floor is exactly what the queue and engine-boundary
   rules hold back.
 
+## Measurement -- Amendment 2 (2026-12-14, after D-74)
+
+Run 2026-12-14 against the vulnerable pin 1.6.9 with **both opt-ins on**
+(`--raw-separator-path --consume-trailing-path-placeholders`). D-74
+(ADR-073) merged earlier the same day (main `d13bb61`), so path-mode
+delivery can now truncate the emitted path at the injection. Fixed and
+hardened pins still not run; see the verdict.
+
+Ground truth, reverified with `curl --path-as-is`:
+`GET /api/v1/files/profile_pictures/../secret_key` returns HTTP 200 with
+a 43-byte body -- the JWT `secret_key` (`fF3UMcIQrR_...`, a fresh container
+instance; the secret rotates per install).
+
+Scanner behaviour, also verified by hand against the on-wire shapes:
+`GET /api/v1/files/profile_pictures/../secret_key` -- the exact PoC
+shape -- is now in the emitted set, and the response *carries the
+43-byte secret*. The scan still scores 0 findings.
+
+| pin | variant | verified | candidates | requests | notes |
+|-----|---------|----------|------------|----------|-------|
+| 1.6.9 vulnerable | raw-separator + suffix-consume | 0 | 0 | 65 | PoC shape emitted; body IS the secret; oracle layer did not fire |
+
+**Verdict: recall floor still NOT met -- the wall moved from delivery to
+oracle.** Delivery is now correct: ADR-073 lets the scanner express the
+two-segment adversarial path, and the response is observably the private
+file. What fails is the oracle layer. The three path-traversal oracles
+are shaped for different patterns:
+
+- `pathtraver_existence_oracle` wants a paired "exists / nonexist" phrase
+  divergence in the body; the response here is just the file.
+- `pathtraver_static_asset_oracle` (ADR-052) matches the payload body
+  against the target's own *public* assets (`robots.txt`, `sitemap.xml`,
+  ...); `secret_key` is private and not in that set.
+- `pathtraver_normalization_probe`, `pathtraver_convergence_oracle`, and
+  `pathtraver_echo_empty_oracle` are shaped for other paths (echo,
+  depth-convergence, empty-path reflection), not file-content read.
+
+None recognises "the response is a non-baseline private file read across
+a boundary". That is a different detection class.
+
+**Consequence for the default-on gate (decision 4): still NOT met**, now
+for a different reason. The raw-separator family stays opt-in. ADR-069
+stays Accepted (opt-in). The next step is an oracle for this shape; it
+is minted as **BL-55 / D-75** and will get its own ADR. Fixed (1.7.1) and
+hardened (1.9.0) pins are still not run: the gate is bounded by recall,
+not by precision, so running them would not change the verdict.
+
 ## Refs
 
-- D-68; BL-48; D-69; BL-49; D-62
-- ADR-068; ADR-063; ADR-059
+- D-68; BL-48; D-69; BL-49; D-62; D-74; BL-54; D-75; BL-55
+- ADR-068; ADR-063; ADR-059; ADR-070; ADR-071; ADR-072; ADR-073; ADR-052
 - `benchmark/real_apps/slices.json`
 - `src/janissary/engine/scanner.py`
+- `src/janissary/detection/analyzer.py`
+- `src/janissary/detection/pathtraver_static_asset_oracle.py`
 - `docs/DETECTION-BACKLOG.md`
