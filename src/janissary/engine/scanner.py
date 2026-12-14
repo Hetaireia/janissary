@@ -1013,6 +1013,7 @@ class Scanner:
         seed: int | None = None,
         raw_separator_path: bool = False,
         consume_trailing_path_placeholders: bool = False,
+        private_file_read_oracle: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1159,6 +1160,8 @@ class Scanner:
         self.raw_separator_path = raw_separator_path
         # D-74 (ADR-073): opt-in path-suffix truncation at the injection.
         self.consume_trailing_path_placeholders = consume_trailing_path_placeholders
+        # D-75 (ADR-074): opt-in private-file-read oracle.
+        self.private_file_read_oracle = private_file_read_oracle
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.

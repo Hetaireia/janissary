@@ -459,6 +459,7 @@ def _build_scanner(
         consume_trailing_path_placeholders=getattr(
             args, "consume_trailing_path_placeholders", False
         ),
+        private_file_read_oracle=getattr(args, "private_file_read_oracle", False),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2378,6 +2379,18 @@ def build_parser() -> argparse.ArgumentParser:
             "fragment placeholders still fill. Combine with "
             "--raw-separator-path to express a multi-adversarial-segment "
             "exploit like Langflow CVE-2026-33497. Path mode only; off by default."
+        ),
+    )
+    scan.add_argument(
+        "--private-file-read-oracle",
+        action="store_true",
+        help=(
+            "opt-in (ADR-074, D-75): enable the private-file-read oracle for "
+            "path traversal. Fires when a traversal-class payload returns a "
+            "non-baseline, non-reflected, non-public-asset body whose shape "
+            "diverges sharply from baseline (content-type, length, or "
+            "HTML-tags presence); verified with a control + repeat probe. "
+            "Off by default."
         ),
     )
     scan.add_argument(

@@ -1,0 +1,174 @@
+# ADR-074 -- Path-traversal oracle for a private-file read across a boundary
+
+**Status:** Proposed (2026-12-14). Fixes the oracle gap ADR-069 Amendment 2
+recorded and BL-55 / D-75 named: the delivery chain D-68..D-74 lets the
+scanner emit the Langflow PoC URL and receive the 43-byte `secret_key` in
+the response body, yet no path-traversal oracle fires because none is
+shaped for "the response is a non-baseline private file read across a
+boundary". This ADR adds an opt-in oracle for exactly that shape; it
+changes no default payload set and the oracle itself is off by default,
+slice-gated against the hardened pin before any promotion.
+
+**Date:** 2026-12-14
+**Defects:** D-75 / BL-55 (the private-file-read oracle gap).
+**Related:** ADR-069 (the opt-in raw-separator family and its measurement),
+ADR-052 (the public-asset oracle this ADR complements for the private case),
+ADR-036 (the reflection guard this ADR reuses), ADR-063 (real-application
+path-traversal recall slices), `benchmark/real_apps/slices.json`
+(`langflow-profile-picture`),
+`src/janissary/detection/analyzer.py`,
+`src/janissary/detection/pathtraver_static_asset_oracle.py`,
+`src/janissary/detection/pathtraver_reflection_guard.py`.
+
+## Context
+
+ADR-069 Amendment 2 (2026-12-14) recorded the Langflow 1.6.9 remeasurement
+after D-74: the scanner emits
+`GET /api/v1/files/profile_pictures/../secret_key` and the response is the
+43-byte JWT `secret_key`, yet the scan scores 0 findings. The three
+path-traversal oracles are shaped for different patterns:
+
+- `check_pathtraver_oracle` wants a paired "exists / nonexist" phrase
+  divergence in the body; the response here is just the file.
+- `pathtraver_static_asset_oracle` (ADR-052) matches the payload body
+  against the target's own *public* assets (`robots.txt`, `sitemap.xml`,
+  `humans.txt`, `security.txt`); `secret_key` is private.
+- `pathtraver_normalization_probe`, `pathtraver_convergence_oracle`,
+  `pathtraver_echo_empty_oracle` are shaped for echo, depth-convergence,
+  empty-path reflection -- not file-content read.
+
+The missing shape is: a traversal-class payload whose response is a
+*private* file -- unknown content, differing sharply from baseline, not a
+reflection of the payload, not any of the target's advertised public
+assets. The static-asset oracle's two-stage pattern (candidate then
+verify with control and repeat) is the right scaffold; the equality test
+against a known body is what needs replacing.
+
+## Decision
+
+1. **New oracle.** `pathtraver_private_file_oracle` in a new module,
+   wired into `src/janissary/engine/scanner.py` alongside the existing
+   path-traversal oracles. Pure functions; the scanner sends the
+   requests, the oracle decides.
+
+2. **Opt-in flag.** `--private-file-read-oracle` (CLI) /
+   `private_file_read_oracle: bool = False` (Scanner constructor,
+   default False). Off by default; the oracle never fires on an existing
+   scan unless the flag is set.
+
+3. **Candidate stage.** Fire a candidate when, for a traversal-class
+   payload response:
+   - HTTP status is 200.
+   - Body is non-empty.
+   - Body strip-equal is not in `baseline_bodies` -- the baseline
+     catch-all is filtered out.
+   - `is_payload_reflected(payload, body)` is false -- the reflection
+     guard (ADR-036) rejects echoes.
+   - Body is not strip-equal to any of the target's advertised public
+     assets (`PublicAsset` list from ADR-052). The public-asset case is
+     ADR-052's; this oracle is the complementary private case.
+   - **Shape divergence from baseline**, at least one of:
+     - Content-type class differs from baseline's majority class
+       (e.g. baseline is `text/html`, response is `text/plain` or
+       `application/octet-stream`).
+     - Body length ratio: `len(body) / max(1, median_baseline_len) <
+       0.2` or `> 5.0`.
+     - Body has no HTML tags *and* baseline has.
+
+4. **Verification stage.** Confirm with control + repeat, same pattern
+   as the static-asset oracle (ADR-052):
+   - **Control response:** scanner emits the same URL template with a
+     benign path value (not traversal). The control body must not be
+     strip-equal to the candidate body. Rejects "the endpoint answers
+     everything with the same body".
+   - **Repeat response:** scanner re-emits the payload URL after a
+     short delay (shared pacer). The repeat body must be strip-equal to
+     the candidate body (or an exact hash match for binary). Rejects
+     per-request-nondeterministic bodies.
+
+5. **No baseline-poison.** Mirror the existence oracle's poison guard:
+   if any baseline snapshot body is strip-equal to the candidate body,
+   suppress (would mean the "file" was reachable with the benign value
+   too, so the finding is not caused by the traversal).
+
+6. **Slice-gating before any default-on.** Promotion of this oracle to
+   the default path-traversal oracle set requires, with the oracle on
+   as an opt-in: (a) at least one verified finding on the Langflow
+   `1.6.9` vulnerable pin (meets `recall_floor` 1), and (b) the `1.9.0`
+   hardened pin holding the ceiling (0 verified, no more than 2
+   candidates). Measurement recorded as an amendment to this ADR.
+   Until both are recorded here, the oracle stays opt-in; combined with
+   ADR-069's gate, promotion of the raw-separator family to
+   `DEFAULT_PAYLOADS` is held behind this oracle's measurement too.
+
+7. **Scope limit.** Only fires on traversal-class payloads. Leaves the
+   other path-traversal oracles unchanged. Never records a verified
+   finding without the full control + repeat verification.
+
+## Alternatives considered
+
+- **Extend the static-asset oracle to cover private files.** Rejected:
+  the static-asset oracle's identity is "the body equals a known public
+  asset"; replacing that equality with a shape test breaks the ADR-052
+  contract. Keep the oracles separate; this ADR's candidate explicitly
+  excludes the public-asset case so the two can run side by side.
+- **Candidate purely on length-ratio divergence.** Rejected: too loose
+  on apps whose routes have wildly different responses. Content-type
+  class and HTML-tags shape give independent signals; at least one of
+  three keeps the candidate specific without pinning to a single shape.
+- **Fire only on bodies that look like a known secret format
+  (base64/JWT/PEM).** Rejected: too narrow; misses real files that
+  don't match a known regex. The shape test keeps the oracle general;
+  precision comes from the control + repeat gate and the hardened-pin
+  ceiling.
+
+## Consequences
+
+- D-75 gets an implementation of record, opt-in and measured.
+- No change to `DEFAULT_PAYLOADS` or to the default oracle set until the
+  gate in decision 6 is cleared.
+- **Scanner-loop wiring is a follow-up.** This ADR lands the pure-function
+  oracle, the CLI flag, the Scanner constructor attribute, and the
+  11-falsifier test suite. The scanner-loop integration (control + repeat
+  probe plumbing, PublicAsset list threading alongside the static-asset
+  oracle) is a mirror of the ADR-052 integration and is scoped to its
+  own PR. Until then the oracle does not fire on a real scan; it is
+  provably correct on inputs, awaiting the plumbing.
+- ADR-069's default-on gate (decision 4) stays bounded by this oracle's
+  measurement -- the raw-separator family cannot go default-on until the
+  Langflow slice clears recall through this oracle and the 1.9.0
+  ceiling.
+- ADR-052's public-asset oracle is unchanged; the two oracles are
+  complementary and must not both fire on the same candidate (the public
+  case is excluded in decision 3).
+
+## Falsifier tests
+
+1. **Candidate fires on the Langflow shape.** Baseline = 1142-byte SPA
+   HTML, response = 43 bytes `text/plain`, payload = `../secret_key`.
+   `candidate = True`.
+2. **Candidate rejected when reflection.** Response body equals
+   `is_payload_reflected(payload, body) -> True`. `candidate = False`.
+3. **Candidate rejected when body matches public asset.** Response body
+   strip-equal to a `PublicAsset.body` passed in. `candidate = False`
+   (so ADR-052's oracle owns that case).
+4. **Candidate rejected when body strip-equal to baseline.** Catch-all
+   case from the Dec 13 miss. `candidate = False`.
+5. **Verification requires control + repeat.** Candidate holds, control
+   body equals candidate -> `verified = False`. Candidate holds, repeat
+   body differs -> `verified = False`. Both pass -> `verified = True`.
+6. **Baseline-poison guard.** Any baseline snapshot body strip-equal to
+   candidate body -> `verified = False` (suppression).
+7. **Content-type divergence alone is sufficient (not length).**
+   Baseline HTML, response plain text of the same length -> `candidate
+   = True`.
+8. **Length-ratio divergence alone is sufficient (not type).** Baseline
+   and response both `text/html`, response length < 0.2 * baseline
+   median -> `candidate = True`.
+9. **HTML-tags shape divergence alone is sufficient.** Baseline has
+   tags, response has none, lengths similar, types similar ->
+   `candidate = True`.
+10. **CLI parse.** `--private-file-read-oracle` sets the Scanner
+    attribute `True`; absent, it is `False`.
+11. **Scope limit.** Called with a non-traversal payload class, oracle
+    does not fire regardless of shape.
