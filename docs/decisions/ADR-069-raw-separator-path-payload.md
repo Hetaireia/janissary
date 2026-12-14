@@ -186,10 +186,41 @@ not by precision, so running them would not change the verdict.
 
 ## Refs
 
-- D-68; BL-48; D-69; BL-49; D-62; D-74; BL-54; D-75; BL-55
-- ADR-068; ADR-063; ADR-059; ADR-070; ADR-071; ADR-072; ADR-073; ADR-052
+- D-68; BL-48; D-69; BL-49; D-62; D-74; BL-54; D-75; BL-55; D-77; BL-57; D-78; BL-58
+- ADR-068; ADR-063; ADR-059; ADR-070; ADR-071; ADR-072; ADR-073; ADR-052; ADR-074; ADR-075; ADR-076
 - `benchmark/real_apps/slices.json`
 - `src/janissary/engine/scanner.py`
 - `src/janissary/detection/analyzer.py`
 - `src/janissary/detection/pathtraver_static_asset_oracle.py`
 - `docs/DETECTION-BACKLOG.md`
+
+## Measurement Amendment 3 -- Default-on gate CLEARED (2026-12-15)
+
+The full-stack Langflow slice measurement recorded in ADR-074
+Measurement Amendment 4 clears both conditions of this ADR's
+default-on gate (decision 4):
+
+- **1.6.9 vulnerable pin:** recall 1 >= floor 1 (F-001 CRITICAL,
+  `traversal_raw_secret_key`, 43-byte secret body).
+- **1.9.0 hardened pin:** 0 verified findings, 0 candidates (ceiling
+  is 0 verified and <= 2 candidates).
+
+Both measurements were taken from commit `444fe5c` on `main`, the
+same harness revision; the plugin's new upfront 400 rejection of
+`..` on 1.9.0 means the baseline is the benign 7270-byte SVG, not an
+SPA catch-all, so the ceiling holds on real response shape rather
+than a comparison artefact.
+
+**Decision.** The raw-separator path payload family is **eligible for
+default-on promotion**. The two transport companions
+(`--consume-trailing-path-placeholders` from ADR-073 and `--raw-path`
+from ADR-076) are eligible on the same evidence: without them, the
+default-on raw-separator payloads add candidates but do not reach the
+vulnerable routes the measurement exercised.
+
+**Promotion deferred to a follow-up PR** (D-78 / BL-58). Flipping the
+three defaults on surfaces 71 routine test regressions that belong in
+their own PR, not this measurement record. ADR-074's oracle flag
+stays opt-in pending its own gate decision in the same follow-up.
+Until that PR lands this ADR's status remains Accepted (opt-in); once
+it does, the status becomes Accepted (default-on).
