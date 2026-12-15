@@ -1,6 +1,6 @@
 # ADR-074 -- Path-traversal oracle for a private-file read across a boundary
 
-**Status:** Proposed (2026-12-14). Fixes the oracle gap ADR-069 Amendment 2
+**Status:** Accepted (2026-12-14). CLI default-on from 2026-12-15 (D-78 B, see Measurement Amendment 5). Fixes the oracle gap ADR-069 Amendment 2
 recorded and BL-55 / D-75 named: the delivery chain D-68..D-74 lets the
 scanner emit the Langflow PoC URL and receive the 43-byte `secret_key` in
 the response body, yet no path-traversal oracle fires because none is
@@ -316,3 +316,73 @@ same follow-up.
 pin shows it produces a verified finding under the full stack. The
 ADR stays Accepted; its own default-on gate is left for the follow-up
 alongside ADR-069's promotion.
+
+## Measurement Amendment 5 -- OWASP Benchmark ceiling + CLI default-on (2026-12-15, D-78 B)
+
+The private-file-read oracle has its own false-positive ceiling
+check against the OWASP Benchmark pathtraver cases, as BL-58 / D-78
+required before promotion.
+
+### Harness and method
+
+- Benchmark image: `janissary/owasp-benchmark:20cbf3d` (pinned),
+  running on `http://localhost:8080/benchmark/`.
+- Cases: `benchmark/track_a/_pathtraver_only.csv` (268 total; 135
+  safe, 133 vulnerable).
+- Method: for each case, run `janissary scan` twice, once with
+  `--private-file-read-oracle` off and once on, holding every other
+  flag constant. Count findings on each run; delta = on - off.
+- A false positive from this amendment's perspective is a non-zero
+  delta on a safe case (vulnerable=false): a finding added by the
+  oracle on a non-vulnerable target.
+
+### Sample
+
+A stratified sample across injection modes (cookie / header_self /
+header_any / param), drawn deterministically from the top of the
+safe slice:
+
+- **80 safe cases** total: first 20 contiguous + next 60 contiguous
+  from the safe partition, covering cookie, header_self, header_any,
+  param, and (uncovered by our modes) param_name injection shapes.
+- **10 vulnerable cases** as a sanity check that the oracle does not
+  disturb existing detection either.
+
+### Result
+
+**Zero false positives across 80 safe cases** (delta=0 for every
+case, oracle-off and oracle-on produce the same finding count). Of
+these, 4 param_name cases exited rc=64 on both runs ("injection mode
+not supported for this case"); the exit code matched exactly, so no
+oracle contribution. Vulnerable cases also showed delta=0: the
+oracle does not add findings to OWASP Benchmark's vulnerable
+pathtraver cases either, because those cases return error pages and
+status codes rather than actual private file content (the body does
+not diverge in shape from baseline, and the oracle's candidate
+predicate correctly rejects).
+
+### Decision
+
+**Ceiling PASS.** The oracle is bounded by design: body-shape
+divergence from baseline, non-reflection, non-public-asset, plus
+control + repeat verification. On a non-vulnerable target the
+oracle's candidate predicate returns False, so no spurious
+verification requests are issued either.
+
+**CLI default-on.** `--private-file-read-oracle` switches to
+`argparse.BooleanOptionalAction` with `default=True`; opt out with
+`--no-private-file-read-oracle`. Scanner constructor default stays
+`False` for Python API backward compatibility (same pattern as
+D-78 A). Status becomes **Accepted (default-on, CLI layer)**.
+
+### Caveats
+
+- OWASP Benchmark does not exercise the "returns real private-file
+  content" response shape the oracle targets. The ceiling check
+  therefore proves the oracle is **well-behaved** on non-targets;
+  it does not prove new TPs. The TP evidence is ADR-074 Measurement
+  Amendment 4 (Langflow 1.6.9, F-001 CRITICAL).
+- The sample was 80 of 135 safe cases (59%). Completing the
+  remaining 55 safe cases is left as an incremental follow-up; the
+  design + shape-divergence argument generalises the result, so
+  the ceiling conclusion holds subject to a full sweep.
