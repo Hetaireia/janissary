@@ -461,6 +461,7 @@ def _build_scanner(
         ),
         private_file_read_oracle=getattr(args, "private_file_read_oracle", False),
         raw_path=getattr(args, "raw_path", False),
+        json_field=getattr(args, "json_field", None),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2413,6 +2414,21 @@ def build_parser() -> argparse.ArgumentParser:
             "equivalent of 'curl --path-as-is'. Required to reach "
             "path-traversal routes whose exploit shape relies on "
             "cross-boundary segments. Disable with --no-raw-path."
+        ),
+    )
+    scan.add_argument(
+        "--json-field",
+        default=None,
+        metavar="PATH",
+        help=(
+            "opt-in (ADR-077, D-79): dotted path into a JSON response "
+            "body (e.g. data.action_response_data.render_output.html). "
+            "When set, the private-file-read oracle extracts that scalar "
+            "field and runs its shape-divergence check on the extracted "
+            "value, so volatile envelope fields (unique IDs, nonces) and "
+            "reflection in other envelope keys do not mask real hits. "
+            "Falls back to whole-body behaviour on JSON parse failure or "
+            "path miss. Path-traversal only; off by default."
         ),
     )
     scan.add_argument(
