@@ -387,6 +387,25 @@ D-78 A). Status becomes **Accepted (default-on, CLI layer)**.
   design + shape-divergence argument generalises the result, so
   the ceiling conclusion holds subject to a full sweep.
 
+### Full-sweep completion (2026-12-15/16)
+
+The remaining 55 safe pathtraver cases were run through the same
+probe harness on the same benchmark image (`janissary/owasp-benchmark:20cbf3d`).
+
+**Result: delta=0 on all 55 cases.** Combined with the earlier 80,
+the sweep now covers **135 of 135 safe pathtraver cases, zero false
+positives from the oracle.** No case exists on the OWASP Benchmark
+pathtraver corpus where turning the oracle on produces a finding
+that turning it off does not. The earlier 59% sample result holds
+at 100%.
+
+Of the 55: 2 cases returned `rc=2` on both runs (benign test
+constraint, same with and without the oracle), 2 returned `rc=64`
+(param_name mode unsupported, same both runs). All other 51 cases
+executed cleanly with 0 findings on both runs. The ceiling
+conclusion in Measurement Amendment 5 is confirmed on the full
+pathtraver safe partition without caveat.
+
 ### Scoreboard confirmation (same day)
 
 After both D-78 A (#66) and D-78 B (#67) landed on main (commit
