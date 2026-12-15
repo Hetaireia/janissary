@@ -1,6 +1,6 @@
 # ADR-073 -- Path-mode delivery can consume the path suffix after an injection
 
-**Status:** Accepted contingent on the fix landing (2026-12-14). Fixes the
+**Status:** Accepted (2026-12-14). CLI default-on from 2026-12-15 (D-78 A). Fixes the
 delivery limit ADR-069 recorded and BL-54 / D-74 named: path-mode injection
 into placeholder N leaves everything after N -- further placeholders and the
 literal segments between and around them -- on the wire, so a vulnerability

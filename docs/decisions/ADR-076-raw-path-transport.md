@@ -1,6 +1,6 @@
 # ADR-076 -- Raw-path HTTP transport (preserve `..` and `.` on the wire)
 
-**Status:** Proposed (2026-12-14). Opt-in `--raw-path` flag. Addresses
+**Status:** Accepted (2026-12-14). CLI default-on from 2026-12-15 (D-78 A). `--raw-path` / `--no-raw-path`. Addresses
 the transport-layer wall recorded in ADR-074 Measurement Amendment 3:
 `requests`/`urllib3` normalizes `..` and `.` path segments before the
 HTTP request leaves the client, so `/a/../b` is rewritten to `/b`

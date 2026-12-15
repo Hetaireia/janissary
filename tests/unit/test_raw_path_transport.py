@@ -144,14 +144,24 @@ def test_flag_on_cli_parses():
     assert args.raw_path is True
 
 
-def test_flag_default_off_cli():
-    """F7b: absent, args.raw_path is False."""
+def test_flag_default_on_cli_after_promotion():
+    """F7b: default-on by ADR-069 Measurement Amendment 3 (2026-12-15)."""
     from janissary.cli import build_parser
 
     args = build_parser().parse_args(
         ["scan", "-u", "http://example.test/x", "-p", "p", "--no-waf"]
     )
-    assert getattr(args, "raw_path", False) is False
+    assert args.raw_path is True
+
+
+def test_flag_no_alias_disables_cli():
+    """--no-raw-path disables the default-on flag."""
+    from janissary.cli import build_parser
+
+    args = build_parser().parse_args(
+        ["scan", "-u", "http://example.test/x", "-p", "p", "--no-raw-path", "--no-waf"]
+    )
+    assert args.raw_path is False
 
 
 def test_scanner_kwarg_flows_through():

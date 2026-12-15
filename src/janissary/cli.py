@@ -2362,24 +2362,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument(
         "--raw-separator-path",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help=(
-            "opt-in (ADR-069, D-68): also emit raw-separator path-traversal "
-            "payloads whose '/' separators are not percent-encoded, for "
-            "frameworks that decode %%2F before routing. Path mode only; off "
-            "by default."
+            "ADR-069 D-68 (default-on by ADR-069 Measurement Amendment 3, "
+            "2026-12-15): emit raw-separator path-traversal payloads whose "
+            "'/' separators are not percent-encoded, for frameworks that "
+            "decode %%2F before routing. Path mode only. Disable with "
+            "--no-raw-separator-path."
         ),
     )
     scan.add_argument(
         "--consume-trailing-path-placeholders",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help=(
-            "opt-in (ADR-073, D-74): in path mode, truncate the emitted path "
-            "at the injected placeholder -- discard every later path "
-            "placeholder and the literal segments between them. Query and "
-            "fragment placeholders still fill. Combine with "
-            "--raw-separator-path to express a multi-adversarial-segment "
-            "exploit like Langflow CVE-2026-33497. Path mode only; off by default."
+            "ADR-073 D-74 (default-on by ADR-069 Measurement Amendment 3, "
+            "2026-12-15): in path mode, truncate the emitted path at the "
+            "injected placeholder -- discard every later path placeholder "
+            "and the literal segments between them. Query and fragment "
+            "placeholders still fill. Combine with --raw-separator-path to "
+            "express a multi-adversarial-segment exploit like Langflow "
+            "CVE-2026-33497. Path mode only. Disable with "
+            "--no-consume-trailing-path-placeholders."
         ),
     )
     scan.add_argument(
@@ -2396,14 +2401,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument(
         "--raw-path",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help=(
-            "opt-in (ADR-076, D-77): preserve literal '..' and '.' segments "
-            "in the request path on the wire by bypassing "
+            "ADR-076 D-77 (default-on by ADR-069 Measurement Amendment 3, "
+            "2026-12-15): preserve literal '..' and '.' segments in the "
+            "request path on the wire by bypassing "
             "requests.PreparedRequest.prepare_url normalization. Python "
             "equivalent of 'curl --path-as-is'. Required to reach "
             "path-traversal routes whose exploit shape relies on "
-            "cross-boundary segments. Off by default."
+            "cross-boundary segments. Disable with --no-raw-path."
         ),
     )
     scan.add_argument(

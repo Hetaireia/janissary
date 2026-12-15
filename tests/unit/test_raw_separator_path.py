@@ -61,11 +61,31 @@ def test_normal_payload_still_fully_encoded():
     assert "/" not in out and "%2F" in out.upper()
 
 
-def test_cli_flag_defaults_false():
+def test_cli_flag_defaults_true_after_promotion():
+    """Default-on by ADR-069 Measurement Amendment 3 (2026-12-15)."""
     from janissary.cli import build_parser
 
     args = build_parser().parse_args(
         ["scan", "-u", "http://t/{p}", "-p", "p", "--inject-in", "path"]
+    )
+    assert args.raw_separator_path is True
+
+
+def test_cli_no_flag_disables():
+    """--no-raw-separator-path opts out of the default-on behavior."""
+    from janissary.cli import build_parser
+
+    args = build_parser().parse_args(
+        [
+            "scan",
+            "-u",
+            "http://t/{p}",
+            "-p",
+            "p",
+            "--inject-in",
+            "path",
+            "--no-raw-separator-path",
+        ]
     )
     assert args.raw_separator_path is False
 
