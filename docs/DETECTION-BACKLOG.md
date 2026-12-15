@@ -436,11 +436,17 @@ Minted and resolved 2026-12-15 by ADR-077. Opt-in `--json-field PATH` flag wires
 
 Refs: D-79; ADR-077; ADR-074; src/janissary/detection/pathtraver_private_file_oracle.py; src/janissary/cli.py
 
-### BL-60 -- Oracle's empty-body short-circuit misses successful file inclusions with empty output when a JSON field is set (D-80)
+### BL-60 -- Oracle's empty-body short-circuit misses successful file inclusions with empty output when a JSON field is set (D-80) -- Done
 
-Minted 2026-12-15 from ADR-077 Measurement Amendment 1. The private-file-read oracle's candidate predicate rejects any response whose (extracted) body is empty: `if not body: return False`. For the whole-body case this is correct -- an empty HTTP response is noise. For the JSON-field case this is inverted: a successful file inclusion that produces no visible output (e.g. including `/var/www/html/wp-config.php`, which only defines PHP constants) is an empty extracted scalar inside a full envelope, and *that empty value against a non-empty baseline is the signal*. The short-circuit therefore masks exactly the exploitation shape the oracle was built to catch, on this slice. Scope: when `--json-field` is set and the extracted candidate value is empty while most extracted baselines are non-empty, treat as shape divergence rather than short-circuit. Keep the whole-body behaviour unchanged. Slice-gate against the Shield `wordpress-shield-security-lfi` entry (recall_floor=1, false_candidate_ceiling={0, <=2}); the default-on question stays for a later ADR based on the measurement. Needs its own ADR before implementation.
+Minted 2026-12-15 from ADR-077 Measurement Amendment 1 and resolved the same day by ADR-078. The private-file-read oracle now treats an extracted-empty candidate against at least one non-empty extracted baseline as a shape-divergence candidate when `--json-field` is set; whole-body behaviour unchanged. 23 new unit falsifiers green. Shield 18.5.10 ceiling PASSES at 0/0; 18.5.9 recall still 0, but root cause is now in the payload catalogue (BL-61 below), not in the oracle.
 
-Refs: D-80; ADR-077; ADR-074; src/janissary/detection/pathtraver_private_file_oracle.py; benchmark/real_apps/slices.json
+Refs: D-80; ADR-078; ADR-077; ADR-074; src/janissary/detection/pathtraver_private_file_oracle.py; benchmark/real_apps/slices.json
+
+### BL-61 -- Traversal payload catalogue lacks absolute paths to common WordPress bootstrap files (D-81)
+
+Minted 2026-12-15 from ADR-078 Measurement Amendment 1. On the Shield slice, the only payload shape that both passes the plugin's existence check (loader rejects `.php` paths that don't resolve to real files) and produces an empty `data.html` inside the full envelope is an absolute path to a silent-include file, e.g. `/var/www/html/wp-config.php`. Janissary's traversal payload catalogue does not include such absolute paths to WordPress bootstrap files; the oracle therefore never sees the signal the ADR-078 branch was built to catch, on this specific slice. Scope options for the fix ADR: (a) add a bounded set of WordPress-rooted absolute-path traversal candidates (`/var/www/html/wp-config.php`, `/var/www/html/wp-load.php`), slice-gated and off by default; or (b) a `--payload-extra PATH` CLI flag that lets a scan inject custom traversal payloads for slice-specific targets. Must preserve the OWASP Benchmark pathtraver scoreboard delta=0 that ADR-074 Measurement Amendment 5 recorded. Slice-gate against the Shield entry. Needs its own ADR before implementation.
+
+Refs: D-81; ADR-078; ADR-077; src/janissary/engine/scanner.py; benchmark/real_apps/slices.json
 
 ### Considered and not minted (2026-12-02)
 

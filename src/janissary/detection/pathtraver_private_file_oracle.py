@@ -40,8 +40,15 @@ def _extract_json_field(body: str, path: str | None) -> str:
             cur = cur[part]
         else:
             return text
-    if isinstance(cur, (str, int, float, bool)) or cur is None:
-        return "" if cur is None else str(cur)
+    # ADR-078 D1a: null and empty containers are all "empty extracted".
+    if cur is None:
+        return ""
+    if isinstance(cur, (list, dict)):
+        if len(cur) == 0:
+            return ""
+        return text  # non-empty list/dict: fall back to raw body
+    if isinstance(cur, (str, int, float, bool)):
+        return str(cur)
     return text
 
 
@@ -127,20 +134,35 @@ def private_file_candidate(
     public_assets: Sequence[PublicAsset],
     json_field: str | None = None,
 ) -> bool:
-    """Candidate predicate (ADR-074 decision 3; ADR-077 field extraction)."""
+    """Candidate predicate (ADR-074 D3; ADR-077 field extraction; ADR-078 empty-field)."""
     if payload_class != "traversal":
         return False
     if response.get("status_code") != 200:
         return False
     raw_body = response.get("body") or ""
-    body = _extract_json_field(raw_body, json_field).strip()
-    if not body:
+    # ADR-078 D1c: zero-byte raw body short-circuits.
+    if not raw_body:
         return False
+    body = _extract_json_field(raw_body, json_field).strip()
     effective_baselines = [
         _extract_json_field(b or "", json_field) for b in (baseline_bodies or [])
     ]
-    for baseline_body in effective_baselines:
-        if (baseline_body or "").strip() == body:
+    stripped_baselines = [b.strip() for b in effective_baselines]
+    # ADR-078 D1: empty extracted body. Whole-body empty stays noise;
+    # under --json-field it is signal if at least one baseline is
+    # non-empty.
+    if not body and not json_field:
+        return False
+    if not body and not any(stripped_baselines):
+        return False
+    if not body:
+        # D1 branch fires. Skip baseline-equal / reflection / public-asset
+        # (meaningless for an empty candidate); divergence is proven by
+        # D1's "at least one non-empty baseline" condition.
+        return True
+    # Non-empty body: original semantics unchanged.
+    for baseline_body in stripped_baselines:
+        if baseline_body == body:
             return False
     if is_payload_reflected(payload, body):
         return False
@@ -167,8 +189,9 @@ def check_private_file_oracle(
     control_response: dict[str, Any] | None,
     repeat_response: dict[str, Any] | None,
     json_field: str | None = None,
+    annotations: dict[str, Any] | None = None,
 ) -> bool:
-    """Full verification (ADR-074 decisions 4 and 5; ADR-077 field extraction)."""
+    """Full verification (ADR-074 D4-5; ADR-077 field extraction; ADR-078)."""
     if not private_file_candidate(
         payload=payload,
         payload_class=payload_class,
@@ -184,14 +207,32 @@ def check_private_file_oracle(
 
     body = _extract_json_field(response.get("body") or "", json_field).strip()
 
-    # Decision 5: baseline-poison guard, on extracted bodies.
-    for baseline_body in baseline_bodies or []:
-        if _extract_json_field(baseline_body or "", json_field).strip() == body:
-            return False
+    # Decision 5 baseline-poison guard, only meaningful for a non-empty
+    # candidate. For an empty candidate the D1 branch already handled it.
+    if body:
+        for baseline_body in baseline_bodies or []:
+            if _extract_json_field(baseline_body or "", json_field).strip() == body:
+                return False
 
     control_body = _extract_json_field(
         control_response.get("body") or "", json_field
     ).strip()
+
+    # ADR-078 D3a: control/baseline conflict annotation. Candidate empty,
+    # control empty, and at least one baseline non-empty: suppress and
+    # record the conflict so downstream readers see baseline staleness.
+    if (
+        json_field
+        and not body
+        and not control_body
+        and annotations is not None
+        and any(
+            _extract_json_field(b or "", json_field).strip()
+            for b in (baseline_bodies or [])
+        )
+    ):
+        annotations["baseline_control_conflict"] = True
+
     if control_body == body:
         return False
 
@@ -200,4 +241,13 @@ def check_private_file_oracle(
     repeat_body = _extract_json_field(
         repeat_response.get("body") or "", json_field
     ).strip()
-    return repeat_body == body
+    if repeat_body != body:
+        return False
+
+    # ADR-078 D7: distinguishable divergence kind for ceiling attribution.
+    if annotations is not None:
+        if json_field and not body:
+            annotations["divergence_kind"] = "empty_field_under_json_field"
+        else:
+            annotations["divergence_kind"] = "shape_divergence"
+    return True
