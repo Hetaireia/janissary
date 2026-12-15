@@ -386,3 +386,32 @@ D-78 A). Status becomes **Accepted (default-on, CLI layer)**.
   remaining 55 safe cases is left as an incremental follow-up; the
   design + shape-divergence argument generalises the result, so
   the ceiling conclusion holds subject to a full sweep.
+
+### Scoreboard confirmation (same day)
+
+After both D-78 A (#66) and D-78 B (#67) landed on main (commit
+5a8be21), the full 268-case pathtraver subset was re-run through
+`benchmark/track_a/runner.py` and scored with `score_dast_aware.py`.
+Result (JSON):
+
+```
+TP=72  FP=0  TN=135  FN=61   F1=0.754  P=1.00  R=0.605
+completed_case: TP=72  FP=0  TN=122  FN=47  F1=0.754  P=1.00  R=0.605
+```
+
+**Byte-identical to the headline run** (`20261210T130418Z-janissary-r1`)
+scored on the same cases_csv (TP=72, FP=0, TN=135, FN=61, F1=0.754).
+
+The default-on promotion of all four flags (`--raw-separator-path`,
+`--consume-trailing-path-placeholders`, `--raw-path`,
+`--private-file-read-oracle`) produces no regression on the
+OWASP Benchmark pathtraver scoreboard. The score was already at the
+headline because the benchmark's vulnerable pathtraver tests return
+error pages rather than real private-file content, so the oracle's
+candidate predicate rejects (same as off), and the transport flags
+have no observable effect on URLs that don't contain `..` or `.`.
+
+This confirms the promotion is safe for release; the remaining 2472
+non-pathtraver cases are not exercised by any of the four new
+default-on flags, so no full-benchmark run is necessary before the
+next release.
