@@ -2389,14 +2389,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument(
         "--private-file-read-oracle",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help=(
-            "opt-in (ADR-074, D-75): enable the private-file-read oracle for "
-            "path traversal. Fires when a traversal-class payload returns a "
+            "ADR-074 D-75 (default-on by ADR-074 Measurement Amendment 5, "
+            "2026-12-15): enable the private-file-read oracle for path "
+            "traversal. Fires when a traversal-class payload returns a "
             "non-baseline, non-reflected, non-public-asset body whose shape "
             "diverges sharply from baseline (content-type, length, or "
             "HTML-tags presence); verified with a control + repeat probe. "
-            "Off by default."
+            "Disable with --no-private-file-read-oracle."
         ),
     )
     scan.add_argument(
