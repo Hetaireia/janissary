@@ -91,7 +91,8 @@
         "RESOLVED 2026-12-13: archive inspection found the native templates/twig tree and no templates/php root in Shield 18.5.9; the corrected fixture mounts an empty templates/php stub without overlaying the native Twig templates.",
         "RESOLVED 2026-12-13: the former templates/twig bind mount masked the plugin archive's native Twig templates; results from that altered fixture are not treated as stock-plugin loader evidence.",
         "OPEN: the current evidence does not demonstrate that the PHP-engine branch is reachable from generic_render, that a PHP file is included, or that the php://filter source proof can pass the sink's existence check.",
-        "OPEN: the envelope-stripped render_output/html oracle has not yet been shown armed on the vulnerable pin; neither the recall_floor nor false_candidate_ceiling has passed."
+        "OPEN: the envelope-stripped render_output/html oracle has not yet been shown armed on the vulnerable pin; neither the recall_floor nor false_candidate_ceiling has passed.",
+        "RESULT 2026-12-15: ran scan on both pins with --json-field data.html (the actual response path; the slice entry's render_output.html does not exist in the live JSON). 18.5.9 returned 0 findings, 0 candidates; the delivery works but the private-file-read oracle's empty-body short-circuit filters out the one shape-divergent signal (an abs-path include that produces empty data.html). 18.5.10 returned 0 findings, 0 candidates; the generic_render action handler is removed in the fix and every request 400s. Ceiling PASSES (0 verified, 0 candidates <= 0/<=2). Recall floor NOT met. New defect minted: D-80 / BL-60 (empty-body short-circuit when a JSON field is set). Recorded as ADR-077 Measurement Amendment 1."
       ]
     }
   ],

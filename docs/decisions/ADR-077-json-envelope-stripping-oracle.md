@@ -186,3 +186,67 @@ D-79; BL-59; ADR-059; ADR-074; ADR-075; ADR-052;
 benchmark/real_apps/slices.json (wordpress-shield-security-lfi);
 src/janissary/detection/pathtraver_private_file_oracle.py;
 src/janissary/engine/scanner.py
+
+## Measurement Amendment 1 (2026-12-15)
+
+Ran the Shield 18.5.9 and 18.5.10 pins against the oracle built in D-79
+with `--json-field data.html` (the actual response path on this fixture;
+the slice entry's `render_output.html` path does not exist in the live
+JSON). Both pins returned 0 findings, 0 candidates.
+
+### 18.5.9 (vulnerable pin)
+
+- **Result:** 0 findings, 0 candidates. **Recall floor NOT met.**
+- **Delivery:** the action handler accepts unauth POSTs (confirmed by
+  live probe: `exnonce=1` returns 200 with the generic_render JSON
+  envelope).
+- **Field extraction works mechanically:** the oracle extracts
+  `data.html` as expected.
+- **Why the oracle does not fire:**
+  1. Most janissary traversal payloads land in the loader's "not
+     found" branch, producing `data.html = "Error: Template file not
+     found: ..."` (around 60 bytes) against a baseline of
+     `"Could not render Twig with following Exception: Unable to find
+     template..."` (around 140 bytes). Length ratio ~0.4, above
+     `LENGTH_RATIO_MIN=0.2` -- not divergent.
+  2. Absolute paths that pass the existence check (e.g.
+     `/var/www/html/wp-config.php`) *do* include the file, but the
+     included file produces no visible output, so the extracted
+     `data.html` is the empty string.
+  3. The private-file-read oracle's candidate predicate short-circuits
+     on empty bodies (`if not body: return False`). A successful file
+     include with no visible output is therefore filtered out -- yet
+     *that is the strongest signal of exploitation in this envelope*.
+
+### 18.5.10 (fixed pin)
+
+- **Result:** 0 findings, 0 candidates. **Ceiling PASSES (0 verified,
+  0 candidates -- below the slice's 0/<=2 bar).**
+- **Reason:** the `generic_render` action handler is removed in 18.5.10;
+  every request returns status 400 with
+  `"There was no action handler available for generic_render"`. The
+  oracle's candidate predicate rejects at `status != 200`, so the
+  ceiling holds trivially. baseline_stable_body=True on 18.5.10,
+  which is consistent with a single error shape.
+
+### Outcome and scope
+
+The oracle wiring is correct and the field-extraction path works. The
+Shield slice remains unarmed on the vulnerable pin, but for a reason
+*inside the oracle module*, not inside the delivery stack: the
+empty-body short-circuit assumes empty = benign, which is true for the
+whole-body case but inverted for a JSON-field-extracted scalar where
+the envelope is still present and the extracted field going empty is
+the signal.
+
+**New defect minted:** **D-80 / BL-60** -- "private-file-read oracle's
+empty-body short-circuit misses successful file inclusions that produce
+no visible output". Scope: an opt-in behaviour where, with `--json-field`
+set, an extracted empty scalar against a baseline of non-empty extracted
+scalars is treated as shape divergence, not as "nothing happened".
+This stays opt-in until slice-measured (Shield 18.5.9 recall 1 and
+18.5.10 ceiling held).
+
+ADR-077's default-on gate stays NOT met. The `--json-field` flag stays
+opt-in.
+
