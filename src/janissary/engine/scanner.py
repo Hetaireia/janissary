@@ -1019,6 +1019,7 @@ class Scanner:
         consume_trailing_path_placeholders: bool = False,
         private_file_read_oracle: bool = False,
         raw_path: bool = False,
+        json_field: str | None = None,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1170,6 +1171,10 @@ class Scanner:
         # D-77 (ADR-076): opt-in raw-path transport (preserve '..' and '.'
         # path segments on the wire by bypassing prepare_url normalization).
         self.raw_path = raw_path
+        # D-79 (ADR-077): opt-in JSON-field path for the private-file-read
+        # oracle. When set, the oracle extracts a scalar from this JSON
+        # path in the response body before shape-divergence check.
+        self.json_field = json_field
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.
@@ -3737,6 +3742,7 @@ class Scanner:
                         baseline_bodies=pfo_baseline_bodies,
                         baseline_content_types=pfo_baseline_types,
                         public_assets=pfo_public_assets,
+                        json_field=self.json_field,
                     ):
                         benign = self._path_benign(param)
                         if benign:
@@ -3775,6 +3781,7 @@ class Scanner:
                                 public_assets=pfo_public_assets,
                                 control_response=pfo_control,
                                 repeat_response=pfo_repeat,
+                                json_field=self.json_field,
                             ):
                                 pfo_req = getattr(r, "request", None)
                                 candidate = CandidateFinding(

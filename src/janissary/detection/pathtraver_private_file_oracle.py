@@ -12,12 +12,38 @@ Pure functions: the scanner sends the requests, this module decides.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Sequence
 from typing import Any
 
 from janissary.detection.pathtraver_reflection_guard import is_payload_reflected
 from janissary.detection.pathtraver_static_asset_oracle import PublicAsset
+
+
+def _extract_json_field(body: str, path: str | None) -> str:
+    """ADR-077: pick a scalar field from a JSON envelope.
+
+    Returns the extracted scalar as a string. Falls back to the body
+    unchanged on parse failure, path miss, or complex value.
+    """
+    if not path:
+        return body
+    text = body or ""
+    try:
+        obj: Any = json.loads(text)
+    except (ValueError, TypeError):
+        return text
+    cur = obj
+    for part in path.split("."):
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        else:
+            return text
+    if isinstance(cur, (str, int, float, bool)) or cur is None:
+        return "" if cur is None else str(cur)
+    return text
+
 
 LENGTH_RATIO_MIN = 0.2
 LENGTH_RATIO_MAX = 5.0
@@ -77,8 +103,13 @@ def _shape_diverges(
             return True
 
     median_len = _median_length(baseline_bodies)
-    if median_len > 0:
-        ratio = len(body or "") / median_len
+    body_len = len(body or "")
+    if median_len == 0:
+        # All baselines empty; a non-empty candidate is maximal divergence.
+        if body_len > 0:
+            return True
+    else:
+        ratio = body_len / median_len
         if ratio < LENGTH_RATIO_MIN or ratio > LENGTH_RATIO_MAX:
             return True
 
@@ -94,16 +125,21 @@ def private_file_candidate(
     baseline_bodies: Sequence[str],
     baseline_content_types: Sequence[str],
     public_assets: Sequence[PublicAsset],
+    json_field: str | None = None,
 ) -> bool:
-    """Candidate predicate (ADR-074 decision 3)."""
+    """Candidate predicate (ADR-074 decision 3; ADR-077 field extraction)."""
     if payload_class != "traversal":
         return False
     if response.get("status_code") != 200:
         return False
-    body = (response.get("body") or "").strip()
+    raw_body = response.get("body") or ""
+    body = _extract_json_field(raw_body, json_field).strip()
     if not body:
         return False
-    for baseline_body in baseline_bodies or []:
+    effective_baselines = [
+        _extract_json_field(b or "", json_field) for b in (baseline_bodies or [])
+    ]
+    for baseline_body in effective_baselines:
         if (baseline_body or "").strip() == body:
             return False
     if is_payload_reflected(payload, body):
@@ -115,7 +151,7 @@ def private_file_candidate(
     return _shape_diverges(
         body=body,
         content_type=content_type,
-        baseline_bodies=baseline_bodies,
+        baseline_bodies=effective_baselines,
         baseline_content_types=baseline_content_types,
     )
 
@@ -130,8 +166,9 @@ def check_private_file_oracle(
     public_assets: Sequence[PublicAsset],
     control_response: dict[str, Any] | None,
     repeat_response: dict[str, Any] | None,
+    json_field: str | None = None,
 ) -> bool:
-    """Full verification (ADR-074 decisions 4 and 5)."""
+    """Full verification (ADR-074 decisions 4 and 5; ADR-077 field extraction)."""
     if not private_file_candidate(
         payload=payload,
         payload_class=payload_class,
@@ -139,22 +176,28 @@ def check_private_file_oracle(
         baseline_bodies=baseline_bodies,
         baseline_content_types=baseline_content_types,
         public_assets=public_assets,
+        json_field=json_field,
     ):
         return False
     if control_response is None or repeat_response is None:
         return False
 
-    body = (response.get("body") or "").strip()
+    body = _extract_json_field(response.get("body") or "", json_field).strip()
 
-    # Decision 5: baseline-poison guard.
+    # Decision 5: baseline-poison guard, on extracted bodies.
     for baseline_body in baseline_bodies or []:
-        if (baseline_body or "").strip() == body:
+        if _extract_json_field(baseline_body or "", json_field).strip() == body:
             return False
 
-    control_body = (control_response.get("body") or "").strip()
+    control_body = _extract_json_field(
+        control_response.get("body") or "", json_field
+    ).strip()
     if control_body == body:
         return False
 
     if repeat_response.get("status_code") != 200:
         return False
-    return (repeat_response.get("body") or "").strip() == body
+    repeat_body = _extract_json_field(
+        repeat_response.get("body") or "", json_field
+    ).strip()
+    return repeat_body == body
