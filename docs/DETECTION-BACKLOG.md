@@ -430,6 +430,18 @@ Refs: D-78; ADR-069; ADR-073; ADR-074; ADR-076; src/janissary/engine/scanner.py;
 
 Refs: D-77; ADR-074; ADR-075; ADR-069; ADR-073; src/janissary/engine/scanner.py; benchmark/real_apps/slices.json
 
+### BL-59 -- JSON-envelope-stripping path-traversal oracle (D-79) -- Done
+
+Minted and resolved 2026-12-15 by ADR-077. Opt-in `--json-field PATH` flag wires through CLI -> Scanner -> `pathtraver_private_file_oracle`, which extracts a scalar from the named dotted path in a JSON response body and runs its shape-divergence check on the extracted value. Baseline, reflection check, and control + repeat verification all operate on the extracted field. Falls back cleanly to whole-body behaviour on parse failure or path miss. PR #70 landed the implementation; ADR-077 Measurement Amendment 1 recorded the Shield slice measurement: 18.5.10 ceiling PASSES (0/0), 18.5.9 recall still NOT met due to BL-60 below. Status stays opt-in.
+
+Refs: D-79; ADR-077; ADR-074; src/janissary/detection/pathtraver_private_file_oracle.py; src/janissary/cli.py
+
+### BL-60 -- Oracle's empty-body short-circuit misses successful file inclusions with empty output when a JSON field is set (D-80)
+
+Minted 2026-12-15 from ADR-077 Measurement Amendment 1. The private-file-read oracle's candidate predicate rejects any response whose (extracted) body is empty: `if not body: return False`. For the whole-body case this is correct -- an empty HTTP response is noise. For the JSON-field case this is inverted: a successful file inclusion that produces no visible output (e.g. including `/var/www/html/wp-config.php`, which only defines PHP constants) is an empty extracted scalar inside a full envelope, and *that empty value against a non-empty baseline is the signal*. The short-circuit therefore masks exactly the exploitation shape the oracle was built to catch, on this slice. Scope: when `--json-field` is set and the extracted candidate value is empty while most extracted baselines are non-empty, treat as shape divergence rather than short-circuit. Keep the whole-body behaviour unchanged. Slice-gate against the Shield `wordpress-shield-security-lfi` entry (recall_floor=1, false_candidate_ceiling={0, <=2}); the default-on question stays for a later ADR based on the measurement. Needs its own ADR before implementation.
+
+Refs: D-80; ADR-077; ADR-074; src/janissary/detection/pathtraver_private_file_oracle.py; benchmark/real_apps/slices.json
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
