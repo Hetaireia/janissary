@@ -87,3 +87,77 @@ corpus-gated per the `recall_floor` field on the
 The PHP source proof remains unwired. The slice has not passed its recall floor
 or false-candidate ceiling. No oracle change or proof wiring is authorised by
 this addendum.
+
+## Measurement Amendment 1 (2026-12-16) -- the Shield PHP slice does not exercise the proof
+
+By 2026-12-16 the Shield slice passes its recall floor and false-candidate
+ceiling for the *private-file-read* oracle (ADR-074/077/078/079; the slice
+RESULT lines record recall 1 on 18.5.9 and ceiling 0/0 on 18.5.10 with
+`--payload-extra /var/www/html/wp-config.php --json-field data.html`). D2 of
+this ADR held the `php://filter` source-disclosure proof until a PHP target
+could read its recall. The Shield target was examined for that purpose. It
+cannot exercise the proof, for a reason read from the plugin source, not
+inferred.
+
+### The loader cannot reach an unguarded include with a stream wrapper
+
+The render path is
+`.../fernleafsystems/wordpress-services/src/Utilities/Render.php`. It has three
+engines:
+
+- `renderTwig()` -- resolves names against the `templates/twig` roots through
+  the Twig loader; a `php://filter/...` name is not a Twig template and yields a
+  loader error, not a source read.
+- `renderPhp()` -- `$template = path_join(root, template)` then
+  `if ( Services::WpFs()->isFile( $template ) ) { include( $template ); }`.
+  `is_file()` is false for every `php://` stream wrapper, so the wrapper never
+  reaches `include()`; the response is `Error: Template file not found`.
+- `renderHtml()` -- `@include( path_join(root, template) )` with **no**
+  `is_file()` guard. This is the one path a stream wrapper would survive.
+
+Engine selection is in `BaseRender::buildRenderOutput()` and is by file
+extension only:
+
+```php
+$ext = Paths::Ext( $template );
+if ( empty( $ext ) || strtolower( $ext ) === 'twig' ) {
+    $renderer->setTemplateEngineTwig();
+} else {
+    $renderer->setTemplateEnginePhp();
+}
+```
+
+The HTML engine is **never** selected from `render_action_template`. Only Twig
+(no extension or `.twig`) and PHP (any other extension) are reachable, and the
+guard-free `renderHtml()` is unreachable through the `generic_render` action
+that the slice injects into.
+
+### Live confirmation
+
+`render_action_template=php://filter/convert.base64-encode/resource=/var/www/html/wp-config.php`
+and the `index.php` variant both return
+`data.html = "Error: Template file not found: /php://filter/..."` -- the
+`renderPhp()` existence-check branch, exactly as the source predicts. The only
+reachable PHP branch is an absolute filesystem path (e.g.
+`/var/www/html/wp-config.php`), which `include()` **executes** rather than
+discloses; that read is already detected by the private-file-read oracle
+(ADR-079 Measurement Amendment 1, F-001), and it produces no base64 run, so
+`php_source_proof` would not fire on it regardless.
+
+### Decision
+
+The proof stays **unwired**. D2's precondition -- a PHP target where the
+proof's recall and false-candidate rate can be read -- is not met by Shield:
+the proof's one signal (a `php://filter` base64 read reaching `include()`) is
+unreachable here by construction of the loader, so Shield can read neither a
+recall nor a false-candidate rate for it. Wiring an unmeasured payload onto
+every traversal parameter remains the thing this ADR's "Alternatives
+considered" rejected.
+
+A new backlog item, **BL-62 / D-82**, records what a target must do to measure
+the proof: reach an `include()` (or an `fopen`/`file_get_contents`) on an
+attacker-controlled path **without** an `is_file()`/`realpath()` guard that
+strips stream wrappers, or a validator the BL-6 bypass matrix can defeat into
+delivering one. The proof function and its 18 tests stand unchanged; only the
+wiring stays held, now with a measured reason rather than only the absence of a
+target.
