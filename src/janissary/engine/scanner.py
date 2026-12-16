@@ -1020,6 +1020,7 @@ class Scanner:
         private_file_read_oracle: bool = False,
         raw_path: bool = False,
         json_field: str | None = None,
+        payload_extra: list[str] | None = None,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1175,6 +1176,8 @@ class Scanner:
         # oracle. When set, the oracle extracts a scalar from this JSON
         # path in the response body before shape-divergence check.
         self.json_field = json_field
+        # D-81 (ADR-079): opt-in operator-supplied traversal payload values.
+        self.payload_extra = list(payload_extra) if payload_extra else []
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.
@@ -1240,6 +1243,11 @@ class Scanner:
         # D-68 (ADR-069): opt-in raw-separator path family, path mode only.
         if self.raw_separator_path and self.inject_in == "path":
             self._payloads.extend(RAW_SEPARATOR_PATH_PAYLOADS)
+        # D-81 (ADR-079): opt-in operator-supplied traversal values, any mode.
+        for _i, _extra in enumerate(self.payload_extra, start=1):
+            self._payloads.append(
+                (f"extra_payload_{_i}", _extra, "traversal", "critical")
+            )
         if self.inject_in == "json-body":
             # json-body: filter to categories declared in the template's
             # _categories field. Default ["ssrf"] preserves backward
