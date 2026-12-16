@@ -1,0 +1,138 @@
+"""E-value ledger for computed-proof oracles (ADR-080, D-61).
+
+An advisory statistic: for a verified finding whose proof is a token the scanner
+*computed* and never transmitted, state a conservative false-alarm probability
+read off the received response, turn it into an e-value (its reciprocal), and
+combine e-values across a scan with e-BH false-discovery-rate control (valid
+under arbitrary dependence).
+
+Pure functions; no I/O. Advisory only: nothing here changes a finding's grade
+or suppresses it. Today the one admitted oracle is the command-injection
+arithmetic echo (ADR-050); its token is ``JNSRY_<A*B>`` where ``A`` and ``B``
+are per-scan 4-digit factors and the product is never sent.
+"""
+
+from __future__ import annotations
+
+import re
+
+# ADR-050: factors are drawn uniformly from [1000, 9999].
+ARITH_FACTOR_MIN = 1000
+ARITH_FACTOR_MAX = 9999
+# The secret is the ordered pair (A, B); every pair is equally likely.
+ARITH_PAIR_SPACE = (ARITH_FACTOR_MAX - ARITH_FACTOR_MIN + 1) ** 2  # 9000**2
+
+# Oracles admitted to the ledger: proof token is computed and never transmitted,
+# unpredictable, with a known per-value probability (ADR-080 D1).
+_ADMITTED = frozenset({"cmdi_echo_arith"})
+
+_PRODUCT_MIN = ARITH_FACTOR_MIN * ARITH_FACTOR_MIN  # 1_000_000
+_PRODUCT_MAX = ARITH_FACTOR_MAX * ARITH_FACTOR_MAX  # 99_980_001
+
+_DIGIT_RUN = re.compile(r"\d+")
+# The proof run is a digit run immediately preceded by the fixed marker.
+_PROOF_RUN = re.compile(r"JNSRY_(\d+)")
+
+
+def is_admissible(oracle_name: str) -> bool:
+    """True when the oracle's proof meets ADR-080 D1 (computed, not sent)."""
+    return oracle_name in _ADMITTED
+
+
+def arith_factor_pairs(c: int) -> int:
+    """Ordered pairs (a, b) in [1000, 9999] with a*b == c (ADR-080 D1.3).
+
+    This is the exact numerator of P(t = c) = f(c)/S under uniform (A, B).
+    """
+    if c < _PRODUCT_MIN or c > _PRODUCT_MAX:
+        return 0
+    count = 0
+    a = ARITH_FACTOR_MIN
+    while a * a <= c:
+        if c % a == 0:
+            b = c // a
+            if ARITH_FACTOR_MIN <= b <= ARITH_FACTOR_MAX:
+                # a != b -> two ordered pairs (a,b) and (b,a); a == b -> one.
+                count += 1 if a == b else 2
+        a += 1
+    return count
+
+
+def arith_candidates(body: str, product: int) -> list[int]:
+    """Maximal digit runs that could coincidentally equal the product.
+
+    The proof run -- a digit run immediately after ``JNSRY_`` whose value is the
+    product -- is excluded; it is the proof, not a chance coincidence. Every
+    other maximal digit run is a candidate (values out of range weigh 0).
+    """
+    proof_spans = [
+        m.span(1) for m in _PROOF_RUN.finditer(body) if int(m.group(1)) == product
+    ]
+    candidates: list[int] = []
+    for m in _DIGIT_RUN.finditer(body):
+        if any(m.start() == ps and m.end() == pe for ps, pe in proof_spans):
+            continue
+        candidates.append(int(m.group(0)))
+    return candidates
+
+
+def arith_null_probability(body: str, product: int) -> float:
+    """Conservative false-alarm probability p = (sum f(c))/S, clamped to [0, 1].
+
+    Union bound over the candidate values present in the response (ADR-080 D2).
+    """
+    weight = sum(arith_factor_pairs(c) for c in arith_candidates(body, product))
+    p = weight / ARITH_PAIR_SPACE
+    return 1.0 if p >= 1.0 else p
+
+
+def _fired(body: str, product: int) -> bool:
+    """The oracle fired iff the proof run (JNSRY_<product>) is present."""
+    return any(int(m.group(1)) == product for m in _PROOF_RUN.finditer(body))
+
+
+def ledger_entry(oracle_name: str, body: str, product: int) -> dict | None:
+    """A ledger record for a verified finding, or None.
+
+    None when the oracle is not admitted (ADR-080 D1) or did not fire. The
+    record carries the pair space, the candidate count, the summed factorisation
+    weight W (so probability = W/space), the probability and the e-value.
+    """
+    if not is_admissible(oracle_name):
+        return None
+    if not _fired(body, product):
+        return None
+    candidates = arith_candidates(body, product)
+    weight = sum(arith_factor_pairs(c) for c in candidates)
+    p = weight / ARITH_PAIR_SPACE
+    p = 1.0 if p >= 1.0 else p
+    # p == 0 means no coincidence candidate at all: the strongest possible
+    # evidence this ledger can express. Report the floor e-value = space.
+    e = float(ARITH_PAIR_SPACE) if p == 0.0 else 1.0 / p
+    return {
+        "oracle": oracle_name,
+        "space": ARITH_PAIR_SPACE,
+        "candidate_count": len(candidates),
+        "weight": weight,
+        "probability": p if p > 0.0 else 1.0 / ARITH_PAIR_SPACE,
+        "e_value": e,
+    }
+
+
+def ebh(evalues: list[float], alpha: float) -> dict:
+    """e-BH false-discovery-rate control (ADR-080 D3).
+
+    Sort e-values descending; reject the largest k for which the k-th largest
+    e-value is at least m/(alpha*k). Valid under arbitrary dependence. Returns
+    the rejected count, the e-value threshold, and the FDR bound (alpha).
+    """
+    m = len(evalues)
+    if m == 0:
+        return {"rejected_count": 0, "threshold": float("inf"), "fdr_bound": alpha}
+    ordered = sorted(evalues, reverse=True)
+    best_k = 0
+    for k in range(1, m + 1):
+        if ordered[k - 1] >= m / (alpha * k):
+            best_k = k
+    threshold = (m / (alpha * best_k)) if best_k else float("inf")
+    return {"rejected_count": best_k, "threshold": threshold, "fdr_bound": alpha}
