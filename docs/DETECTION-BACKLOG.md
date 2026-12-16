@@ -323,7 +323,7 @@ Refs: D-62; M89; BL-35; benchmark/track_a/
 
 ### BL-43 -- PHP-aware local-file-inclusion confirmers and bypass families (D-63)
 
-Status: [Era: 2026 (current, gated)] Partly done 2026-12-03 (Tier 1, minted 2026-12-02). ADR-059 is Accepted for the proof function; the `php://filter` source-disclosure proof is `detection/lfi_php_source.py` with 18 tests. It is not wired into the traversal chain because Track A has no PHP target against which to measure it. The bypass matrix and the `file.php` differential remain open and require the D-62 PHP slice before implementation or detection claims. Extends BL-6 (D-29).
+Status: [Era: 2026 (current, gated)] Partly done 2026-12-03 (Tier 1, minted 2026-12-02); source-disclosure proof still unwired after the 2026-12-16 Shield check. ADR-059 is Accepted for the proof function; the `php://filter` source-disclosure proof is `detection/lfi_php_source.py` with 18 tests. It is not wired into the traversal chain because no reachable PHP target has been found against which to measure it. The Shield slice -- now a live, arming PHP LFI target for the private-file-read oracle (ADR-079 am.1) -- was examined on 2026-12-16 and does NOT exercise the proof: its loader selects the engine by extension (empty/.twig -> Twig, else -> PHP), never reaching the guard-free `renderHtml()` `@include`; the reachable `renderPhp()` guards with `is_file()`, false for every `php://` stream wrapper, so the wrapper never reaches `include()`. Recorded as ADR-059 Measurement Amendment 1 and a slice RESULT. The need for a target that reaches an unguarded include is now BL-62 / D-82. The bypass matrix and the `file.php` differential remain open and still require a PHP slice that can read a recall. Extends BL-6 (D-29).
 
 Gap: the traversal chain assumes a Java-style read of a host file. Real local-file-inclusion findings are mostly PHP, and the chain has no payload or confirmer for PHP stream wrappers or for validators that strip or prefix-check.
 
@@ -447,6 +447,14 @@ Refs: D-80; ADR-078; ADR-077; ADR-074; src/janissary/detection/pathtraver_privat
 Minted 2026-12-15 from ADR-078 Measurement Amendment 1 and resolved the same day by ADR-079. Chose option (b): a repeatable `--payload-extra VALUE` CLI flag that adds operator-supplied traversal-class payload values to a scan, injected in whatever `--inject-in` mode is used and flowing through the full path-traversal oracle stack. Opt-in and empty by default, so the built-in catalogue (and the OWASP Benchmark) are untouched. Shield 18.5.9 with `--payload-extra /var/www/html/wp-config.php` now fires F-001 CRITICAL (recall 1); 18.5.10 ceiling holds at 0/0; OWASP pathtraver scoreboard delta=0 (TP=72/FP=0/TN=135/FN=61, byte-identical to headline). The Shield slice now passes both its recall_floor and false_candidate_ceiling. 7 unit falsifiers green. A later ADR can wire a per-slice `payload_extra` list into the slice driver.
 
 Refs: D-81; ADR-079; ADR-078; ADR-077; src/janissary/engine/scanner.py; src/janissary/cli.py; benchmark/real_apps/slices.json
+
+### BL-62 -- No reachable PHP target to measure the php://filter source-disclosure proof (D-82)
+
+Minted 2026-12-16 from ADR-059 Measurement Amendment 1. D-63's source-disclosure proof (`detection/lfi_php_source.py`) is pure and tested but stays unwired because no available PHP target exercises it. The Shield slice -- the one live, arming PHP LFI target (ADR-079 am.1) -- was examined and cannot: its loader selects the engine by extension (empty/`.twig` -> Twig, else -> PHP) and never reaches the guard-free `renderHtml()` `@include`; the reachable `renderPhp()` guards with `is_file()`, which is false for every `php://` stream wrapper, so the wrapper never reaches `include()`. The reachable PHP branch is an absolute filesystem path, which `include()` executes (no base64 source) and which the private-file-read oracle already detects.
+
+Needs: a PHP target that reaches an `include()`/`fopen()`/`file_get_contents()` on an attacker-controlled path **without** an `is_file()`/`realpath()` guard that strips stream wrappers, or a validator the BL-6 bypass matrix can defeat into delivering one (`....//`, base-dir-then-traversal, trailing-slash, double-encoding, fullwidth solidus). Such a target would let the proof's recall and false-candidate rate be read before wiring, satisfying ADR-059 D2. Until then the proof stays held. Candidate sources: a second real-app slice with a known php://filter LFI, or a purpose-built fixture under `benchmark/real_apps/`.
+
+Refs: D-82; D-63; ADR-059; BL-43; BL-6; src/janissary/detection/lfi_php_source.py; benchmark/real_apps/slices.json
 
 ### Considered and not minted (2026-12-02)
 
