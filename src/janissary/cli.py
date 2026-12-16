@@ -111,6 +111,13 @@ def _summary_to_dict(summary: ScanSummary) -> dict:
     if caps:  # ADR-061 E4b: only present when an upload probe ran
         base["upload_capabilities"] = caps
         base["upload_cleanup_manifest"] = _upload_cleanup_manifest(summary)
+    # ADR-080 (D-83): advisory e-value ledger. Only present when an admitted
+    # computed-proof finding was recorded; absent otherwise.
+    from janissary.detection import evalue_ledger
+
+    evalue_fdr = evalue_ledger.scan_block(list(getattr(summary, "evalue_entries", [])))
+    if evalue_fdr is not None:
+        base["evalue_fdr"] = evalue_fdr
     return base
 
 

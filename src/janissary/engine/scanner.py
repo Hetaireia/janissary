@@ -30,6 +30,7 @@ from janissary.detection import (
     check_trustbound_oracle,
     check_weakrand_oracle,
     check_xpath_error_oracle,
+    evalue_ledger,
 )
 from janissary.detection.blind_sqli_oracle import check_blind_sqli_oracle
 from janissary.detection.collapse_oracle import check_traversal_collapse_oracle
@@ -854,6 +855,11 @@ class ScanSummary:
     # findings or candidates. See docs/CAPABILITIES.md for the classifier
     # contract (pure-function, no new outbound requests).
     stack_profile: dict | None = None
+    # ADR-080 (D-61/D-83): advisory e-value ledger records, one per admitted
+    # computed-proof finding (the command-injection arithmetic echo today).
+    # Accumulated at emit time; the scan-level e-BH block is assembled from
+    # these at report time. Never enters findings or candidates; advisory only.
+    evalue_entries: list = field(default_factory=list)
 
     # Shared with cli.py, which tests auth_state against it directly because its
     # summary printers also receive test doubles, where a property would be a mock.
@@ -4156,6 +4162,21 @@ class Scanner:
                         continue
                     finding = _to_scan_finding(result)
                     summary.emit(finding)
+                    # ADR-080 (D-83): advisory e-value ledger. For an admitted
+                    # computed-proof oracle, record the per-finding null and
+                    # e-value read off the response in hand. Advisory only:
+                    # the finding is unchanged; a None entry (not admitted or
+                    # proof absent) records nothing.
+                    _entry = evalue_ledger.ledger_entry(name, snapshot.body, value)
+                    if _entry is not None:
+                        summary.evalue_entries.append(
+                            {
+                                **_entry,
+                                "fingerprint": finding.fingerprint,
+                                "param": param,
+                                "payload_name": name,
+                            }
+                        )
                     if not quiet:
                         _say(
                             f"  [{param}] {name} -> "
