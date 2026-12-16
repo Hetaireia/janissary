@@ -462,6 +462,7 @@ def _build_scanner(
         private_file_read_oracle=getattr(args, "private_file_read_oracle", False),
         raw_path=getattr(args, "raw_path", False),
         json_field=getattr(args, "json_field", None),
+        payload_extra=getattr(args, "payload_extra", None),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2429,6 +2430,21 @@ def build_parser() -> argparse.ArgumentParser:
             "reflection in other envelope keys do not mask real hits. "
             "Falls back to whole-body behaviour on JSON parse failure or "
             "path miss. Path-traversal only; off by default."
+        ),
+    )
+    scan.add_argument(
+        "--payload-extra",
+        action="append",
+        default=None,
+        metavar="VALUE",
+        help=(
+            "opt-in (ADR-079, D-81): add a custom traversal-class payload "
+            "value to the scan. Repeatable. Each value is injected into "
+            "the named parameter(s) in whatever --inject-in mode is used "
+            "and flows through the full path-traversal oracle stack. Use "
+            "for target-specific exploit values that are not in the "
+            "built-in catalogue, e.g. an absolute path into the app's "
+            "docroot (/var/www/html/wp-config.php). Off by default."
         ),
     )
     scan.add_argument(

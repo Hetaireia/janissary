@@ -442,11 +442,11 @@ Minted 2026-12-15 from ADR-077 Measurement Amendment 1 and resolved the same day
 
 Refs: D-80; ADR-078; ADR-077; ADR-074; src/janissary/detection/pathtraver_private_file_oracle.py; benchmark/real_apps/slices.json
 
-### BL-61 -- Traversal payload catalogue lacks absolute paths to common WordPress bootstrap files (D-81)
+### BL-61 -- Traversal payload catalogue lacks absolute paths to common WordPress bootstrap files (D-81) -- Done
 
-Minted 2026-12-15 from ADR-078 Measurement Amendment 1. On the Shield slice, the only payload shape that both passes the plugin's existence check (loader rejects `.php` paths that don't resolve to real files) and produces an empty `data.html` inside the full envelope is an absolute path to a silent-include file, e.g. `/var/www/html/wp-config.php`. Janissary's traversal payload catalogue does not include such absolute paths to WordPress bootstrap files; the oracle therefore never sees the signal the ADR-078 branch was built to catch, on this specific slice. Scope options for the fix ADR: (a) add a bounded set of WordPress-rooted absolute-path traversal candidates (`/var/www/html/wp-config.php`, `/var/www/html/wp-load.php`), slice-gated and off by default; or (b) a `--payload-extra PATH` CLI flag that lets a scan inject custom traversal payloads for slice-specific targets. Must preserve the OWASP Benchmark pathtraver scoreboard delta=0 that ADR-074 Measurement Amendment 5 recorded. Slice-gate against the Shield entry. Needs its own ADR before implementation.
+Minted 2026-12-15 from ADR-078 Measurement Amendment 1 and resolved the same day by ADR-079. Chose option (b): a repeatable `--payload-extra VALUE` CLI flag that adds operator-supplied traversal-class payload values to a scan, injected in whatever `--inject-in` mode is used and flowing through the full path-traversal oracle stack. Opt-in and empty by default, so the built-in catalogue (and the OWASP Benchmark) are untouched. Shield 18.5.9 with `--payload-extra /var/www/html/wp-config.php` now fires F-001 CRITICAL (recall 1); 18.5.10 ceiling holds at 0/0; OWASP pathtraver scoreboard delta=0 (TP=72/FP=0/TN=135/FN=61, byte-identical to headline). The Shield slice now passes both its recall_floor and false_candidate_ceiling. 7 unit falsifiers green. A later ADR can wire a per-slice `payload_extra` list into the slice driver.
 
-Refs: D-81; ADR-078; ADR-077; src/janissary/engine/scanner.py; benchmark/real_apps/slices.json
+Refs: D-81; ADR-079; ADR-078; ADR-077; src/janissary/engine/scanner.py; src/janissary/cli.py; benchmark/real_apps/slices.json
 
 ### Considered and not minted (2026-12-02)
 
