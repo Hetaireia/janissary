@@ -18,6 +18,9 @@ Merge semantics, chosen deliberately:
   waf, pacer                 first non-None (same host, one detection is
                              representative; summing delay stats would
                              describe no real scan)
+  evalue_entries             concatenated (ADR-080 D-83): one advisory ledger
+                             record per admitted finding, pooled for the
+                             scan-level e-BH computed at report time
   groups                     RECOMPUTED from the merged findings, never
                              carried over
 
@@ -72,6 +75,8 @@ def merge_scan_summaries(summaries: list[ScanSummary]) -> ScanSummary:
             merged.candidates.append(c)
         for rec in getattr(s, "upload_capabilities", ()):  # ADR-061 E4b
             merged.upload_capabilities.append(rec)
+        for ev in getattr(s, "evalue_entries", ()):  # ADR-080 (D-83)
+            merged.evalue_entries.append(ev)
         # ADR-060/061: carry the strongest upload grade seen across targets.
         if getattr(s, "detection_only", False):
             merged.detection_only = True

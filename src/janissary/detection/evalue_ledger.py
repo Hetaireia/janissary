@@ -32,11 +32,27 @@ _PRODUCT_MAX = ARITH_FACTOR_MAX * ARITH_FACTOR_MAX  # 99_980_001
 _DIGIT_RUN = re.compile(r"\d+")
 # The proof run is a digit run immediately preceded by the fixed marker.
 _PROOF_RUN = re.compile(r"JNSRY_(\d+)")
+# The arithmetic echo payload carries the factors (never the product).
+_PAYLOAD_FACTORS = re.compile(r"JNSRY_\$\(\((\d+)\*(\d+)\)\)")
+
+DEFAULT_ALPHA = 0.05
 
 
 def is_admissible(oracle_name: str) -> bool:
     """True when the oracle's proof meets ADR-080 D1 (computed, not sent)."""
     return oracle_name in _ADMITTED
+
+
+def arith_product_from_payload(payload_value: str) -> int | None:
+    """The product A*B from a ``JNSRY_$((A*B))`` payload, or None.
+
+    The payload transmits the factors; the product is the proof token the
+    target can only produce by executing the echo (ADR-050).
+    """
+    m = _PAYLOAD_FACTORS.search(payload_value or "")
+    if not m:
+        return None
+    return int(m.group(1)) * int(m.group(2))
 
 
 def arith_factor_pairs(c: int) -> int:
@@ -91,14 +107,19 @@ def _fired(body: str, product: int) -> bool:
     return any(int(m.group(1)) == product for m in _PROOF_RUN.finditer(body))
 
 
-def ledger_entry(oracle_name: str, body: str, product: int) -> dict | None:
+def ledger_entry(oracle_name: str, body: str, payload_value: str) -> dict | None:
     """A ledger record for a verified finding, or None.
 
-    None when the oracle is not admitted (ADR-080 D1) or did not fire. The
-    record carries the pair space, the candidate count, the summed factorisation
-    weight W (so probability = W/space), the probability and the e-value.
+    None when the oracle is not admitted (ADR-080 D1), the payload is not a
+    recognised arithmetic echo, or the proof token did not fire in the body.
+    The record carries the pair space, the candidate count, the summed
+    factorisation weight W (so probability = W/space), the probability and the
+    e-value.
     """
     if not is_admissible(oracle_name):
+        return None
+    product = arith_product_from_payload(payload_value)
+    if product is None:
         return None
     if not _fired(body, product):
         return None
@@ -136,3 +157,23 @@ def ebh(evalues: list[float], alpha: float) -> dict:
             best_k = k
     threshold = (m / (alpha * best_k)) if best_k else float("inf")
     return {"rejected_count": best_k, "threshold": threshold, "fdr_bound": alpha}
+
+
+def scan_block(entries: list[dict], alpha: float = DEFAULT_ALPHA) -> dict | None:
+    """The scan-level advisory block (ADR-080 D5 step 2), or None if empty.
+
+    ``entries`` are per-finding ledger records (each carrying an ``e_value``).
+    Returns the alpha, the entries, and the e-BH result over their e-values.
+    None when there are no entries, so the block is absent from a scan that
+    produced no admitted finding.
+    """
+    if not entries:
+        return None
+    result = ebh([e["e_value"] for e in entries], alpha)
+    return {
+        "alpha": alpha,
+        "entries": list(entries),
+        "rejected_count": result["rejected_count"],
+        "threshold": result["threshold"],
+        "fdr_bound": result["fdr_bound"],
+    }

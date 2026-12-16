@@ -40,10 +40,15 @@ def test_f2_proof_run_excluded_and_firing():
     assert 1003002 in cands
 
 
+def test_f2_product_from_payload():
+    assert el.arith_product_from_payload("; echo JNSRY_$((4523*7891))") == 4523 * 7891
+    assert el.arith_product_from_payload("no echo here") is None
+
+
 def test_f2_not_fired_returns_none():
-    product = 4523 * 7891
+    payload = "; echo JNSRY_$((4523*7891))"
     body = "no marker here, just 12345678 numbers"
-    assert el.ledger_entry("cmdi_echo_arith", body, product) is None
+    assert el.ledger_entry("cmdi_echo_arith", body, payload) is None
 
 
 # F3 -- union bound
@@ -78,8 +83,9 @@ def test_f3_clamp_to_one():
 # F4 -- e-value
 def test_f4_evalue_clean_hit():
     product = 1001 * 1002
+    payload = "; echo JNSRY_$((1001*1002))"
     body = f"JNSRY_{product} and 1000000 tail"  # one extra candidate, f=1
-    entry = el.ledger_entry("cmdi_echo_arith", body, product)
+    entry = el.ledger_entry("cmdi_echo_arith", body, payload)
     assert entry is not None
     assert entry["probability"] == pytest.approx(1 / el.ARITH_PAIR_SPACE)
     assert entry["e_value"] == pytest.approx(el.ARITH_PAIR_SPACE)
@@ -113,15 +119,41 @@ def test_f5_ebh_none_pass():
 # F6 -- advisory: non-admitted oracle yields nothing
 def test_f6_non_admitted_oracle_no_entry():
     product = 1001 * 1002
+    payload = "; echo JNSRY_$((1001*1002))"
     body = f"JNSRY_{product}"
-    assert el.ledger_entry("sqli_computed_pair", body, product) is None
+    assert el.ledger_entry("sqli_computed_pair", body, payload) is None
 
 
 # F7 -- determinism
 def test_f7_determinism():
     product = 4523 * 7891
+    payload = "; echo JNSRY_$((4523*7891))"
     body = f"JNSRY_{product} and 1000000"
-    e1 = el.ledger_entry("cmdi_echo_arith", body, product)
-    e2 = el.ledger_entry("cmdi_echo_arith", body, product)
+    e1 = el.ledger_entry("cmdi_echo_arith", body, payload)
+    e2 = el.ledger_entry("cmdi_echo_arith", body, payload)
     assert e1 == e2
     assert not math.isnan(e1["probability"])
+
+
+# F14 -- scan_block assembles entries + e-BH; None when empty
+def test_f14_scan_block_empty_is_none():
+    assert el.scan_block([], alpha=0.05) is None
+
+
+def test_f14_scan_block_shape_and_ebh():
+    entries = [
+        {"fingerprint": "a", "probability": 1e-8, "e_value": 1e8},
+        {"fingerprint": "b", "probability": 1e-6, "e_value": 1e6},
+        {"fingerprint": "c", "probability": 0.5, "e_value": 2.0},
+    ]
+    block = el.scan_block(entries, alpha=0.05)
+    assert block["alpha"] == 0.05
+    assert block["entries"] == entries
+    # same hand example as F5: k* = 2
+    assert block["rejected_count"] == 2
+    assert block["fdr_bound"] == pytest.approx(0.05)
+
+
+def test_f14_scan_block_default_alpha():
+    block = el.scan_block([{"fingerprint": "a", "probability": 1e-8, "e_value": 1e8}])
+    assert block["alpha"] == el.DEFAULT_ALPHA

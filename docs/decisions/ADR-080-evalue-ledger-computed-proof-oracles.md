@@ -1,6 +1,6 @@
 # ADR-080 -- E-value ledger for computed-proof oracles (D-61)
 
-**Status:** Proposed (2026-12-16)
+**Status:** Accepted (2026-12-16)
 **Defects:** D-61 / BL-41
 **Related:** ADR-050 (command-injection computed echo -- the first admissible
 oracle), ADR-056 (SQL computed pair -- recorded D-61 blocked on an exact
@@ -116,11 +116,22 @@ shipped oracle that meets D1 today.
   e-value, a `ledger_entry` for an admitted verified finding, and `ebh`. Fully
   falsifier-tested. Nothing in a scan changes yet, so no report-schema or
   export change rides along.
-- **Step 2 (a tracked follow-up, BL-63 / D-83).** Wire the ledger into the scan:
-  attach `probability` and `e_value` to each admitted verified finding
-  (additive keys) and emit the scan-level `evalue_fdr` block from `ebh`. This
-  owns the report-schema change and its export/self-scan tests, and keeps the
-  advisory-only invariant (D4) under test. Held out of step 1 so the schema
+- **Step 2 (this follow-up, BL-63 / D-83).** Wire the ledger into the scan as a
+  single advisory block, not as keys scattered onto the finding records. When an
+  admitted oracle's verified finding is emitted, the scanner computes its
+  `ledger_entry` from the response in hand and accumulates it on the summary
+  (`ScanSummary.evalue_entries`, carried through sub-summary merge like
+  findings). At report time the serializer emits one top-level `evalue_fdr`
+  block -- the same shape as the `waf` / `pacer` / `stack_profile` advisory
+  blocks -- holding the per-finding entries (each keyed by the finding's
+  fingerprint, with its `probability` and `e_value`) and the scan-level e-BH
+  result at a default `alpha = 0.05`.
+
+  This keeps the advisory statistic in one place, out of the finding stream, so
+  the finding reporting contract is untouched and D4 holds by construction: no
+  finding field changes, nothing is suppressed, and no request is added. The
+  e-BH math stays in `evalue_ledger` (a `scan_block` helper) with its own
+  falsifiers; the serializer only calls it. Held out of step 1 so this report
   change is reviewed on its own, as ADR-059 held its proof's wiring.
 
 A **nonce-hash oracle** (a per-scan nonce proven by `sha256(nonce)` appearing,

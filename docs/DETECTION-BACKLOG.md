@@ -456,7 +456,9 @@ Needs: a PHP target that reaches an `include()`/`fopen()`/`file_get_contents()` 
 
 Refs: D-82; D-63; ADR-059; BL-43; BL-6; src/janissary/detection/lfi_php_source.py; benchmark/real_apps/slices.json
 
-### BL-63 -- Wire the e-value ledger into the scan report (D-83)
+### BL-63 -- Wire the e-value ledger into the scan report (D-83) -- Done
+
+Done 2026-12-16 by ADR-080 D5 step 2. The scanner records one advisory `evalue_ledger.ledger_entry` per admitted verified finding (the command-injection arithmetic echo) at emit time, pooled on `ScanSummary.evalue_entries` and carried through sub-summary merge. The serializer emits a single top-level `evalue_fdr` block (`evalue_ledger.scan_block`) holding the per-finding entries keyed by fingerprint and the scan-level e-BH result at alpha=0.05. The block is absent when no admitted finding fired. Advisory only: no finding field changes, nothing is suppressed, no request is added (ADR-080 D4). Falsifiers F14 (scan_block) in `test_evalue_ledger.py`; wiring + advisory-only + merge in `test_scanner_evalue_ledger.py`.
 
 Minted 2026-12-16 from ADR-080 D5 (step 2). ADR-080 landed the e-value ledger as pure, falsifier-tested functions (`src/janissary/detection/evalue_ledger.py`) but did not touch the scan report. This item wires it: attach `probability` and `e_value` to each admitted verified finding (the command-injection arithmetic echo today) as additive keys, and emit a scan-level `evalue_fdr` block from `ebh(...)`. It owns the report-schema change and its export/self-scan tests, and must keep ADR-080's advisory-only invariant (D4) under test: no grade change, no suppression, no added requests. The injection point is `analyzer.py` where the `command_output` finding with the `_cmd_arith_token` is built (the response body and payload factors are in scope there); the scan-level block is assembled where the export is.
 
