@@ -303,7 +303,7 @@ Refs: D-60; ADR-040; ADR-051; ADR-001; src/janissary/engine/dom_hash.py
 
 ### BL-41 -- E-value ledger for computed-proof oracles (D-61)
 
-Status: [Era: 2027 (modern)] Candidate (Tier 1, not queued; depends on D-59), minted 2026-12-02. Preferred over the p-value route.
+Status: [Era: 2027 (modern)] Unblocked and core landed 2026-12-16 by ADR-080; minted 2026-12-02 (Tier 1). The block recorded in ADR-056/058 was that no exact *response-text* null exists. ADR-080 resolves it by taking the null from the scanner's own per-scan draw, not the response: for the command-injection arithmetic echo the proof token is the product of two uniform 4-digit factors, never transmitted, so a received value `c` coincides with probability exactly `f(c)/S` (`f` = in-range factor-pair count, `S = 9000^2`), and a union bound over the candidates present in the response gives a conservative per-finding `p`; `e = 1/p`; e-BH combines them with FDR control under arbitrary dependence. Advisory only. Step 1 (the pure ledger + 13 falsifiers) is in `evalue_ledger.py`; step 2 (wiring into the report) is BL-63 / D-83. Preferred over the p-value route.
 
 Gap: a scan has no stated false-alarm probability per oracle and no scan-level error control. P-value methods need a null distribution per evaluation, which a boolean exact-match oracle does not have. A computed-proof oracle does: the chance that a random response contains a per-scan product of two 4-digit numbers is about 1 in 10^7, and a hash of a per-scan nonce about 2^-128. That stated probability gives an e-value (its reciprocal), and e-values combine across oracles and across dependent probes with false-discovery-rate control under any dependence (the e-BH procedure), without the penalty a dependence correction would add.
 
@@ -455,6 +455,12 @@ Minted 2026-12-16 from ADR-059 Measurement Amendment 1. D-63's source-disclosure
 Needs: a PHP target that reaches an `include()`/`fopen()`/`file_get_contents()` on an attacker-controlled path **without** an `is_file()`/`realpath()` guard that strips stream wrappers, or a validator the BL-6 bypass matrix can defeat into delivering one (`....//`, base-dir-then-traversal, trailing-slash, double-encoding, fullwidth solidus). Such a target would let the proof's recall and false-candidate rate be read before wiring, satisfying ADR-059 D2. Until then the proof stays held. Candidate sources: a second real-app slice with a known php://filter LFI, or a purpose-built fixture under `benchmark/real_apps/`.
 
 Refs: D-82; D-63; ADR-059; BL-43; BL-6; src/janissary/detection/lfi_php_source.py; benchmark/real_apps/slices.json
+
+### BL-63 -- Wire the e-value ledger into the scan report (D-83)
+
+Minted 2026-12-16 from ADR-080 D5 (step 2). ADR-080 landed the e-value ledger as pure, falsifier-tested functions (`src/janissary/detection/evalue_ledger.py`) but did not touch the scan report. This item wires it: attach `probability` and `e_value` to each admitted verified finding (the command-injection arithmetic echo today) as additive keys, and emit a scan-level `evalue_fdr` block from `ebh(...)`. It owns the report-schema change and its export/self-scan tests, and must keep ADR-080's advisory-only invariant (D4) under test: no grade change, no suppression, no added requests. The injection point is `analyzer.py` where the `command_output` finding with the `_cmd_arith_token` is built (the response body and payload factors are in scope there); the scan-level block is assembled where the export is.
+
+Refs: D-83; ADR-080; D-61; BL-41; src/janissary/detection/evalue_ledger.py; src/janissary/detection/analyzer.py
 
 ### Considered and not minted (2026-12-02)
 
