@@ -12,8 +12,22 @@ DATA = json.loads(SLICES.read_text(encoding="utf-8"))
 TARGETS = DATA["targets"]
 
 
-def test_the_file_says_it_has_not_been_run():
-    assert "not run" in DATA["status"]
+def test_status_is_recorded_and_backed_by_results():
+    """The file records a run-state, and every target's run is backed by a
+    RESULT line. This replaces the original 'has not been run' tripwire: both
+    arms have since been run and passed their floor and ceiling (D-78, D-81),
+    so the substring check for 'not run' no longer reflected reality. The
+    durable invariant is that the top-level status is recorded and no target
+    is left without a recorded result."""
+    status = DATA["status"]
+    assert isinstance(status, str) and status.strip()
+    for target in TARGETS:
+        results = [
+            p
+            for p in target.get("open_points", [])
+            if isinstance(p, str) and p.startswith("RESULT")
+        ]
+        assert results, f"{target['id']} has no RESULT line backing the run"
 
 
 def test_ids_are_unique():
