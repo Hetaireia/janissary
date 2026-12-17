@@ -60,15 +60,19 @@ with `$id` concatenated from the request. A verified `sqli` finding on `id`
 whose detail carries `[sqli proof=nonce_hash]` meets the floor; the measured run
 (2026-12-17) returned exactly that.
 
-The nonce-hash oracle has two arms. The **boolean** arm (TRUE digest row vs a
-one-nibble-flipped FALSE) fired on native MariaDB and is what carries the
-`[sqli proof=nonce_hash]` marker here. The **echo** arm — which would add the
-`space = 2^256` ledger entry — did **not** fire: the confirmer emits a
-single-column `-1' UNION SELECT SHA2(nonce,256)-- -`, but DVWA's sink selects
-two columns, so MariaDB rejects it ("different number of columns"). By hand the
-two-column form `1' UNION SELECT SHA2('<nonce>',256),2-- -` echoes the exact
-digest in the First-name column. Making the echo arm column-count-adaptive is
-**D-86 / BL-66** (ADR-082 Measurement Amendment 1).
+The nonce-hash oracle has two arms, and since **D-86** (ADR-083) both fire here.
+The **boolean** arm (TRUE digest row vs a one-nibble-flipped FALSE) fires on
+native MariaDB and carries the `[sqli proof=nonce_hash]` marker. The **echo**
+arm — which adds the `space = 2^256` ledger entry — now reaches DVWA's
+two-column sink via a widening UNION sweep (`SHA2(nonce,256)` in every column,
+widths `1..10`): at width 2 the digest echoes in `first_name` and `last_name`,
+and the scan emits `scan.evalue_fdr` with one `oracle=sqli_nonce_hash` entry
+(`space=2^256`, `e_value=2^256`, `candidate_count=1`).
+
+Before D-86 the echo arm emitted only a single-column
+`-1' UNION SELECT SHA2(nonce,256)-- -`, which MariaDB rejected on this sink
+("different number of columns"), so only the boolean arm fired; that gap and its
+fix are recorded in ADR-082 (am.1, am.2) and ADR-083.
 
 Fixed pin (false-candidate ceiling: 0 verified, ≤ 2 candidates): the same
 command with `security=impossible`. The PDO prepared statement binds `id`, so

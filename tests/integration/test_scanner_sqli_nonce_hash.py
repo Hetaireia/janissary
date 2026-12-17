@@ -106,6 +106,44 @@ class SafeSession:
         pass
 
 
+class TwoColumnVulnerableSession:
+    """DVWA's shape: `SELECT first_name, last_name FROM users WHERE user_id='<v>'`.
+
+    A single-column UNION errors ("different number of result columns"); only a
+    two-column UNION echoes. Proves the widening sweep (ADR-083, D-86) reaches
+    the sink a fixed single-column UNION could not.
+    """
+
+    def __init__(self):
+        self.con = sqlite3.connect(":memory:", check_same_thread=False)
+        self.con.create_function("SHA2", 2, _sha2)
+        self.con.execute(
+            "CREATE TABLE users (user_id TEXT, first_name TEXT, last_name TEXT)"
+        )
+        self.con.executemany(
+            "INSERT INTO users VALUES (?,?,?)",
+            [("1", "alice", "a"), ("2", "bob", "b")],
+        )
+
+    def get(self, url, **kwargs):
+        q = parse_qs(urlsplit(url).query, keep_blank_values=True)
+        value = (q.get("name") or [""])[0]
+        sql = f"SELECT first_name, last_name FROM users WHERE user_id='{value}'"
+        try:
+            rows = self.con.execute(sql).fetchall()
+        except (sqlite3.Error, sqlite3.Warning) as err:
+            return Resp(500, ERROR_PAGE.format(err=html.escape(str(err))))
+        body = "<html><body><p>Matches:<br>"
+        body += "".join(f"<td>{r[0]}</td><td>{r[1]}</td>" for r in rows)
+        body += "<br>" + PAD + "</p></body></html>"
+        return Resp(200, body)
+
+    post = get
+
+    def close(self):
+        pass
+
+
 def _scan(session):
     scanner = Scanner(
         target="http://app.test/find?name=alice",
@@ -132,6 +170,21 @@ def test_nonce_hash_echo_fires_and_records_a_ledger_entry():
     assert entries[0]["space"] == 2**256
     assert entries[0]["e_value"] == 2**256  # a clean, single-candidate echo
     # the scan-level block carries it
+    block = _summary_to_dict(summary)["evalue_fdr"]
+    assert any(e["oracle"] == "sqli_nonce_hash" for e in block["entries"])
+
+
+def test_echo_fires_on_a_two_column_sink_via_widening():
+    # D-86 / ADR-083 F2: the single-column UNION errors on a two-column sink,
+    # the width-2 UNION echoes, and the ledger entry is recorded.
+    summary = _scan(TwoColumnVulnerableSession())
+    sql = _sql_findings(summary)
+    assert sql, "the quote must arm a SQL finding for the confirmer to run"
+    assert any(DETAIL_MARKER in f.detail for f in sql)
+    entries = [e for e in summary.evalue_entries if e["oracle"] == "sqli_nonce_hash"]
+    assert len(entries) >= 1
+    assert entries[0]["space"] == 2**256
+    assert entries[0]["e_value"] == 2**256
     block = _summary_to_dict(summary)["evalue_fdr"]
     assert any(e["oracle"] == "sqli_nonce_hash" for e in block["entries"])
 

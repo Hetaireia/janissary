@@ -88,7 +88,7 @@ from janissary.detection.sqli_nonce_hash import (
     build_boolean_payloads as build_sqli_nonce_boolean,
 )
 from janissary.detection.sqli_nonce_hash import (
-    build_echo_payload as build_sqli_nonce_echo,
+    build_echo_payloads as build_sqli_nonce_echoes,
 )
 from janissary.detection.sqli_nonce_hash import (
     check_boolean_pair as check_sqli_nonce_boolean,
@@ -1830,10 +1830,12 @@ class Scanner:
         digest = nonce.digest
         baseline_bodies = [s.body for s in baseline.snapshots]
 
-        # Echo arm: distinct payloads only (AND and OR share the UNION form).
+        # Echo arm: the CASE form, then a widening UNION sweep over column
+        # counts (ADR-083, D-86). A UNION only echoes when its width matches the
+        # base query, so the sweep is how the echo reaches a multi-column sink;
+        # the first width that echoes wins.
         seen: set[str] = set()
-        for family in SQL_NONCE_FAMILIES:
-            payload = build_sqli_nonce_echo(nonce, family)
+        for payload in build_sqli_nonce_echoes(nonce):
             if payload in seen:
                 continue
             seen.add(payload)
@@ -1854,7 +1856,7 @@ class Scanner:
                         }
                     )
                 if not quiet:
-                    _say(f"  [{param}] sqli -> nonce_hash echo confirmed ({family})")
+                    _say(f"  [{param}] sqli -> nonce_hash echo confirmed")
                 return
 
         # Boolean arm: group by truth, no ledger entry (comparison transmitted).

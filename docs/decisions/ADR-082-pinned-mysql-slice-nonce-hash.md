@@ -266,3 +266,22 @@ ceiling (written before the run).
 Net: the oracle's nonce-hash proof is demonstrated on a **native** MariaDB
 engine (the boolean arm), discharging the core of ADR-081 D4; the ledger-scored
 echo variant needs D-86 to land its `2^256` entry on a multi-column sink.
+
+## Measurement Amendment 2 (2026-12-17): F1's ledger-entry condition now met (D-86)
+
+D-86 (ADR-083) made the echo arm column-count-adaptive -- a widening UNION
+sweep over column counts `1..10`, selecting `SHA2(nonce,256)` in every column,
+rather than the column-count probe this ADR's am.1 anticipated (the echo is
+self-verifying, so no `ORDER BY` / `UNION SELECT NULL` probe is needed; see
+ADR-083 D3). Re-measured the DVWA slice on the same pinned digest:
+
+- **Vulnerable pin (`security=low`):** the echo arm reaches the two-column sink
+  at width 2 and echoes the digest in `first_name` and `last_name`. The scan now
+  emits `scan.evalue_fdr` with one entry `oracle=sqli_nonce_hash`, `space=2^256`,
+  `candidate_count=1`, `probability=2^-256`, `e_value=2^256`, `rejected_count=1`.
+  **Falsifier F1's ledger-entry condition is now met in full.**
+- **Fixed pin (`security=impossible`):** still 0 findings, 0 candidates, no
+  `evalue_fdr`.
+
+The am.1 "not met" finding above is retained for the record; this amendment
+supersedes it.
