@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 
 import pytest
@@ -157,3 +158,56 @@ def test_f14_scan_block_shape_and_ebh():
 def test_f14_scan_block_default_alpha():
     block = el.scan_block([{"fingerprint": "a", "probability": 1e-8, "e_value": 1e8}])
     assert block["alpha"] == el.DEFAULT_ALPHA
+
+
+# --- ADR-081: the nonce-hash echo as the ledger's second oracle --------------
+
+_DIGEST = "a" * 64  # a well-formed 64-hex digest stand-in
+
+
+def test_nonce_hash_admitted_and_space():
+    assert el.is_admissible("sqli_nonce_hash") is True
+    assert el.NONCE_HASH_SPACE == 2**256
+
+
+def test_nonce_hash_candidate_count():
+    # the digest once -> k=1
+    assert len(el.nonce_hash_candidates(f"<td>{_DIGEST}</td>")) == 1
+    # two distinct digests, separated -> k=2
+    two = f"{_DIGEST} and {'b' * 64}"
+    assert len(el.nonce_hash_candidates(two)) == 2
+    # identical 64-char windows collapse to one candidate value (conservative)
+    assert len(el.nonce_hash_candidates("c" * 128)) == 1
+    # a long run of distinct hex counts its overlapping windows
+    blob = hashlib.sha256(b"x").hexdigest() + hashlib.sha256(b"y").hexdigest()
+    assert len(el.nonce_hash_candidates(blob)) > 2
+    # non-hex / too-short runs are not candidates
+    assert el.nonce_hash_candidates("z" * 64 + " " + "a" * 40) == []
+
+
+def test_nonce_hash_entry_clean_echo():
+    entry = el.nonce_hash_entry(f"row {_DIGEST} end", _DIGEST)
+    assert entry is not None
+    assert entry["space"] == 2**256
+    assert entry["candidate_count"] == 1
+    assert entry["probability"] == pytest.approx(2.0**-256)
+    assert entry["e_value"] == pytest.approx(2.0**256)
+    assert entry["oracle"] == "sqli_nonce_hash"
+
+
+def test_nonce_hash_entry_none_when_digest_absent():
+    assert el.nonce_hash_entry("no digest here", _DIGEST) is None
+    assert el.nonce_hash_entry("", _DIGEST) is None
+
+
+def test_nonce_hash_entry_feeds_scan_block():
+    e1 = el.nonce_hash_entry(f"{_DIGEST}", _DIGEST)
+    e2 = el.ledger_entry(
+        "cmdi_echo_arith",
+        f"JNSRY_{1001 * 1002} and 1000000",
+        "; echo JNSRY_$((1001*1002))",
+    )
+    block = el.scan_block([e1, e2], alpha=0.05)
+    assert len(block["entries"]) == 2
+    # both e-values are astronomically large; e-BH rejects both
+    assert block["rejected_count"] == 2

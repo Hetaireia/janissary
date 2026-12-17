@@ -464,6 +464,14 @@ Minted 2026-12-16 from ADR-080 D5 (step 2). ADR-080 landed the e-value ledger as
 
 Refs: D-83; ADR-080; D-61; BL-41; src/janissary/detection/evalue_ledger.py; src/janissary/detection/analyzer.py
 
+### BL-64 -- Nonce-hash computed-proof for SQL injection (D-84)
+
+Minted 2026-12-16 from ADR-081. Realises the SQL hash variant of BL-39: a per-scan nonce whose `sha256` the database computes inside an injected statement, so killing the injection kills the hash and a coincidental 256-bit match is `2^-256`. The confirmer (`detection/sqli_nonce_hash.py`, ADR-056 shape) draws a fresh nonce, computes the digest locally, and builds per-wrapper (string-`AND`/`OR`/`CASE`) an echo payload (`SHA2('<nonce>',256)` selected into a column; fires when the local digest appears in the response and not in any baseline) and a boolean pair (TRUE digest vs one-nibble-flipped FALSE). The echo is admitted to the e-value ledger (ADR-080) as its second oracle with `space = 2^256`; the boolean is an annotation only, like the computed pair. Recall floor is in-process: sqlite with `SHA2` registered for the test (`create_function`), so the engine computes the digest while running the injected statement -- no Docker, no live host. Confirmer only: never a detector, never changes a grade, free on a param with no SQL finding. Gate: OWASP scoreboard `delta = 0`. Refs: D-84; ADR-081; ADR-056; ADR-080; BL-39; BL-65; src/janissary/detection/sqli_nonce_hash.py; src/janissary/detection/evalue_ledger.py
+
+### BL-65 -- Pinned MySQL/MariaDB slice for the nonce-hash proof (D-85)
+
+Minted 2026-12-16 from ADR-081 D4. The BL-64 recall floor runs on a real injection but a simulated engine (sqlite with a registered `SHA2`). This item removes the simulated-engine caveat with a pinned DVWA or Mutillidae image on `mysql:8` / `mariadb` (native `SHA2`), added to `benchmark/real_apps/slices.json` with a vulnerable and a fixed pin on the Shield-slice contract (recall floor >= 1 on the vulnerable pin, a named false-candidate ceiling on the fixed pin), fresh nonce per run. Docker-gated acquisition work; not required for BL-64. Explicitly **not** a public live host (no fixed twin, drifts, cannot gate CI, mostly unauthorized) and **not** a hashing-API stub (not a vulnerability; the oracle would measure itself) -- both recorded as rejected alternatives in ADR-081. Refs: D-85; ADR-081; BL-64; BL-42; benchmark/real_apps/slices.json
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.

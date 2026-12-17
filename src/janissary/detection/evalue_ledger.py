@@ -22,9 +22,16 @@ ARITH_FACTOR_MAX = 9999
 # The secret is the ordered pair (A, B); every pair is equally likely.
 ARITH_PAIR_SPACE = (ARITH_FACTOR_MAX - ARITH_FACTOR_MIN + 1) ** 2  # 9000**2
 
+# ADR-081: the nonce-hash echo. The proof token is sha256(nonce), a 256-bit
+# value the backend computes inside the injection; a fixed response value
+# coincides with probability at most 2^-256.
+NONCE_HASH_SPACE = 2**256
+
 # Oracles admitted to the ledger: proof token is computed and never transmitted,
-# unpredictable, with a known per-value probability (ADR-080 D1).
-_ADMITTED = frozenset({"cmdi_echo_arith"})
+# unpredictable, with a known per-value probability (ADR-080 D1). The
+# nonce-hash *echo* arm is admitted; its boolean arm (ADR-081) transmits the
+# comparison value and is an annotation only, so it is never scored here.
+_ADMITTED = frozenset({"cmdi_echo_arith", "sqli_nonce_hash"})
 
 _PRODUCT_MIN = ARITH_FACTOR_MIN * ARITH_FACTOR_MIN  # 1_000_000
 _PRODUCT_MAX = ARITH_FACTOR_MAX * ARITH_FACTOR_MAX  # 99_980_001
@@ -34,6 +41,9 @@ _DIGIT_RUN = re.compile(r"\d+")
 _PROOF_RUN = re.compile(r"JNSRY_(\d+)")
 # The arithmetic echo payload carries the factors (never the product).
 _PAYLOAD_FACTORS = re.compile(r"JNSRY_\$\(\((\d+)\*(\d+)\)\)")
+# A sha256 digest is 64 lowercase hex chars; a run holds a candidate at every
+# 64-char window.
+_HEX64_RUN = re.compile(r"[0-9a-f]{64,}")
 
 DEFAULT_ALPHA = 0.05
 
@@ -136,6 +146,44 @@ def ledger_entry(oracle_name: str, body: str, payload_value: str) -> dict | None
         "candidate_count": len(candidates),
         "weight": weight,
         "probability": p if p > 0.0 else 1.0 / ARITH_PAIR_SPACE,
+        "e_value": e,
+    }
+
+
+def nonce_hash_candidates(body: str) -> list[str]:
+    """Distinct 64-hex substrings in the body (ADR-081 D2).
+
+    Each is a value that could coincidentally equal the digest. A hex run of
+    length L holds L-63 overlapping 64-char windows; counting the distinct ones
+    is conservative (over-counting dependence only inflates p).
+    """
+    seen: set[str] = set()
+    for m in _HEX64_RUN.finditer(body or ""):
+        run = m.group(0)
+        for i in range(len(run) - 63):
+            seen.add(run[i : i + 64])
+    return sorted(seen)
+
+
+def nonce_hash_entry(body: str, digest: str) -> dict | None:
+    """Ledger record for a nonce-hash *echo* confirmation, or None.
+
+    None when the locally-computed digest is not in the response (the echo did
+    not fire). The null is a union bound p = k/2^256 over the response's 64-hex
+    candidates; e = 1/p (ADR-081 D2).
+    """
+    if not digest or digest not in (body or ""):
+        return None
+    candidates = nonce_hash_candidates(body)
+    k = len(candidates)
+    p = k / NONCE_HASH_SPACE
+    p = 1.0 if p >= 1.0 else p
+    e = float(NONCE_HASH_SPACE) if p == 0.0 else 1.0 / p
+    return {
+        "oracle": "sqli_nonce_hash",
+        "space": NONCE_HASH_SPACE,
+        "candidate_count": k,
+        "probability": p if p > 0.0 else 1.0 / NONCE_HASH_SPACE,
         "e_value": e,
     }
 
