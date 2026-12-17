@@ -1,14 +1,15 @@
 {
   "schema": 1,
   "defined": "2026-12-03",
-  "status": "defined and run: both arms now pass their recall floor and false-candidate ceiling. The Langflow arm cleared the 1.6.9 recall floor (F-001 CRITICAL on 2026-12-14, after D-77) and the 1.9.0 ceiling (0/0 on 2026-12-15), clearing ADR-069's default-on gate, which D-78 then promoted. The Shield arm cleared the 18.5.9 recall floor (F-001 CRITICAL on 2026-12-15, after D-81, with --payload-extra /var/www/html/wp-config.php --json-field data.html) and the 18.5.10 ceiling (0/0); the earlier 2026-12-13 unarmed run was under-coverage, since closed by D-79 and D-80. The php://filter source-disclosure proof (D-63) was checked against Shield on 2026-12-16 and found unreachable on that target (ADR-059 am.1); it stays unwired, tracked by BL-62/D-82. Per-target run detail is in the RESULT lines on each entry.",
-  "revised": "2026-12-04, from a second reading of the advisories and the public detection template; nothing was run; 2026-12-13, after the Shield 18.5.9 run: entry note corrected (nonce check read and accepted live, correct oracle target identified as render_output/html (not implemented), loader suffix and base dir recorded), open point partly resolved, status narrowed; 2026-12-13, after the Langflow 1.6.9 run: recall-floor miss recorded on the langflow-profile-picture entry, cause is the single-adversarial-segment delivery limit (BL-54 / D-74); 2026-12-14, after the Langflow 1.6.9 remeasurement post-D-74: the scanner now emits the PoC shape and receives the secret but still scores 0 -- the remaining wall is in the oracle layer (BL-55 / D-75); 2026-12-14, after the Langflow 1.6.9 remeasurement post-D-76 with the oracle wired: oracle is reached and runs on every traversal candidate, but every response is the 1142-byte SPA catch-all because requests/urllib3 normalizes .. before send -- new transport-layer wall (BL-57 / D-77); 2026-12-14/15, after the full-stack remeasurement post-D-77: 1.6.9 recall 1 (F-001 CRITICAL, length 43 secret_key), 1.9.0 ceiling 0 findings / 0 candidates (1.9.0 now rejects .. upfront with HTTP 400), so ADR-069's default-on gate is CLEARED; default-on promotion deferred to BL-58 / D-78",
+  "status": "defined and run: both arms now pass their recall floor and false-candidate ceiling. The Langflow arm cleared the 1.6.9 recall floor (F-001 CRITICAL on 2026-12-14, after D-77) and the 1.9.0 ceiling (0/0 on 2026-12-15), clearing ADR-069's default-on gate, which D-78 then promoted. The Shield arm cleared the 18.5.9 recall floor (F-001 CRITICAL on 2026-12-15, after D-81, with --payload-extra /var/www/html/wp-config.php --json-field data.html) and the 18.5.10 ceiling (0/0); the earlier 2026-12-13 unarmed run was under-coverage, since closed by D-79 and D-80. The php://filter source-disclosure proof (D-63) was checked against Shield on 2026-12-16 and found unreachable on that target (ADR-059 am.1); it stays unwired, tracked by BL-62/D-82. A third target, dvwa-sqli-nonce-hash (D-85, training-app kind), was added 2026-12-17 to give the nonce-hash SQL oracle (ADR-081/D-84) a native MariaDB SHA2 engine in place of its in-process sqlite floor. Per-target run detail is in the RESULT lines on each entry.",
+  "revised": "2026-12-04, from a second reading of the advisories and the public detection template; nothing was run; 2026-12-13, after the Shield 18.5.9 run: entry note corrected (nonce check read and accepted live, correct oracle target identified as render_output/html (not implemented), loader suffix and base dir recorded), open point partly resolved, status narrowed; 2026-12-13, after the Langflow 1.6.9 run: recall-floor miss recorded on the langflow-profile-picture entry, cause is the single-adversarial-segment delivery limit (BL-54 / D-74); 2026-12-14, after the Langflow 1.6.9 remeasurement post-D-74: the scanner now emits the PoC shape and receives the secret but still scores 0 -- the remaining wall is in the oracle layer (BL-55 / D-75); 2026-12-14, after the Langflow 1.6.9 remeasurement post-D-76 with the oracle wired: oracle is reached and runs on every traversal candidate, but every response is the 1142-byte SPA catch-all because requests/urllib3 normalizes .. before send -- new transport-layer wall (BL-57 / D-77); 2026-12-14/15, after the full-stack remeasurement post-D-77: 1.6.9 recall 1 (F-001 CRITICAL, length 43 secret_key), 1.9.0 ceiling 0 findings / 0 candidates (1.9.0 now rejects .. upfront with HTTP 400), so ADR-069's default-on gate is CLEARED; default-on promotion deferred to BL-58 / D-78; 2026-12-17, D-85 (ADR-082): added the dvwa-sqli-nonce-hash training-app target and the training-app schema seam (advisory.kind, same-image two-mode twin)",
   "rules": [
     "A target enters the slice only with an advisory read from a primary or database page, an affected range, a fixed version and an entry point the scanner can reach with a request value.",
     "Each target has a vulnerable pin (the positive) and a fixed pin (the negative). The floor and the ceiling below were written before any run and are not relaxed after one.",
     "recall_floor is pass or fail per target: the scanner reports a verified finding of the named class on the named parameter of the vulnerable pin.",
     "false_candidate_ceiling is read on the fixed pin with the same command: no verified finding, and no more candidates than the number given.",
-    "A tag that is marked unverified has not been pulled; the first run starts with docker manifest inspect and stops on a missing tag."
+    "A tag that is marked unverified has not been pulled; the first run starts with docker manifest inspect and stops on a missing tag.",
+    "A target whose advisory kind is training-app is a deliberately-vulnerable app with no CVE and no patched version (ADR-082): its advisory carries a canonical reference instead of a CVE, and its vulnerable and fixed pins are the same pinned image in two modes (its vulnerable.mode and fixed.mode differ), not two images."
   ],
   "targets": [
     {
@@ -16,6 +17,7 @@
       "project": "Langflow",
       "class": "path_traversal",
       "advisory": {
+        "kind": "cve",
         "cve": "CVE-2026-33497",
         "ghsa": "GHSA-ph9w-r52h-28p7",
         "read_from": "https://advisories.gitlab.com/pypi/langflow/CVE-2026-33497/",
@@ -58,6 +60,7 @@
       "project": "WordPress with the Shield Security plugin",
       "class": "local_file_inclusion",
       "advisory": {
+        "kind": "cve",
         "cve": "CVE-2023-6989",
         "ghsa": null,
         "read_from": "https://www.wordfence.com/blog/2024/02/local-file-inclusion-vulnerability-patched-in-shield-security-wordpress-plugin/",
@@ -96,6 +99,49 @@
         "RESULT 2026-12-15 (after D-80): rescanned both pins with the ADR-078 empty-field branch wired through. 18.5.10 returned 0 findings, 0 candidates; ceiling PASSES (<= 0/<=2), satisfying ADR-078's D5 merge gate. 18.5.9 returned 0 findings, 0 candidates; recall still NOT met, but root cause is a payload-set gap: janissary's traversal catalogue does not include absolute paths to WordPress bootstrap files like /var/www/html/wp-config.php, which live-probes confirm is the one payload shape that both passes the Shield existence check and produces an empty data.html (the signal ADR-078 was built to catch). New defect minted: D-81 / BL-61 (payload catalogue gap). Recorded as ADR-078 Measurement Amendment 1.",
         "RESULT 2026-12-15 (after D-81): rescanned both pins adding --payload-extra /var/www/html/wp-config.php (with --json-field data.html, --baseline-value generic, --inject-in body). 18.5.9 returned 1 finding: F-001 CRITICAL pathtraver_private_file_oracle on extra_payload_1; RECALL = 1 >= floor 1 (first armed finding on this slice). 18.5.10 returned 0 findings, 0 candidates; ceiling PASSES (<= 0/<=2). OWASP Benchmark pathtraver subset with no --payload-extra scored TP=72/FP=0/TN=135/FN=61, byte-identical to the headline (delta=0). Both recall_floor and false_candidate_ceiling now PASS. BL-61 / D-81 resolved. Recorded as ADR-079 Measurement Amendment 1.",
         "RESULT 2026-12-16 (D-63 php-source check): examined whether this target can exercise the php://filter source-disclosure proof (detection/lfi_php_source.py, ADR-059). It cannot. The loader (fernleafsystems Render.php) selects the engine by extension only (empty/.twig -> Twig, else -> PHP); the guard-free renderHtml() @include is never reached from render_action_template. The reachable renderPhp() guards with is_file(), which is false for every php:// stream wrapper, so the wrapper never reaches include(): php://filter/... returns 'Error: Template file not found'. The only reachable PHP branch is an absolute filesystem path, which include() executes (no base64 source), already detected by the private-file-read oracle. The source-disclosure proof stays UNWIRED; Shield reads neither a recall nor a false-candidate rate for it. Follow-up BL-62/D-82. Recorded as ADR-059 Measurement Amendment 1."
+      ]
+    },
+    {
+      "id": "dvwa-sqli-nonce-hash",
+      "project": "DVWA (Damn Vulnerable Web Application)",
+      "class": "sqli",
+      "advisory": {
+        "kind": "training-app",
+        "cve": null,
+        "reference": "https://github.com/digininja/DVWA",
+        "read_from": "https://github.com/digininja/DVWA/blob/master/vulnerabilities/sqli/source/low.php",
+        "read_on": "2026-12-17",
+        "affected": "SQL Injection module, security level low (string-concatenated mysqli_query)",
+        "fixed": "SQL Injection module, security level impossible (PDO prepared statement with a bound id)",
+        "authentication": "form login (admin/password) plus the DVWA security cookie; supplied to the scanner as a static cookie (auth v1)",
+        "deliberate": true,
+        "read_again_on": "2026-12-17",
+        "also_read": ["https://github.com/digininja/DVWA/blob/master/vulnerabilities/sqli/source/impossible.php"]
+      },
+      "entry_point": {
+        "method": "GET",
+        "path": "/vulnerabilities/sqli/?id={id}&Submit=Submit",
+        "position": "url query parameter id",
+        "note": "The low sink is SELECT first_name, last_name FROM users WHERE user_id = '$id' with $id concatenated from the request; a UNION SELECT reaches the echoed First-name column, so the nonce-hash echo arm applies: id = 1' UNION SELECT SHA2('<nonce>',256),2-- -. The backend MariaDB evaluates SHA2(nonce,256) as a consequence of the injection and echoes the 64-hex digest. The impossible sink binds id in a PDO prepared statement, so the nonce never reaches an expression context."
+      },
+      "vulnerable": {"version": "security=low", "mode": "security=low", "image": "vulnerables/web-dvwa", "image_verified": true, "digest": "sha256:dae203fe11646a86937bf04db0079adef295f426da68a92b40e3b181f337daa7"},
+      "fixed": {"version": "security=impossible", "mode": "security=impossible", "image": "vulnerables/web-dvwa", "image_verified": true, "digest": "sha256:dae203fe11646a86937bf04db0079adef295f426da68a92b40e3b181f337daa7"},
+      "ceiling_read_on": "fixed",
+      "scanner_mode": "--inject-in query -p id against /vulnerabilities/sqli/?id={id}&Submit=Submit with --cookie \"PHPSESSID=<id>; security=low\" (and security=impossible for the ceiling read); the nonce-hash confirmer runs after the SQL finding on id",
+      "positive_cases": 1,
+      "recall_floor": 1,
+      "false_candidate_ceiling": {
+        "verified_on_fixed": 0,
+        "candidates_on_fixed": 2
+      },
+      "open_points": [
+        "DVWA is a training app with no CVE and no patched version (ADR-082 D2); the vulnerable and fixed pins are the same pinned image in two security modes, low (string-concatenated, injectable) and impossible (PDO prepared, bound), not two images.",
+        "IMAGE CORRECTION 2026-12-17 (ADR-082 am.1): the first choice ghcr.io/digininja/dvwa is app-only and expects a separate database container (login.php threw mysqli_connect 'Connection refused' on 127.0.0.1:3306 under a bare docker run). The all-in-one vulnerables/web-dvwa bundles Apache + MySQL/MariaDB in one image, matching ADR-082 D1's bundled-engine premise and single-digest pin. Digest sha256:dae203fe.. resolved 2026-12-17 (docker buildx imagetools inspect, single linux/amd64 manifest). The :latest tag moves, so the slice pins the digest.",
+        "Bring-up is manual and Docker-gated, recorded in benchmark/real_apps/dvwa-sqli/README.md: run the pinned digest, create/reset the database at /setup.php, log in (admin/password), set DVWA Security to the required mode, and capture PHPSESSID + security as a cookie for --cookie.",
+        "The nonce-hash confirmer fires only on a parameter that already has a SQL finding, so the recall floor depends on the scanner first detecting SQLi on id; DVWA-low is a textbook union/error sink and is expected to detect. A floor miss would be a reportable outcome, not a reason to relax the floor.",
+        "RESULT 2026-12-17 (vulnerable pin, security=low): bring-up per the README (reset DB at setup.php, login admin/password, cookie PHPSESSID + security=low). Scan janissary scan -u .../vulnerabilities/sqli/?id=1&Submit=Submit --inject-in query -p id --cookie 'PHPSESSID=..; security=low'. 1 verified CRITICAL sqli finding on id (finding_type db_error, grade P3, fingerprint jfv1:96916fc5.., 80 requests / 64 measured, 1 group); detail 'MYSQL error signature matched [sqli proof=computed_pair] [sqli proof=nonce_hash]'. Slice recall_floor (a verified finding of the named class on the named parameter) PASSES. The nonce-hash BOOLEAN arm fired on native MariaDB (TRUE digest row vs one-nibble-flipped FALSE), so the simulated-engine caveat is removed for the oracle's boolean proof -- the point of ADR-081 D4.",
+        "RESULT 2026-12-17 (echo/ledger gap, ADR-082 am.1): the nonce-hash ECHO arm did NOT fire and no evalue_fdr block was emitted. Confirmed by hand: the 2-column payload 1' UNION SELECT SHA2('<nonce>',256),2-- - echoes the exact digest in the First-name column on native MariaDB (ground truth), but the confirmer emits a SINGLE-column UNION -1' UNION SELECT SHA2('<nonce>',256)-- - which errors 'The used SELECT statements have a different number of columns' against DVWA's two-column sink (SELECT first_name, last_name ...). So ADR-082 F1's ledger-entry (space 2^256) condition is NOT met on this sink; the slice recall_floor still passes on the verified sqli. Not relaxed: recorded as a gap and minted as D-86 / BL-66 (column-count-adaptive echo UNION for the nonce-hash oracle), its own ADR.",
+        "RESULT 2026-12-17 (fixed pin, security=impossible): same command with security=impossible. 0 findings, 0 candidates, no evalue_fdr. false_candidate_ceiling (0 verified, <= 2 candidates) PASSES. The impossible sink binds id in a PDO prepared statement, so neither the boolean nor the echo nonce-hash arm can fire. By hand the 2-column SHA2 payload shows digest count 0 on this pin."
       ]
     }
   ],

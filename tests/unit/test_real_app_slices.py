@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,8 @@ import pytest
 SLICES = Path(__file__).resolve().parents[2] / "benchmark" / "real_apps" / "slices.json"
 DATA = json.loads(SLICES.read_text(encoding="utf-8"))
 TARGETS = DATA["targets"]
+
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def test_status_is_recorded_and_backed_by_results():
@@ -38,10 +41,20 @@ def test_ids_are_unique():
 @pytest.mark.parametrize("target", TARGETS, ids=[t["id"] for t in TARGETS])
 def test_every_target_has_what_the_rules_ask_for(target):
     adv = target["advisory"]
-    assert adv["cve"].startswith("CVE-")
+    kind = adv.get("kind", "cve")
+    if kind == "cve":
+        assert adv["cve"].startswith("CVE-")
+        assert adv["affected"] and adv["fixed"]
+    elif kind == "training-app":
+        # A deliberately-vulnerable training app has no CVE and no patched
+        # version (ADR-082 D3); it carries a canonical reference instead.
+        assert adv["cve"] is None
+        assert adv["reference"].startswith("https://")
+        assert adv["deliberate"] is True
+    else:
+        raise AssertionError(f"unknown advisory kind {kind!r}")
     assert adv["read_from"].startswith("https://")
-    assert adv["read_on"] == "2026-12-03"
-    assert adv["affected"] and adv["fixed"]
+    assert _ISO_DATE.match(adv["read_on"]), adv["read_on"]
     assert target["entry_point"]["position"]
     assert target["scanner_mode"]
     assert target["positive_cases"] >= 1
@@ -68,7 +81,12 @@ def test_a_pin_that_is_not_verified_says_so(target):
 @pytest.mark.parametrize("target", TARGETS, ids=[t["id"] for t in TARGETS])
 def test_vulnerable_and_fixed_differ(target):
     v, f = target["vulnerable"], target["fixed"]
-    if f["version"] is not None:
+    if target["advisory"].get("kind", "cve") == "training-app":
+        # A training app has no patched image; its vulnerable/fixed twin is the
+        # same build in two modes (ADR-082 D2), so the modes must differ and the
+        # images may match.
+        assert v["mode"] != f["mode"]
+    elif f["version"] is not None:
         assert v["version"] != f["version"]
         assert v["image"] != f["image"]
     else:
