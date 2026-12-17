@@ -81,6 +81,27 @@ from janissary.detection.sqli_computed_pair import (
 from janissary.detection.sqli_computed_pair import (
     build_payloads as build_sqli_pair_payloads,
 )
+from janissary.detection.sqli_nonce_hash import (
+    FAMILIES as SQL_NONCE_FAMILIES,
+)
+from janissary.detection.sqli_nonce_hash import (
+    build_boolean_payloads as build_sqli_nonce_boolean,
+)
+from janissary.detection.sqli_nonce_hash import (
+    build_echo_payload as build_sqli_nonce_echo,
+)
+from janissary.detection.sqli_nonce_hash import (
+    check_boolean_pair as check_sqli_nonce_boolean,
+)
+from janissary.detection.sqli_nonce_hash import (
+    check_echo as check_sqli_nonce_echo,
+)
+from janissary.detection.sqli_nonce_hash import (
+    mark_detail as mark_sqli_nonce_detail,
+)
+from janissary.detection.sqli_nonce_hash import (
+    new_nonce as new_sqli_nonce,
+)
 from janissary.detection.ssrf_response_oracle import check_ssrf_response_oracle
 from janissary.detection.template_computed_echo import (
     CATEGORY as TEMPLATE_CATEGORY,
@@ -1200,6 +1221,10 @@ class Scanner:
         # product, which the payload text itself does not contain.
         # ADR-056 (D-59): the per-scan numbers of the SQL computed-pair confirmer.
         self._sqli_pair = new_pair(lambda n: self._rand.randbelow("sqli_pair", n))
+        # ADR-081 (D-84): the per-scan nonce of the SQL nonce-hash confirmer.
+        self._sqli_nonce = new_sqli_nonce(
+            lambda n: self._rand.token_hex("sqli_nonce", n)
+        )
         _cmdi_a = 1000 + self._rand.randbelow("cmdi_a", 9000)
         _cmdi_b = 1000 + self._rand.randbelow("cmdi_b", 9000)
         self._cmdi_factors = (_cmdi_a, _cmdi_b)
@@ -1776,6 +1801,84 @@ class Scanner:
                 f.detail = mark_detail(f.detail)
             if not quiet:
                 _say(f"  [{param}] sqli -> computed_pair confirmed ({family})")
+            return
+
+    def _confirm_sqli_nonce_hash(
+        self, param: str, baseline: Baseline, summary: ScanSummary, quiet: bool
+    ) -> None:
+        """ADR-081 (D-84): the nonce-hash proof for a SQL finding.
+
+        Sent only when a verified SQL finding exists for the parameter. The
+        echo arm goes first: a request per distinct echo payload (a UNION form
+        and a CASE form) selects ``SHA2(nonce,256)``; if the locally-computed
+        digest appears in the response and in no baseline, the finding is
+        confirmed and an e-value ledger entry is recorded (ADR-080, the
+        strongest proof the ledger scores). Failing that, the boolean arm runs
+        per wrapper and groups by truth like the computed pair; a pass confirms
+        but records no ledger entry, since its comparison value is transmitted.
+        Annotation only: a failure leaves the findings untouched, and nothing
+        is sent for a parameter with no SQL finding.
+        """
+        targets = [
+            f
+            for f in summary.findings
+            if f.param == param and f.category in SQL_CATEGORIES
+        ]
+        if not targets:
+            return
+        nonce = self._sqli_nonce
+        digest = nonce.digest
+        baseline_bodies = [s.body for s in baseline.snapshots]
+
+        # Echo arm: distinct payloads only (AND and OR share the UNION form).
+        seen: set[str] = set()
+        for family in SQL_NONCE_FAMILIES:
+            payload = build_sqli_nonce_echo(nonce, family)
+            if payload in seen:
+                continue
+            seen.add(payload)
+            snap = self._sqli_pair_request(param, payload, summary)
+            if snap is None:
+                return
+            if check_sqli_nonce_echo(nonce, snap.body, baseline_bodies):
+                entry = evalue_ledger.nonce_hash_entry(snap.body, digest)
+                for f in targets:
+                    f.detail = mark_sqli_nonce_detail(f.detail)
+                if entry is not None:
+                    summary.evalue_entries.append(
+                        {
+                            **entry,
+                            "fingerprint": targets[0].fingerprint,
+                            "param": param,
+                            "payload_name": "sqli_nonce_hash",
+                        }
+                    )
+                if not quiet:
+                    _say(f"  [{param}] sqli -> nonce_hash echo confirmed ({family})")
+                return
+
+        # Boolean arm: group by truth, no ledger entry (comparison transmitted).
+        control = self._sqli_pair_request(param, "1", summary)
+        if control is None:
+            return
+        for family in SQL_NONCE_FAMILIES:
+            payloads = build_sqli_nonce_boolean(nonce, family)
+            replies = {"control": control}
+            failed = False
+            for name in ("true1", "true2", "false1", "false2"):
+                snap = self._sqli_pair_request(param, payloads[name], summary)
+                if snap is None:
+                    return
+                replies[name] = snap
+                if snap.status >= 500:
+                    failed = True
+                    break
+            if failed or not check_sqli_nonce_boolean(nonce, replies, family):
+                continue
+            for f in targets:
+                f.detail = mark_sqli_nonce_detail(f.detail)
+            if not quiet:
+                _say(f"  [{param}] sqli -> nonce_hash boolean confirmed ({family})")
             return
 
     def _template_request(self, param: str, value: str, summary: ScanSummary):
@@ -2771,6 +2874,7 @@ class Scanner:
             "trustbound_nonce": self._trustbound_nonce,
             "cmdi_factors": list(self._cmdi_factors),
             "sqli_pair": asdict(self._sqli_pair),
+            "sqli_nonce": self._sqli_nonce.nonce,
             "template_factors": [asdict(f) for f in self._template_factors],
         }
 
@@ -4219,6 +4323,10 @@ class Scanner:
             # ADR-056 (D-59): computed-pair confirmation of this parameter's
             # SQL findings. Annotation only; a failure changes nothing.
             self._confirm_sqli_computed_pair(param, summary, quiet)
+
+            # ADR-081 (D-84): nonce-hash proof of this parameter's SQL findings.
+            # Annotation only; the echo arm also records an e-value ledger entry.
+            self._confirm_sqli_nonce_hash(param, baseline, summary, quiet)
 
             # ADR-058 (D-59): template-injection computed echo for this parameter.
             self._probe_template(param, baseline, summary, quiet)
