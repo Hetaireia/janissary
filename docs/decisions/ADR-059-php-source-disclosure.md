@@ -161,3 +161,27 @@ strips stream wrappers, or a validator the BL-6 bypass matrix can defeat into
 delivering one. The proof function and its 18 tests stand unchanged; only the
 wiring stays held, now with a measured reason rather than only the absence of a
 target.
+
+## Measurement Amendment 2 (2026-12-19) -- D2's precondition met on DVWA File Inclusion (D-82 / ADR-084)
+
+BL-62 / D-82 supplied the target Measurement Amendment 1 asked for. DVWA's
+**File Inclusion** module (same pinned all-in-one image as the D-85 SQLi slice,
+`sha256:dae203fe..`) is a bare `include($_GET['page'])` on `security=low` with
+no `is_file()`/`realpath()` guard, so a `php://filter` wrapper reaches
+`include()`. ADR-084 adds a `dvwa-fi-php-source` slice and a committed probe
+(`benchmark/real_apps/dvwa-fi/probe_php_source.py`) and measures the proof
+against it:
+
+- **Recall (vulnerable pin, `security=low`):** `php_source_proof` returns True
+  for `page=php://filter/convert.base64-encode/resource=index.php`, with a
+  benign `page=include.php` body supplied as the baseline. Recall floor = 1.
+- **False-candidate ceiling:** False on the fixed pin (`security=impossible`,
+  strict whitelist -> `ERROR: File not found!`) and False on a benign `page` on
+  the vulnerable pin. Ceiling = 0.
+
+So **D2's blocking precondition -- a PHP target where the proof's recall and
+false-candidate rate can be read -- is now met.** This is a **proof-level**
+measurement; the proof is still not called by any scan path. D2's remaining
+requirement for **wiring** (adding the payload to the traversal chain, with a
+Track A run showing the request cost and no change in findings) is **D-63 /
+BL-43**, now unblocked. The proof function and its 18 tests stand unchanged.
