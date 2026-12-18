@@ -20,9 +20,11 @@ from janissary.detection import ResponseSnapshot
 from janissary.detection.sqli_nonce_hash import (
     DETAIL_MARKER,
     FAMILIES,
+    MAX_UNION_COLUMNS,
     NonceHash,
     build_boolean_payloads,
     build_echo_payload,
+    build_echo_payloads,
     check_boolean_pair,
     check_echo,
     mark_detail,
@@ -104,6 +106,34 @@ def test_echo_payload_never_contains_the_digest():
         assert NONCE in payload
         assert "SHA2" in payload and "256" in payload
         assert NH.digest not in payload  # computed locally, sought in response
+
+
+# --- D-86 / ADR-083 F1: a widening UNION sweep, digest in every column -------
+
+
+def test_echo_payloads_sweep_column_counts_one_through_max():
+    payloads = build_echo_payloads(NH)
+    # CASE form first (width-agnostic), then one UNION per width 1..MAX.
+    assert payloads[0] == build_echo_payload(NH, "case")
+    unions = payloads[1:]
+    assert len(unions) == MAX_UNION_COLUMNS
+    for n, payload in enumerate(unions, start=1):
+        # width-n UNION selects SHA2(nonce,256) exactly n times
+        assert payload.count("SHA2(") == n
+        assert "UNION SELECT" in payload
+        assert NONCE in payload
+        assert NH.digest not in payload  # F2 preserved across all widths
+
+
+def test_echo_payloads_width_one_matches_the_legacy_single_column_form():
+    # Regression (F4): the width-1 UNION is exactly the pre-D-86 payload.
+    payloads = build_echo_payloads(NH)
+    assert payloads[1] == build_echo_payload(NH, "and")
+
+
+def test_echo_payloads_are_distinct():
+    payloads = build_echo_payloads(NH)
+    assert len(payloads) == len(set(payloads))
 
 
 def test_boolean_payload_transmits_the_comparison_value():

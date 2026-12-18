@@ -40,6 +40,11 @@ SQL_CATEGORIES = frozenset({"sqli", "sqli_blind"})
 
 _BASE_VALUE = "1"
 FAMILIES = ("and", "or", "case")
+# A UNION only succeeds when its column count matches the base query's, so the
+# echo arm sweeps widths 1..MAX_UNION_COLUMNS (ADR-083, D-86), selecting the
+# SHA2 expression in every column so whichever column the page echoes shows the
+# digest. Ten covers real UNION-based SQLi sinks and bounds the request budget.
+MAX_UNION_COLUMNS = 10
 # The group the control must match (same reasoning as the computed pair): AND
 # and CASE keep the base answer when the condition holds, so the control sits
 # with the true group; OR widens, so a base value that matched nothing sits
@@ -88,16 +93,45 @@ def _wrap(family: str, cond: str) -> str:
     raise ValueError(f"unknown family {family!r}")
 
 
+def _union_echo(nh: NonceHash, columns: int) -> str:
+    """A UNION that selects SHA2(nonce,256) in each of ``columns`` columns.
+
+    The expression is repeated across every column so that whichever column the
+    page reflects shows the digest; this makes one request per width cover every
+    echoed position (ADR-083, D-86).
+    """
+    exprs = ",".join([_sha2_expr(nh)] * columns)
+    return f"-1' UNION SELECT {exprs}-- -"
+
+
 def build_echo_payload(nh: NonceHash, family: str = "and") -> str:
     """A payload that makes the statement select SHA2(nonce,256) into output.
 
     Carries the nonce and the SHA2 call but never the digest (F2): the digest
-    is computed locally and only sought in the response.
+    is computed locally and only sought in the response. The UNION form is the
+    single-column width; ``build_echo_payloads`` sweeps the wider forms.
     """
     expr = _sha2_expr(nh)
     if family == "case":
         return expr
-    return f"-1' UNION SELECT {expr}-- -"
+    return _union_echo(nh, 1)
+
+
+def build_echo_payloads(
+    nh: NonceHash, max_columns: int = MAX_UNION_COLUMNS
+) -> list[str]:
+    """The echo payloads to try, in order (ADR-083, D-86).
+
+    The width-agnostic CASE form first (one cheap request for a numeric or
+    already-in-expression context), then one UNION per column count
+    ``1..max_columns``. A UNION only succeeds when its column count matches the
+    base query's, so the sweep is how the echo arm reaches a multi-column sink;
+    the echo itself is the signal, so no column-count probe is needed. Every
+    payload carries the nonce and SHA2 but never the digest (F2).
+    """
+    payloads = [_sha2_expr(nh)]
+    payloads.extend(_union_echo(nh, n) for n in range(1, max_columns + 1))
+    return payloads
 
 
 def build_boolean_payloads(nh: NonceHash, family: str = "and") -> dict[str, str]:
