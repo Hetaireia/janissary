@@ -139,6 +139,18 @@ methodology, raising Python's observable-positive coverage — though still via 
 single additional signal, not a new independent signal path for the floor (ADR-088
 D5 / F3).
 
+**Measured 2026-12-20 (implementation).** F1 red→green on the pinned banner; F2,
+F3, F4, F6 green (`tests/unit/test_fingerprint_wsgiserver_language.py`, 32 tests;
+full fingerprint suite 116 byte-identical). F5 Track A (OWASP Benchmark
+pathtraver, 268 cases, image janissary/owasp-benchmark:20cbf3d): three full runs
+— present/needle-ON 82, absent/needle-OFF 83, present/needle-ON 83; a needle-ON
+run produced a byte-identical canonical finding set to the needle-OFF run, and the
+sole cross-run delta (one `pathtraver_convergence_oracle` finding on
+BenchmarkTest00001) also
+varied between the two needle-ON runs — intra-revision non-determinism, not
+needle-attributable. Needle-attributable FP delta = 0 / new = 0 / wrong_family =
+0 / lost = 0. See BL-69 (D-90) for the full record.
+
 ## Limitations
 
 - `WSGIServer` is Django's `runserver` / `wsgiref` development server. Labelling
