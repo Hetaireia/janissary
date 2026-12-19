@@ -1,0 +1,135 @@
+# ADR-089 — `WSGIServer`/`CPython` in `Server` → `language = python` (Gap P)
+
+**Status:** Proposed
+
+**Date:** 2026-12-19
+
+**Related:** ADR-088 (fingerprint-path recall measurement methodology, **Accepted**
+— named this as **Gap P**, target-backed and measurable, in its D6), B-8 / M109
+(the passive classifier — `src/janissary/fingerprint/signatures.py`), ADR-059
+(measure-before-default discipline), ADR-001 (the benchmark is not tuned on). Gap J
+(no Java identification path) and the numerical recall floor remain **deferred**
+and are untouched by this ADR.
+
+## Context
+
+ADR-088 D6 recorded Gap P as the one capability gap with a live local target and
+an immediately measurable outcome. The pinned image
+`deskpkumar/django-sample-app@sha256:21b30b1f4ccf2e5229ed2ca78a3f99811d6cf96413d39e00165b74782a1e8644`
+emits, on its baseline response (recon run `20261219-191838`):
+
+```
+Server: WSGIServer/0.2 CPython/3.12.12
+```
+
+and `identify()` returns all-`None` (server, language, framework) — a class-2
+identification miss on an observable target (ADR-088 D4): the target named itself
+in a `Server` token the vocabulary does not carry.
+
+Today `match_language` derives `python` only from `gunicorn`, `uvicorn` or
+`werkzeug` substrings in `Server`; `match_server`'s table has no `wsgiserver`
+needle either. `WSGIServer` is Python's reference WSGI server (`wsgiref`), the
+default for Django's `runserver`; `CPython/<ver>` is the interpreter banner it
+appends. Both are unambiguous Python tokens — no non-Python stack emits them.
+
+The selected direction is **language-only**: establish that the target is Python
+(which the evidence proves), and do **not** assert a new server product (which the
+evidence does not yet justify).
+
+## Decisions
+
+### D1. `WSGIServer` or `CPython` in `Server` → `language = python`
+
+Extend `match_language` so that a `Server` header containing `wsgiserver` **or**
+`cpython` (case-insensitive, alongside the existing `gunicorn`/`uvicorn`/`werkzeug`
+needles) contributes a strong `("python", 0.85)` candidate, with the `Server`
+string recorded as evidence. The `0.85` confidence follows the existing
+language-signal convention unchanged; it is open to ADR review but no other
+signal's confidence is touched.
+
+### D2. No server-family expansion in this change
+
+`match_server` is **not** modified: `server` stays `None` for this target. The
+evidence establishes the language, not that JANISSARY should classify this server
+implementation as a distinct server product (`wsgiref`). Server identification for
+the dev-server banner is recorded as **possible future work requiring its own
+independent evidence**, not bundled here — it would add an assertion and a
+regression surface the demonstrated weakness does not call for.
+
+### D3. Precision — additive and disjoint only
+
+The change adds one needle test to `match_language` and nothing else. No existing
+classification, needle, or confidence value changes. `framework` continues to be
+`None` for this target (no Django framework cookie on the response). The new tokens
+are disjoint from every existing needle, so no current positive or abstention can
+be perturbed.
+
+### D4. Deferred work stays deferred
+
+Gap J (no Java identification path) and the numerical recall floor (ADR-088 D5)
+are untouched. The D-number for this change is registered only on acceptance (no
+milestone-register edit while Proposed, as with ADR-088).
+
+## Falsifiers
+
+- **F1** — the Gap P target's captured headers (`Server: WSGIServer/0.2
+  CPython/3.12.12`) through the real `identify()` return `language = python` at
+  0.85, with `server = None` and `framework = None`. **Red before D1, green after.**
+- **F2** — each token independently triggers the rule: a `Server` of just
+  `WSGIServer/0.2` and a `Server` of just `CPython/3.12.12` each yield
+  `language = python`; neither sets `server`.
+- **F3** — no regression: the committed fingerprint fixtures and the four ADR-088
+  real positives produce byte-identical profiles; `gunicorn`/`uvicorn`/`werkzeug`
+  still map to `python` 0.85; `framework`/`server`/`waf`/`cdn` outputs are
+  unchanged on every existing case.
+- **F4** — no over-reach: a `Server` with neither new token (e.g. `nginx`,
+  `Apache`, bare `gunicorn`) gains no new `python` label from this rule; a
+  non-Python server is unaffected.
+- **F5** (measurement, asserted at implementation) — Track A OWASP Benchmark
+  (pathtraver subset, needle present vs absent): **FP delta = 0**, no new finding,
+  no `wrong_family`, no lost finding. Fingerprint output is advisory and creates no
+  finding, so delta = 0 is expected by construction and checked, not assumed.
+
+## Measurement (to be run at implementation)
+
+This is a scoping ADR; implementation is deferred until acceptance. On
+implementation the gate is: F1 red→green against the pinned Gap P target; F2–F4
+green in `tests/unit`; F5 Track A FP delta = 0. The Gap P row then moves from
+class-2 identification miss to a Python identification positive in the ADR-088
+methodology, raising Python's observable-positive coverage — though still via a
+single additional signal, not a new independent signal path for the floor (ADR-088
+D5 / F3).
+
+## Limitations
+
+- `WSGIServer` is Django's `runserver` / `wsgiref` development server. Labelling
+  the language `python` is correct, but the signal indicates a **non-production
+  (development) deployment**; this ADR makes no production-grade claim.
+- A zero Track A false-positive delta is **regression evidence**, not proof of the
+  absence of false positives across all possible applications. The rule rests on
+  the tokens' unambiguous Python provenance, corroborated by (not established by)
+  the Track A delta.
+- The fix rescues one observable target; it does not establish a recall floor
+  (deferred, ADR-088 D5).
+
+## Consequences
+
+One observable Python identification miss (Gap P) becomes a positive, via a
+one-needle, language-only addition to `match_language`. No server product is newly
+asserted; no existing classification or confidence changes. Gap J and the numerical
+recall floor remain deferred and untouched.
+
+## Alternatives considered
+
+- **Server + language form (`server = wsgiref` as well).** Rejected per the
+  selected direction: it expands the change beyond the demonstrated weakness and
+  adds an assertion and regression surface the evidence does not yet justify.
+  Recorded as future work needing independent evidence (D2).
+- **A confidence other than 0.85.** Rejected: the target is unambiguously Python;
+  using the existing language-signal convention keeps parity with the
+  `gunicorn`/`uvicorn`/`werkzeug` path and avoids a bespoke value. Open to ADR
+  review.
+- **Fold Gap P into a broader fingerprint-coverage expansion.** Rejected: the
+  principle is to fix a demonstrated, measurable weakness, not to expand coverage
+  for its own sake; broader needles without a local target repeat the unmeasurable
+  pattern ADR-088 keeps deferred.
