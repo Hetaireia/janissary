@@ -2414,16 +2414,17 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--php-source-oracle",
         action=argparse.BooleanOptionalAction,
-        default=False,
+        default=True,
         help=(
-            "ADR-085 D-63 (opt-in): enable the php://filter source-disclosure "
+            "ADR-085 D-63; default-on by ADR-086 Measurement Amendment 1 "
+            "(2026-12-19, D-87): enable the php://filter source-disclosure "
             "oracle for path traversal. Adds one traversal payload "
             "(php://filter/convert.base64-encode/resource=<the target's own "
             ".php script, or index.php>) to every traversal parameter, and "
             "fires when any traversal response holds a base64 run that decodes "
             "to PHP source and is absent from every baseline -- proving a "
             "stream-wrapper source read (reflection cannot manufacture the "
-            "decoded source). Default off. Enable with --php-source-oracle."
+            "decoded source). Disable with --no-php-source-oracle."
         ),
     )
     scan.add_argument(
