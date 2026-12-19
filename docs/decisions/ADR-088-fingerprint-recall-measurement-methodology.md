@@ -1,6 +1,6 @@
 # ADR-088 — Fingerprint-path recall measurement methodology
 
-**Status:** Proposed
+**Status:** Accepted
 
 **Date:** 2026-12-19
 
