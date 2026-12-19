@@ -71,13 +71,24 @@ Promotable to WORKFLOW only via Post-launch Tier 1 rule (WORKFLOW rule 3). Item 
 
 ### BL-6 — Traversal encode levels 0–3 + depth pad (D-29)
 
-Status: Open. Does **not** reopen BL-3’s closed decision on overlong UTF-8 / mixed-slash.
+Status: Matrix extended 2026-12-19 by ADR-087 (D-88). Two filter-bypass families
+added to `DEFAULT_PAYLOADS`: `traversal_passwd_basedir`
+(`uploads/../../../../../etc/passwd`, defeats a base-prefix validator) and
+`traversal_passwd_fullwidth` (U+FF0F fullwidth solidus, defeats an ASCII-only
+filter ahead of a Unicode-folding normalizer). Measured on DVWA fi
+`security=medium` (committed probe `benchmark/real_apps/dvwa-fi/probe_bypass_medium.py`):
+the medium filter is a single non-recursive `../`-strip, against which the
+**absolute-path** family (`traversal_passwd_abs`, already present) discloses
+`/etc/passwd` where plain `../` and `....//` are blocked — the recall floor is
+met by the absolute family; `....//` is for a *recursive* stripper and does not
+defeat this sink (correcting the ADR draft). Ceiling `security=impossible` 0/0.
+Track A pathtraver subset (run `20261219T060604Z-janissary-r1`, F6): 58 findings,
+0 attributable to either new family → delta = 0. The two new families' own recall
+is unmeasured locally (no target implements their validator), recorded honestly.
+Does **not** reopen BL-3’s closed decision on overlong UTF-8 / mixed-slash. The
+`file.php`/`file.php/` canonicalisation differential is deferred to BL-68 / D-89.
 
-Gap: pathtraver recall still target-capped and weak; WAF depth models block naive `../` while equal-level `%252e` / depth padding may pass. Same existence, collapse, LFI oracles — matrix only.
-
-Needs: payload matrix levels 0–3; optional probe-evidence field for encode level; regression on pathtraver-01; M89 delta 0.
-
-Refs: D-29, BL-3 (closed), ADR-027, M37/M83, engine/scanner.py DEFAULT_PAYLOADS
+Refs: D-29, D-88, ADR-087, BL-3 (closed), ADR-027, M37/M83, engine/scanner.py DEFAULT_PAYLOADS
 
 ### BL-7 — Path-segment URL-join SSRF + same-host retarget (D-26)
 
@@ -487,6 +498,22 @@ Done 2026-12-17 by ADR-083. The echo arm now sweeps UNION column widths `1..MAX_
 Minted 2026-12-19 from ADR-085 D3 (which deferred the default-on decision). The php://filter source-disclosure oracle shipped wired-but-opt-in in D-63 (ADR-085). This item promotes it to CLI default-on, mirroring the D-78 opt-in-then-promote pattern. Fork chosen: **blanket default-on** (fork 1), not the fingerprint-conditional form -- a feasibility finding showed the payload is appended in `Scanner.__init__` before any request and the scanner does not use the fingerprint module at all, so conditional firing would be a wiring feature (payload relocated into the loop, new scanner->fingerprint coupling, force override, a forced-path recall falsifier, and a fingerprint-path recall slice), not a promotion; it would also gate a high-value oracle on an unmeasured `identify()` classifier. That form is deferred to its own D-number. Gate: OWASP Benchmark pathtraver ceiling (0 added findings on safe cases) + DVWA fi recall still 1 with the flag default-on. Refs: D-87; ADR-086; ADR-085 D3; ADR-059; ADR-084; src/janissary/cli.py
 
 Done 2026-12-19 by ADR-086 (fork 1). The CLI `--php-source-oracle` default flips `False -> True` (`argparse.BooleanOptionalAction`; opt out with `--no-php-source-oracle`); the `Scanner` constructor default stays `False` for Python-API back-compat (same CLI-flips-library-doesn't split as D-78 A/B). 5 falsifiers in `tests/unit/test_cli_php_source_oracle_default.py` (F1 red before the flip, green after; F2-F5 pin the blast radius to one default). D3 gate run (ADR-086 Measurement Amendment 1): OWASP Benchmark pathtraver ceiling 71 safe cases scanned (9 `header_any` skipped), safe_fp=0, 0 `pathtraver_php_source_oracle` findings on safe cases, 0 rc mismatch -> ceiling PASS; DVWA fi recall 1 on `security=low` / 0 on `impossible` with the flag omitted -> recall PASS. The fingerprint-conditional fork remains deferred to its own D-number. Refs: ADR-086; ADR-086 am.1; src/janissary/cli.py; tests/unit/test_cli_php_source_oracle_default.py
+
+### BL-68 -- `file.php` / `file.php/` canonicalisation differential (D-89)
+
+Minted 2026-12-19 from ADR-087 D2. A confirmer that reads `resource` vs
+`resource + "/"` (and related trailing-segment quirks) and reports a divergence
+when the trailing slash changes whether an extension-appending guard (e.g. a
+loader that appends `.php` and then `is_file()`-checks) fires, so a source
+disclosure or inclusion that the guard blocks for `file.php` succeeds for
+`file.php/`. Deferred from the BL-6 matrix (D-88) because it needs two things
+ADR-087 does not provide: a new confirmer wired into the traversal chain, **and**
+a local target that implements the `.php`-appending guard it defeats -- DVWA has
+none (low appends nothing, medium filters slashes, impossible whitelists).
+Adding an unmeasurable confirmer would violate "measure before default", so it
+waits for a guard-bearing target (a second real-app slice or a purpose-built
+fixture, same wall as D-62/D-82). ADR before code. Refs: D-89; ADR-087 D2;
+BL-6; D-88; BL-43 / D-63; detection/lfi_php_source.py
 
 ### Considered and not minted (2026-12-02)
 

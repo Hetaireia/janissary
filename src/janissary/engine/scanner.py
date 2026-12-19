@@ -226,6 +226,27 @@ DEFAULT_PAYLOADS: list[tuple[str, str, str, str]] = [
         "traversal",
         "critical",
     ),
+    # ADR-087 D1 (BL-6 / D-29, D-88): filter-bypass families. base-dir-then-
+    # traversal defeats a validator that requires the path to begin inside an
+    # allowed directory before it checks for escape (the leading "uploads/"
+    # passes the prefix check; the climb then escapes). The fullwidth solidus
+    # (U+FF0F) defeats a filter that checks only ASCII "/" and "../" but runs
+    # ahead of a Unicode-folding normalizer. Both are value-disjoint from every
+    # other entry (test_new_values_disjoint_from_existing) and ride every mode;
+    # the Track A delta=0 gate (ADR-087 D3) holds their cost to zero FP.
+    (
+        "traversal_passwd_basedir",
+        "uploads/../../../../../etc/passwd",
+        "traversal",
+        "critical",
+    ),
+    (
+        "traversal_passwd_fullwidth",
+        "..\N{FULLWIDTH SOLIDUS}..\N{FULLWIDTH SOLIDUS}..\N{FULLWIDTH SOLIDUS}"
+        "..\N{FULLWIDTH SOLIDUS}..\N{FULLWIDTH SOLIDUS}etc\N{FULLWIDTH SOLIDUS}passwd",
+        "traversal",
+        "critical",
+    ),
     ("ssrf_mailhog_canary", "http://mailhog:8025/", "ssrf", "critical"),
     # Cloud metadata endpoints (ADR-012 D2 follow-up). Best-effort: GCP
     # and Azure require specific headers (Metadata-Flavor: Google,
