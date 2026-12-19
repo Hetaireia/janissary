@@ -35,6 +35,11 @@ from janissary.detection import (
 from janissary.detection.blind_sqli_oracle import check_blind_sqli_oracle
 from janissary.detection.collapse_oracle import check_traversal_collapse_oracle
 from janissary.detection.lfi_oracle import check_lfi_content_oracle
+from janissary.detection.lfi_php_source import (
+    php_source_proof,
+    resource_for,
+    source_payload,
+)
 from janissary.detection.pathtraver_convergence_oracle import (
     baseline_is_stable,
     check_convergence_oracle,
@@ -1048,6 +1053,7 @@ class Scanner:
         raw_path: bool = False,
         json_field: str | None = None,
         payload_extra: list[str] | None = None,
+        php_source_oracle: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1205,6 +1211,8 @@ class Scanner:
         self.json_field = json_field
         # D-81 (ADR-079): opt-in operator-supplied traversal payload values.
         self.payload_extra = list(payload_extra) if payload_extra else []
+        # D-63 (ADR-085): opt-in php://filter source-disclosure oracle.
+        self.php_source_oracle = php_source_oracle
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.
@@ -1278,6 +1286,19 @@ class Scanner:
         for _i, _extra in enumerate(self.payload_extra, start=1):
             self._payloads.append(
                 (f"extra_payload_{_i}", _extra, "traversal", "critical")
+            )
+        # D-63 (ADR-085): opt-in php://filter source-disclosure payload.
+        # One traversal-category payload reading the target's own script (or
+        # index.php); rides the normal loop to every traversal parameter.
+        if self.php_source_oracle:
+            _php_resource = resource_for(urlparse(self.target).path)
+            self._payloads.append(
+                (
+                    "php_source_disclosure",
+                    source_payload(_php_resource),
+                    "traversal",
+                    "critical",
+                )
             )
         if self.inject_in == "json-body":
             # json-body: filter to categories declared in the template's
@@ -3836,6 +3857,52 @@ class Scanner:
                                 f"  [{param}] {name} -> traversal_collapse "
                                 f"| {cf['detail'][:80]}"
                             )
+
+                # php://filter source-disclosure oracle (ADR-085, D-63).
+                # Opt-in: reads every traversal-class response (pure, no extra
+                # requests). Fires when the body holds a >=64-char base64 run
+                # that decodes to PHP source and is absent from every baseline
+                # -- the decoded source is not in the request, so reflection
+                # cannot manufacture it (deterministic, no control/repeat).
+                if self.php_source_oracle and category == "traversal":
+                    php_baseline_bodies = [s.body for s in baseline.snapshots]
+                    if php_source_proof(r.text or "", php_baseline_bodies):
+                        php_req = getattr(r, "request", None)
+                        candidate = CandidateFinding(
+                            param=param,
+                            payload_name=name,
+                            payload_value=value,
+                            category="traversal",
+                            severity="critical",
+                            finding_type="pathtraver_php_source_oracle",
+                            detail=(
+                                "The parameter returned a base64 run that "
+                                "decodes to PHP source and is absent from "
+                                "every baseline, proving the application read "
+                                "the named file through a php:// stream "
+                                "wrapper; the decoded source is not in the "
+                                "request, so reflection cannot produce it"
+                            ),
+                            response_status=r.status_code,
+                            response_length=len(r.text or ""),
+                            response_time=snapshot.elapsed,
+                            response_content_type=snapshot.content_type,
+                            url=(getattr(php_req, "url", None) or self.target),
+                            method=self.method,
+                            raw_request=serialize_request(php_req),
+                            raw_response=serialize_response(r),
+                            oracle_mechanism="php_filter_source_disclosure",
+                        )
+                        php_result = _ENGINE.verify(candidate)
+                        if isinstance(php_result, VerifiedFinding):
+                            php_finding = _to_scan_finding(php_result)
+                            summary.record(php_finding)
+                            if not quiet:
+                                _say(
+                                    f"  [{param}] {name} -> "
+                                    "pathtraver_php_source_oracle"
+                                    f" | {php_finding.detail[:80]}"
+                                )
 
                 # Private-file-read oracle (ADR-074/075, D-75/D-76).
                 # Opt-in: rides existing traversal-class payloads; fires

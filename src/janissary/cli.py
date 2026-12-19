@@ -470,6 +470,7 @@ def _build_scanner(
         raw_path=getattr(args, "raw_path", False),
         json_field=getattr(args, "json_field", None),
         payload_extra=getattr(args, "payload_extra", None),
+        php_source_oracle=getattr(args, "php_source_oracle", False),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2408,6 +2409,21 @@ def build_parser() -> argparse.ArgumentParser:
             "diverges sharply from baseline (content-type, length, or "
             "HTML-tags presence); verified with a control + repeat probe. "
             "Disable with --no-private-file-read-oracle."
+        ),
+    )
+    scan.add_argument(
+        "--php-source-oracle",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "ADR-085 D-63 (opt-in): enable the php://filter source-disclosure "
+            "oracle for path traversal. Adds one traversal payload "
+            "(php://filter/convert.base64-encode/resource=<the target's own "
+            ".php script, or index.php>) to every traversal parameter, and "
+            "fires when any traversal response holds a base64 run that decodes "
+            "to PHP source and is absent from every baseline -- proving a "
+            "stream-wrapper source read (reflection cannot manufacture the "
+            "decoded source). Default off. Enable with --php-source-oracle."
         ),
     )
     scan.add_argument(

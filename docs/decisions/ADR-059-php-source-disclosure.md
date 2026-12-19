@@ -185,3 +185,35 @@ measurement; the proof is still not called by any scan path. D2's remaining
 requirement for **wiring** (adding the payload to the traversal chain, with a
 Track A run showing the request cost and no change in findings) is **D-63 /
 BL-43**, now unblocked. The proof function and its 18 tests stand unchanged.
+
+## Measurement Amendment 3 (2026-12-19) -- D2 discharged: the proof is wired (D-63 / ADR-085)
+
+D-63 / BL-43 is done. ADR-085 wires the proof into the traversal chain behind an
+opt-in flag `--php-source-oracle` (default **off**): when on, the scanner
+appends one traversal payload
+`php://filter/convert.base64-encode/resource=<the target's own .php script, or
+index.php>` (so it rides the loop to every traversal parameter) and reads
+`php_source_proof` on every traversal response, emitting a
+`pathtraver_php_source_oracle` critical finding. The decoded source is not in
+the request, so reflection cannot manufacture it; the oracle is deterministic
+and issues no control/repeat probe.
+
+Both of D2's remaining requirements are discharged:
+
+- **Recall / ceiling, now scan-level (not proof-level).** A real scan of the
+  DVWA File Inclusion slice (ADR-084) with the flag on: vulnerable pin
+  (`security=low`) emits **1** verified `pathtraver_php_source_oracle` finding
+  (recall floor 1); fixed pin (`security=impossible`) emits **0** (ceiling 0).
+  Request cost **+1 per traversal parameter** (53 vs 52).
+- **Track A run (request cost + no change in findings).** The pathtraver subset
+  run against the pinned OWASP Benchmark image with the flag on vs off, 241/268
+  supported inject modes: **0** `pathtraver_php_source_oracle` findings and
+  **0** non-php finding-count mismatches across all 241 cases. Turning the
+  oracle on adds no finding on the Java corpus and perturbs no other oracle --
+  **delta = 0**. The cost is the one appended payload per traversal parameter.
+
+The flag ships **off**, so the default scan is unchanged and ADR-059's
+"unmeasured payload on every parameter" risk stays off by default; promotion to
+default-on, if warranted, is a separate decision (ADR-085 D3). The proof
+function and its 18 tests stand unchanged. **D2 is discharged; the wiring hold
+is lifted.**
