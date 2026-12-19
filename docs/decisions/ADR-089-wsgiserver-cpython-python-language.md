@@ -47,6 +47,27 @@ string recorded as evidence. The `0.85` confidence follows the existing
 language-signal convention unchanged; it is open to ADR review but no other
 signal's confidence is touched.
 
+### D1a. Precision-safe matching (not merely recall-positive)
+
+The match must be precision-safe, not just recall-positive — an additive needle
+can lift recall while quietly introducing false positives. The rule therefore
+requires, and the falsifiers below pin:
+
+- **Independent tokens** — `WSGIServer` alone identifies Python; `CPython` alone
+  identifies Python; neither depends on the other being present.
+- **Case-insensitive** — matched against the lower-cased `Server` value, as the
+  existing needles are.
+- **Versioned banners handled** — the observed real forms `WSGIServer/0.2` and
+  `CPython/3.12.12` match, as do the bare tokens.
+- **No incidental-substring classification** — an unrelated `Server` string that
+  merely embeds lookalike text must **not** yield a Python label. If plain
+  substring containment cannot satisfy the negative controls (F6), the needle must
+  be tightened (delimiter- or boundary-aware, e.g. the token followed by `/` or a
+  word boundary) rather than accepted as-is. Recall on the genuine banners is not
+  a licence to classify on coincidental text.
+- **No collateral change** — server, language and framework outputs are unchanged
+  for every input outside the intended new cases (see D3, F3).
+
 ### D2. No server-family expansion in this change
 
 `match_server` is **not** modified: `server` stays `None` for this target. The
@@ -75,9 +96,10 @@ milestone-register edit while Proposed, as with ADR-088).
 - **F1** — the Gap P target's captured headers (`Server: WSGIServer/0.2
   CPython/3.12.12`) through the real `identify()` return `language = python` at
   0.85, with `server = None` and `framework = None`. **Red before D1, green after.**
-- **F2** — each token independently triggers the rule: a `Server` of just
-  `WSGIServer/0.2` and a `Server` of just `CPython/3.12.12` each yield
-  `language = python`; neither sets `server`.
+- **F2** — each token independently triggers the rule, case-insensitively, in its
+  observed versioned form: a `Server` of just `WSGIServer/0.2`, one of just
+  `CPython/3.12.12`, the mixed-case `wsgiserver`/`cpython`, and the bare tokens
+  each yield `language = python`; none sets `server`.
 - **F3** — no regression: the committed fingerprint fixtures and the four ADR-088
   real positives produce byte-identical profiles; `gunicorn`/`uvicorn`/`werkzeug`
   still map to `python` 0.85; `framework`/`server`/`waf`/`cdn` outputs are
@@ -85,6 +107,14 @@ milestone-register edit while Proposed, as with ADR-088).
 - **F4** — no over-reach: a `Server` with neither new token (e.g. `nginx`,
   `Apache`, bare `gunicorn`) gains no new `python` label from this rule; a
   non-Python server is unaffected.
+- **F6** — precision negative controls: `Server` strings that resemble but are not
+  the Python banners do **not** produce a `python` label — e.g. an unrelated
+  product name that merely embeds the letters (a hand-built control such as
+  `AcmeWSGIServerGuard` / `my-cpython-cache-proxy`) and an arbitrary non-Python
+  server token. If the implementation's matching mechanism classifies any such
+  control, the needle is wrong and must be tightened (D1a) before acceptance of
+  the implementation. (The genuine `WSGIServer/0.2 CPython/3.12.12` banner stays a
+  positive, per F1.)
 - **F5** (measurement, asserted at implementation) — Track A OWASP Benchmark
   (pathtraver subset, needle present vs absent): **FP delta = 0**, no new finding,
   no `wrong_family`, no lost finding. Fingerprint output is advisory and creates no
