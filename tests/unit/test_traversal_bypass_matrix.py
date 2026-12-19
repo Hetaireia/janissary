@@ -11,16 +11,23 @@ F4 - a no-filter fixture still discloses with the plain ../ payload.
 
 F5 (DVWA fi security=medium recall) and F6 (Track A delta=0) are measurements
 asserted post-run against the pinned container, not in this unit suite.
+
+F7 - ADR-087 am.1: the fullwidth payload's bytes cannot be carried in a
+latin-1 HTTP header or cookie value, so a scan on those channels must skip it
+(one undeliverable payload) and complete, not abort with UnicodeEncodeError.
 """
 
 from __future__ import annotations
 
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode
 
 from janissary.engine.scanner import (
     DEFAULT_PAYLOADS,
     RAW_SEPARATOR_PATH_VALUES,
     Scanner,
+    ScanSummary,
 )
 
 # The two families this ADR adds.
@@ -114,3 +121,52 @@ def test_additions_do_not_perturb_a_scanner_build():
     assert "traversal_passwd" in names
     assert BASEDIR_NAME in names
     assert FULLWIDTH_NAME in names
+
+
+# ---------------------------------------------------------------- F7
+def _serve_ok():
+    class Handler(BaseHTTPRequestHandler):
+        def _reply(self):
+            length = int(self.headers.get("Content-Length") or 0)
+            if length:
+                self.rfile.read(length)
+            data = b"ok\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html;charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            self._reply()
+
+        def do_POST(self):
+            self._reply()
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}/t"
+
+
+def test_fullwidth_payload_on_a_latin1_channel_skips_without_aborting():
+    # http.client encodes header/cookie values as latin-1, which cannot carry
+    # U+FF0F. The undeliverable payload must be skipped and the scan must
+    # complete -- not propagate UnicodeEncodeError and abort every param.
+    for channel in ("cookie", "header"):
+        server, url = _serve_ok()
+        try:
+            s = Scanner(
+                target=url,
+                params=["page"],
+                method="POST",
+                inject_in=channel,
+                detect_waf=False,
+                timeout=5.0,
+            )
+            summary = s.scan(quiet=True)  # must not raise
+        finally:
+            server.shutdown()
+        assert isinstance(summary, ScanSummary)

@@ -1480,6 +1480,22 @@ class Scanner:
         return self.session.send(prepared, **send_kwargs)
 
     def _dispatch_verb(self, v: str, url: str, **kwargs) -> requests.Response | None:
+        try:
+            return self._dispatch_verb_inner(v, url, **kwargs)
+        except UnicodeEncodeError as exc:
+            # ADR-087 am.1 (D-88): http.client encodes HTTP header and cookie
+            # values as latin-1, so a payload carrying non-latin-1 bytes (the
+            # fullwidth-solidus traversal payload, U+FF0F) is undeliverable on
+            # those channels. Surface it as a transport failure so callers skip
+            # this one (payload, channel) attempt instead of aborting the scan.
+            # Path/query/body delivery percent-encodes and never reaches here.
+            raise requests.exceptions.RequestException(
+                f"payload not encodable for transport channel: {exc}"
+            ) from exc
+
+    def _dispatch_verb_inner(
+        self, v: str, url: str, **kwargs
+    ) -> requests.Response | None:
         if self.raw_path:
             return self._send_raw(v, url, **kwargs)
         if v == "GET":

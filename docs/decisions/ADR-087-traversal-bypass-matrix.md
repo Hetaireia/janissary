@@ -198,3 +198,32 @@ unmeasured, deferred to BL-68 / D-89 and to the D-62 real-application corpus.
   Rejected: they are general LFI traversal breadth, not PHP-specific, and belong
   in `DEFAULT_PAYLOADS` where every LFI target sees them, not behind
   `--php-source-oracle`.
+
+## Amendment 1 (2026-12-19): fullwidth payload is undeliverable on latin-1 channels
+
+The first CI run of D-88 (PR #84, pytest py3.11) surfaced a defect the local
+targeted run had not: with `inject_in` set to `cookie` or `header`, a full scan
+aborted with `UnicodeEncodeError: 'latin-1' codec can't encode character
+'／'`. Python's `http.client.putheader` encodes HTTP header and cookie
+values as latin-1 (per RFC 7230), so the fullwidth-solidus payload (U+FF0F) is
+not representable there. The error is a `ValueError` subclass, not a
+`requests.RequestException`, so the main scan loop's `except` did not catch it
+and the whole parameter scan died. Path/query/body delivery was never affected
+because `requests` percent-encodes non-ASCII on those channels (which is why the
+F6 Track A run, injecting into the URL, passed).
+
+Decision: the fullwidth family is deliverable only on channels whose transport
+carries non-ASCII bytes -- path, query and body (via percent-encoding) -- and is
+**undeliverable** on latin-1 header/cookie channels. The scanner now converts an
+encode failure at the single send choke point (`_dispatch_verb`) into a
+`requests.RequestException`, so every caller's existing handler skips that one
+(payload, channel) attempt instead of aborting. This generalises to any future
+non-latin-1 payload on a header/cookie channel. F7 (added to the bypass-matrix
+suite) is the falsifier: a real-server scan with `inject_in` in {cookie, header}
+and the fullwidth payload present must complete and return a `ScanSummary`, not
+raise. It is red before the choke-point fix and green after.
+
+Process note: the defect reached CI because D-88 was pushed after a targeted
+local run rather than the full `tests/unit` sweep; `test_param_carry.py`
+exercises a real local HTTP server with cookie injection and would have caught
+it. The amendment ships with the full sweep run to completion.
