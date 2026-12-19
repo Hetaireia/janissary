@@ -515,6 +515,23 @@ waits for a guard-bearing target (a second real-app slice or a purpose-built
 fixture, same wall as D-62/D-82). ADR before code. Refs: D-89; ADR-087 D2;
 BL-6; D-88; BL-43 / D-63; detection/lfi_php_source.py
 
+### BL-69 -- `WSGIServer`/`CPython` -> `language = python` (Gap P) (D-90)
+
+Minted 2026-12-19 from ADR-089 (Accepted), which took up Gap P as named in
+ADR-088 D6. `identify()` misses the pinned target `deskpkumar/django-sample-app`
+(`Server: WSGIServer/0.2 CPython/3.12.12`), returning all-`None` -- a class-2
+observable identification miss (ADR-088 D4): `match_language` derives `python`
+only from `gunicorn`/`uvicorn`/`werkzeug`, and the server table carries no
+`wsgiserver`/`cpython` needle. Language-only fix: a **precision-safe
+product-token match (not substring)** adds `language = python` (0.85) when a
+`Server` product name is `wsgiserver` or `cpython`. No server-family expansion
+(`server` stays `None`; `wsgiref` labelling deferred to its own evidence, ADR-089
+D2). Gate: F1 red->green on the target, F2 token/case/version handling, F3
+fixtures + the four ADR-088 positives byte-identical, F4 no over-reach, F5 Track A
+FP delta=0, F6 lookalike negative controls stay negative. Gap J and the numerical
+recall floor remain deferred (ADR-088 D5). Refs: D-90; ADR-089; ADR-088 D4/D5/D6;
+src/janissary/fingerprint/signatures.py
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
