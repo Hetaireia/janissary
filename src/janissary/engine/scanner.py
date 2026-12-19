@@ -226,6 +226,27 @@ DEFAULT_PAYLOADS: list[tuple[str, str, str, str]] = [
         "traversal",
         "critical",
     ),
+    # ADR-087 D1 (BL-6 / D-29, D-88): filter-bypass families. base-dir-then-
+    # traversal defeats a validator that requires the path to begin inside an
+    # allowed directory before it checks for escape (the leading "uploads/"
+    # passes the prefix check; the climb then escapes). The fullwidth solidus
+    # (U+FF0F) defeats a filter that checks only ASCII "/" and "../" but runs
+    # ahead of a Unicode-folding normalizer. Both are value-disjoint from every
+    # other entry (test_new_values_disjoint_from_existing) and ride every mode;
+    # the Track A delta=0 gate (ADR-087 D3) holds their cost to zero FP.
+    (
+        "traversal_passwd_basedir",
+        "uploads/../../../../../etc/passwd",
+        "traversal",
+        "critical",
+    ),
+    (
+        "traversal_passwd_fullwidth",
+        "..\N{FULLWIDTH SOLIDUS}..\N{FULLWIDTH SOLIDUS}..\N{FULLWIDTH SOLIDUS}"
+        "..\N{FULLWIDTH SOLIDUS}..\N{FULLWIDTH SOLIDUS}etc\N{FULLWIDTH SOLIDUS}passwd",
+        "traversal",
+        "critical",
+    ),
     ("ssrf_mailhog_canary", "http://mailhog:8025/", "ssrf", "critical"),
     # Cloud metadata endpoints (ADR-012 D2 follow-up). Best-effort: GCP
     # and Azure require specific headers (Metadata-Flavor: Google,
@@ -1459,6 +1480,22 @@ class Scanner:
         return self.session.send(prepared, **send_kwargs)
 
     def _dispatch_verb(self, v: str, url: str, **kwargs) -> requests.Response | None:
+        try:
+            return self._dispatch_verb_inner(v, url, **kwargs)
+        except UnicodeEncodeError as exc:
+            # ADR-087 am.1 (D-88): http.client encodes HTTP header and cookie
+            # values as latin-1, so a payload carrying non-latin-1 bytes (the
+            # fullwidth-solidus traversal payload, U+FF0F) is undeliverable on
+            # those channels. Surface it as a transport failure so callers skip
+            # this one (payload, channel) attempt instead of aborting the scan.
+            # Path/query/body delivery percent-encodes and never reaches here.
+            raise requests.exceptions.RequestException(
+                f"payload not encodable for transport channel: {exc}"
+            ) from exc
+
+    def _dispatch_verb_inner(
+        self, v: str, url: str, **kwargs
+    ) -> requests.Response | None:
         if self.raw_path:
             return self._send_raw(v, url, **kwargs)
         if v == "GET":
