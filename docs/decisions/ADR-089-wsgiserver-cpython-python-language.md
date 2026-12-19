@@ -77,13 +77,21 @@ the dev-server banner is recorded as **possible future work requiring its own
 independent evidence**, not bundled here — it would add an assertion and a
 regression surface the demonstrated weakness does not call for.
 
-### D3. Precision — additive and disjoint only
+### D3. Precision — a bounded, testable change
 
-The change adds one needle test to `match_language` and nothing else. No existing
-classification, needle, or confidence value changes. `framework` continues to be
-`None` for this target (no Django framework cookie on the response). The new tokens
-are disjoint from every existing needle, so no current positive or abstention can
-be perturbed.
+The change adds one needle test to `match_language` and nothing else. The claim is
+bounded and evidence-based, **not** a universal "nothing else can be affected":
+
+- The **only** intended behavioural change is Python language identification for
+  `Server` values matching the two new tokens under D1a.
+- The existing committed fixtures and the four ADR-088 real positives must produce
+  **byte-identical** profiles.
+- No `server`, `framework`, `waf` or `cdn` classification may change.
+- Any additional changed output is a **regression requiring investigation**, not an
+  accepted side effect.
+
+`framework` remains `None` for this target (no Django framework cookie on the
+response).
 
 ### D4. Deferred work stays deferred
 
@@ -107,6 +115,10 @@ milestone-register edit while Proposed, as with ADR-088).
 - **F4** — no over-reach: a `Server` with neither new token (e.g. `nginx`,
   `Apache`, bare `gunicorn`) gains no new `python` label from this rule; a
   non-Python server is unaffected.
+- **F5** (measurement, Track A) — OWASP Benchmark pathtraver subset, the needle
+  present vs absent: **false-positive delta = 0**, no new finding, no
+  `wrong_family`, no lost finding. Fingerprint output is advisory and creates no
+  finding, so the delta is checked, not assumed.
 - **F6** — precision negative controls: `Server` strings that resemble but are not
   the Python banners do **not** produce a `python` label — e.g. an unrelated
   product name that merely embeds the letters (a hand-built control such as
@@ -123,8 +135,9 @@ milestone-register edit while Proposed, as with ADR-088).
 ## Measurement (to be run at implementation)
 
 This is a scoping ADR; implementation is deferred until acceptance. On
-implementation the gate is: F1 red→green against the pinned Gap P target; F2–F4
-green in `tests/unit`; F5 Track A FP delta = 0. The Gap P row then moves from
+implementation the gate is: F1 red→green against the pinned Gap P target; F2, F3,
+F4 and F6 green in `tests/unit`; F5 Track A FP delta = 0. The Gap P row then moves
+from
 class-2 identification miss to a Python identification positive in the ADR-088
 methodology, raising Python's observable-positive coverage — though still via a
 single additional signal, not a new independent signal path for the floor (ADR-088
