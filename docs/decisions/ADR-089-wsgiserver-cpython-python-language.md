@@ -127,10 +127,6 @@ milestone-register edit while Proposed, as with ADR-088).
   control, the needle is wrong and must be tightened (D1a) before acceptance of
   the implementation. (The genuine `WSGIServer/0.2 CPython/3.12.12` banner stays a
   positive, per F1.)
-- **F5** (measurement, asserted at implementation) — Track A OWASP Benchmark
-  (pathtraver subset, needle present vs absent): **FP delta = 0**, no new finding,
-  no `wrong_family`, no lost finding. Fingerprint output is advisory and creates no
-  finding, so delta = 0 is expected by construction and checked, not assumed.
 
 ## Measurement (to be run at implementation)
 
