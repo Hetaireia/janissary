@@ -82,7 +82,7 @@ frontier:
     corpus_slice: tbd
     recall_floor: null
     milestone: M112
-    adr: null
+    adr: ADR-092
     source: "MOD-01 D5 F5 A2"
   - id: browser-crawl
     kind: oracle
