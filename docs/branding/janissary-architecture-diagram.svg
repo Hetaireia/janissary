@@ -68,21 +68,23 @@
 <rect x="130" y="410" width="168" height="50" rx="6" fill="url(#fill)" stroke="#8A7658" stroke-width="1.5"/>
 <text x="214.0" y="431.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="500" fill="#EDEDED">Differential</text>
 <text x="214.0" y="450.7" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="500" fill="#EDEDED">detection</text>
-<rect x="316" y="400" width="392" height="252" rx="6" fill="url(#fill)" stroke="#8A7658" stroke-width="1.5"/>
+<rect x="316" y="400" width="392" height="288" rx="6" fill="url(#fill)" stroke="#8A7658" stroke-width="1.5"/>
 <text x="512" y="426" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" fill="#DCC9A0">Specialised signals · 13 baseline-gated oracles</text>
 <text x="332" y="445" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EDEDED">Path traversal</text>
 <text x="332" y="462" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">existence · path echo · collapse · convergence · static asset ·</text>
-<text x="332" y="477" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">self-referential normalisation · reflection guard</text>
-<text x="332" y="492" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">write sinks: upload linkage · write proof (opt-in)</text>
-<text x="332" y="508" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EDEDED">Injection</text>
-<text x="332" y="525" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">SQLi bare-quote · blind SQLi · XPath ·</text>
-<text x="332" y="540" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">LDAP wildcard · LFI content · SQLi computed-pair proof</text>
-<text x="332" y="556" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EDEDED">Session &amp; state</text>
-<text x="332" y="573" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">weak randomness · trust boundary ·</text>
-<text x="332" y="588" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">insecure cookie</text>
-<text x="332" y="604" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EDEDED">SSRF</text>
-<text x="332" y="621" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">response-body oracle · out-of-band</text>
-<text x="332" y="636" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">collaborator, DNS vs HTTP (ADR-034)</text>
+<text x="332" y="477" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">self-referential normalisation · reflection guard ·</text>
+<text x="332" y="492" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">private-file read · suffix-guard canonicalisation (opt-in)</text>
+<text x="332" y="507" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">write sinks: upload linkage · write proof (opt-in)</text>
+<text x="332" y="525" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EDEDED">Injection</text>
+<text x="332" y="542" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">SQLi bare-quote · blind SQLi · XPath · LDAP wildcard ·</text>
+<text x="332" y="557" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">LFI content · php source-disclosure proof ·</text>
+<text x="332" y="572" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">SQLi computed-pair proof · nonce-hash proof</text>
+<text x="332" y="590" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EDEDED">Session &amp; state</text>
+<text x="332" y="607" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">weak randomness · trust boundary ·</text>
+<text x="332" y="622" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">insecure cookie</text>
+<text x="332" y="640" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" fill="#EDEDED">SSRF</text>
+<text x="332" y="657" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">response-body oracle · out-of-band</text>
+<text x="332" y="672" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#B3AFA6">collaborator, DNS vs HTTP (ADR-034)</text>
 <path d="M413,374 V382 Q413,388 405,388 H222 Q214,388 214,394 V408" fill="none" stroke="#8A7860" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
 <path d="M413,374 V382 Q413,388 421,388 H504 Q512,388 512,394 V398" fill="none" stroke="#8A7860" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
 <rect x="740" y="340" width="232" height="34" rx="6" fill="url(#fill)" stroke="#8A7658" stroke-width="1.5"/>
@@ -91,7 +93,7 @@
 <path d="M906.0,286 V305 Q906.0,312 899.0,312 H863 Q856,312 856,319 V338" fill="none" stroke="#8A7860" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
 <path d="M1040.0,286 V305 Q1040.0,312 1033.0,312 H893 Q886,312 886,319 V338" fill="none" stroke="#8A7860" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
 <path d="M708,500 H722 Q730,500 730,492 V365 Q730,357 738,357" fill="none" stroke="#8A7860" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
-<path d="M214,460 V664 Q214,672 222,672 H722 Q730,672 730,664 V500" fill="none" stroke="#8A7860" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M214,460 V692 Q214,700 222,700 H722 Q730,700 730,692 V500" fill="none" stroke="#8A7860" stroke-width="1.6" stroke-linejoin="round"/>
 <rect x="740" y="398" width="232" height="34" rx="6" fill="none" stroke="#C9A45C" stroke-width="3" opacity=".55" filter="url(#glow)"/>
 <rect x="740" y="398" width="232" height="34" rx="6" fill="url(#hfill)" stroke="#C9A45C" stroke-width="1.8"/>
 <text x="856.0" y="421.1" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="700" fill="#DCC9A0">VerificationEngine</text>
