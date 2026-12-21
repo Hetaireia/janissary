@@ -172,7 +172,20 @@ def match_language(headers: dict[str, str]):
 
     if srv:
         low = srv.lower()
-        if "gunicorn" in low or "uvicorn" in low or "werkzeug" in low:
+        # ADR-089: precision-safe product-token match for the WSGIServer/CPython
+        # dev-server banner. Product names are the part before "/<version>", e.g.
+        # "WSGIServer/0.2 CPython/3.12.12" -> {"wsgiserver", "cpython"}. Equality
+        # on the product name, not substring, so a lookalike embedded in an
+        # unrelated product (AcmeWSGIServerGuard, my-cpython-cache-proxy) does
+        # not match. Language only: server stays None for the dev-server banner.
+        products = {tok.split("/", 1)[0] for tok in low.split()}
+        if (
+            "gunicorn" in low
+            or "uvicorn" in low
+            or "werkzeug" in low
+            or "wsgiserver" in products
+            or "cpython" in products
+        ):
             evidence.append(f"Server: {srv}")
             strong.append(("python", 0.85))
 

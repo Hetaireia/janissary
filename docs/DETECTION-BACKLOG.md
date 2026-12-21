@@ -515,6 +515,47 @@ waits for a guard-bearing target (a second real-app slice or a purpose-built
 fixture, same wall as D-62/D-82). ADR before code. Refs: D-89; ADR-087 D2;
 BL-6; D-88; BL-43 / D-63; detection/lfi_php_source.py
 
+### BL-69 -- `WSGIServer`/`CPython` -> `language = python` (Gap P) (D-90)
+
+Minted 2026-12-19 from ADR-089 (Accepted), which took up Gap P as named in
+ADR-088 D6. `identify()` misses the pinned target `deskpkumar/django-sample-app`
+(`Server: WSGIServer/0.2 CPython/3.12.12`), returning all-`None` -- a class-2
+observable identification miss (ADR-088 D4): `match_language` derives `python`
+only from `gunicorn`/`uvicorn`/`werkzeug`, and the server table carries no
+`wsgiserver`/`cpython` needle. Language-only fix: a **precision-safe
+product-token match (not substring)** adds `language = python` (0.85) when a
+`Server` product name is `wsgiserver` or `cpython`. No server-family expansion
+(`server` stays `None`; `wsgiref` labelling deferred to its own evidence, ADR-089
+D2). Gate: F1 red->green on the target, F2 token/case/version handling, F3
+fixtures + the four ADR-088 positives byte-identical, F4 no over-reach, F5 Track A
+FP delta=0, F6 lookalike negative controls stay negative. Gap J and the numerical
+recall floor remain deferred (ADR-088 D5). Refs: D-90; ADR-089; ADR-088 D4/D5/D6;
+src/janissary/fingerprint/signatures.py
+
+Done 2026-12-20 by ADR-089. `match_language` gains a precision-safe
+product-token needle (not substring): a `Server` product name (the part before
+`/<version>`) equal to `wsgiserver` or `cpython` -> `language = python` 0.85;
+`server` untouched. 32 falsifiers in
+`tests/unit/test_fingerprint_wsgiserver_language.py`: F1 red->green on the pinned
+banner (end-to-end `identify()` + `match_language`); F2 independent, case- and
+version-handling, bare tokens, no server label; F3 the existing python path plus
+the full fingerprint suite (116) byte-identical; F4 non-Python servers gain
+nothing; F6 the lookalike negative controls (`AcmeWSGIServerGuard`,
+`my-cpython-cache-proxy`, `notcpython`, `wsgiserverish`) stay negative. F5 Track A
+(OWASP Benchmark pathtraver, 268-case `_pathtraver_only.csv`, image
+janissary/owasp-benchmark:20cbf3d, janissary 7.11.8): three full runs --
+present#1 (needle ON) 82 findings, absent#1 (OFF) 83, present#2 (ON) 83;
+present#2 (ON) produced a byte-identical canonical finding set to absent#1 (OFF),
+and the only cross-run delta is one
+`pathtraver_convergence_oracle` finding on BenchmarkTest00001 that also varies
+between the two needle-ON runs -- intra-revision timing non-determinism, not
+needle-attributable. Needle-attributable FP delta 0 / new 0 / wrong_family 0 /
+lost 0. Corroborated: the benchmark emits no `Server` header (the needle cannot
+fire on any benchmark target) and `stack_profile` is advisory only (set in
+`scanner.py`, serialized in `cli.py`; no finding or grade path reads it). Gap J
+and the numerical recall floor remain deferred. Refs: ADR-089; ADR-088 D4/D6;
+src/janissary/fingerprint/signatures.py; tests/unit/test_fingerprint_wsgiserver_language.py
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
