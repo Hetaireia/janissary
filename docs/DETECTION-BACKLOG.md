@@ -515,6 +515,23 @@ waits for a guard-bearing target (a second real-app slice or a purpose-built
 fixture, same wall as D-62/D-82). ADR before code. Refs: D-89; ADR-087 D2;
 BL-6; D-88; BL-43 / D-63; detection/lfi_php_source.py
 
+Scoped 2026-12-21 by ADR-090 (Accepted), which takes the **purpose-built
+fixture** fork: a pinned, deliberately-vulnerable `php:8-apache` slice
+`php-suffix-guard` (append-`.php` + `is_file()` guard, vulnerable/fixed twin)
+built so the trailing-slash differential is measurable, rather than hunting a
+real app (the D-62/D-82 wall). The confirmer `lfi_suffix_guard.py` reuses
+`php_source_proof` as the disclosure predicate and reports a divergence only
+when `resource=X/` discloses source and `resource=X` does not; it is wired into
+the traversal chain behind an opt-in `--php-suffix-guard-oracle` (default off,
++1 request/traversal param when on), mirroring `--php-source-oracle`. Gate
+written before the run: recall floor 1 (vulnerable pin), ceiling 0 (fixed pin +
+benign), Track A pathtraver delta 0; F1-F4 unit falsifiers, F5-F6 measured on a
+freshly-created container. A floor miss is a reportable outcome and blocks the
+confirmer; if bring-up shows no realistic PHP 8 differential, D-89 closes as a
+measured negative with no `src/` change. Default-on promotion deferred to its
+own later decision. Gap J and the numerical recall floor stay deferred (ADR-088
+D5). Refs: ADR-090; ADR-085; ADR-084; ADR-001; detection/lfi_php_source.py
+
 ### BL-69 -- `WSGIServer`/`CPython` -> `language = python` (Gap P) (D-90)
 
 Minted 2026-12-19 from ADR-089 (Accepted), which took up Gap P as named in
