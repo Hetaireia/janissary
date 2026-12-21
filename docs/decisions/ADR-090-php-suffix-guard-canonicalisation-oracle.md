@@ -1,6 +1,6 @@
 # ADR-090 — `file.php` / `file.php/` canonicalisation-differential oracle, with a purpose-built PHP suffix-guard fixture (BL-68 / D-89)
 
-**Status:** Proposed
+**Status:** Accepted
 
 **Date:** 2026-12-21
 
