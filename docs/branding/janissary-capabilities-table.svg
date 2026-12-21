@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1568" height="1496" viewBox="0 0 1568 1496">
+<defs>
+<radialGradient id="bg" cx="50%" cy="0%" r="75%"><stop offset="0" stop-color="#17191B"/><stop offset="1" stop-color="#07080A"/></radialGradient>
+<pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="0.85" fill="#2C302F"/></pattern>
+<linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B3033"/><stop offset="1" stop-color="#22262A"/></linearGradient>
+<linearGradient id="title" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8C7A5A"/><stop offset=".5" stop-color="#D7C8A8"/><stop offset="1" stop-color="#8C7A5A"/></linearGradient>
+</defs>
+<rect width="1568" height="1496" fill="url(#bg)"/><rect width="1568" height="1496" fill="url(#dots)"/>
+<text x="784.0" y="62" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="0.5" fill="url(#title)">JANISSARY CAPABILITIES</text>
+<text x="784.0" y="98" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="21" font-weight="400" fill="#A19D94">Detection Classes &amp; Confirmer Verdicts</text>
+<path d="M554,90 H594 M974,90 H1014" stroke="#8F8A80" stroke-width="1.4"/>
+<text x="784.0" y="128" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" fill="#B3AFA6">Thirteen baseline-gated oracle functions plus protocol, identity and recon probes · Result is what the confirmer chain does with a hit</text>
+<rect x="28" y="144.0" width="1512" height="1304.0" rx="8" fill="url(#fill)" stroke="#8A7658" stroke-width="1.5"/>
+<text x="44" y="175" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#DCC9A0" letter-spacing="0.4">CLASS</text>
+<text x="260" y="175" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#DCC9A0" letter-spacing="0.4">DETECTS WITH</text>
+<text x="924" y="175" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#DCC9A0" letter-spacing="0.4">RESULT</text>
+<text x="1296" y="175" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#DCC9A0" letter-spacing="0.4">STATUS</text>
+<path d="M42,188 H1526" stroke="#4A4C4F" stroke-width="1.1"/>
+<rect x="38" y="200.0" width="1492" height="34" rx="5" fill="#201E16"/>
+<rect x="38" y="200.0" width="4" height="34" rx="2" fill="#C9A45C"/>
+<text x="44" y="222" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" fill="#DCC9A0" letter-spacing="0.3">Injection</text>
+<text x="44" y="258" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">SQL injection</text>
+<text x="260" y="256" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Bare-quote differential · blind oracle · UNION extractor;</text>
+<text x="260" y="273" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">computed-pair proof marks pages that evaluate injected arithmetic</text>
+<rect x="924.0" y="244.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="258.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<rect x="1296.0" y="244.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="258.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,292.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="316" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Reflected XSS</text>
+<text x="260" y="314" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Context-aware payloads</text>
+<rect x="924.0" y="302.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="316.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<rect x="1296.0" y="302.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="316.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,338.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="362" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Command injection</text>
+<text x="260" y="360" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Shell and argument forms</text>
+<rect x="924.0" y="348.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="362.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<rect x="1296.0" y="348.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="362.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,384.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="408" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">XPath injection</text>
+<text x="260" y="406" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Parser-error differential</text>
+<rect x="924.0" y="394.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="408.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<rect x="1296.0" y="394.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="408.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,430.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="454" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">LDAP injection</text>
+<text x="260" y="452" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Paired wildcard probe</text>
+<rect x="924.0" y="440.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="454.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<rect x="1296.0" y="440.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="454.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,476.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="500" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Local file inclusion</text>
+<text x="260" y="498" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Content-injection oracle</text>
+<rect x="924.0" y="486.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="500.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<rect x="1296.0" y="486.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="500.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,522.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="546" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Template injection</text>
+<text x="260" y="544" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Per-scan product printed through five template delimiters,</text>
+<text x="260" y="561" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">confirmed with a second pair; bare-arithmetic pages left alone</text>
+<rect x="924.0" y="532.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="546.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<text x="924" y="567" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">P1 evidence</text>
+<rect x="1296.0" y="532.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="546.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<text x="1296" y="567" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">silent on Track A,</text>
+<text x="1296" y="582" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">as predicted</text>
+<rect x="38" y="597.0" width="1492" height="34" rx="5" fill="#201E16"/>
+<rect x="38" y="597.0" width="4" height="34" rx="2" fill="#C9A45C"/>
+<text x="44" y="619" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" fill="#DCC9A0" letter-spacing="0.3">Path traversal</text>
+<text x="44" y="655" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Path traversal</text>
+<text x="260" y="653" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Read: existence divergence · collapse · convergence on a stable</text>
+<text x="260" y="670" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">baseline · normalisation · static-asset equality · two reflection-guarded.</text>
+<text x="260" y="687" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Write: upload-destination linkage · filesystem write proof (opt-in)</text>
+<rect x="924.0" y="641.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="655.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<text x="924" y="676" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">upload linkage is a candidate;</text>
+<text x="924" y="691" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">write proof needs --allow-upload-writes,</text>
+<text x="924" y="706" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">--allow-traversal-write-proof, --attack-confirm</text>
+<text x="924" y="721" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">and --fs-observer-dir</text>
+<rect x="1296.0" y="641.0" width="73.7" height="21" rx="5" fill="#241F14" stroke="#7A6A42" stroke-width="1.2"/><text x="1332.8" y="655.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#E4D2A6">partial</text>
+<text x="1296" y="676" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">0.541 read recall (Track A);</text>
+<text x="1296" y="691" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">write path not measured</text>
+<rect x="38" y="740.0" width="1492" height="34" rx="5" fill="#201E16"/>
+<rect x="38" y="740.0" width="4" height="34" rx="2" fill="#C9A45C"/>
+<text x="44" y="762" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" fill="#DCC9A0" letter-spacing="0.3">SSRF</text>
+<text x="44" y="798" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">SSRF</text>
+<text x="260" y="796" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Out-of-band collaborator; response-body oracle for metadata</text>
+<text x="260" y="813" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">and canary content (Amendment 42, ADR-065 / ADR-066)</text>
+<rect x="924.0" y="784.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="798.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<text x="924" y="819" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">P1 on an HTTP callback;</text>
+<text x="924" y="834" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">DNS-only is a candidate;</text>
+<text x="924" y="849" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">response-body match P3</text>
+<rect x="1296.0" y="784.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="798.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<text x="1296" y="819" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">Track A does not score SSRF;</text>
+<text x="1296" y="834" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">no live positive control</text>
+<rect x="38" y="866.0" width="1492" height="34" rx="5" fill="#201E16"/>
+<rect x="38" y="866.0" width="4" height="34" rx="2" fill="#C9A45C"/>
+<text x="44" y="888" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" fill="#DCC9A0" letter-spacing="0.3">Session &amp; state</text>
+<text x="44" y="924" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Weak randomness</text>
+<text x="260" y="922" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">RNG class leaked into the response</text>
+<rect x="924.0" y="910.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="924.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<rect x="1296.0" y="910.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="924.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,946.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="970" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Trust boundary</text>
+<text x="260" y="968" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Marker echoed into a session sink</text>
+<rect x="924.0" y="956.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="970.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<rect x="1296.0" y="956.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="970.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,992.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="1016" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Insecure cookie</text>
+<text x="260" y="1014" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Marker in a cookie without Secure</text>
+<rect x="924.0" y="1002.0" width="80.8" height="21" rx="5" fill="#2A2719" stroke="#C9A45C" stroke-width="1.2"/><text x="964.4" y="1016.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#DCC9A0">verified</text>
+<rect x="1296.0" y="1002.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="1016.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<rect x="38" y="1038.0" width="1492" height="34" rx="5" fill="#201E16"/>
+<rect x="38" y="1038.0" width="4" height="34" rx="2" fill="#C9A45C"/>
+<text x="44" y="1060" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" fill="#DCC9A0" letter-spacing="0.3">Access &amp; identity</text>
+<text x="44" y="1096" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Host-header ACL bypass</text>
+<text x="260" y="1094" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Host-header variation</text>
+<rect x="924.0" y="1082.0" width="87.9" height="21" rx="5" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1.2"/><text x="968.0" y="1096.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#C8C4BB">candidate</text>
+<rect x="1296.0" y="1082.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="1096.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,1118.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="1142" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">IDOR</text>
+<text x="260" y="1140" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Tri-session comparison (A / B / C)</text>
+<rect x="924.0" y="1128.0" width="87.9" height="21" rx="5" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1.2"/><text x="968.0" y="1142.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#C8C4BB">candidate</text>
+<rect x="1296.0" y="1128.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="1142.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<rect x="38" y="1164.0" width="1492" height="34" rx="5" fill="#201E16"/>
+<rect x="38" y="1164.0" width="4" height="34" rx="2" fill="#C9A45C"/>
+<text x="44" y="1186" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" fill="#DCC9A0" letter-spacing="0.3">Protocol &amp; recon</text>
+<text x="44" y="1222" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">GraphQL</text>
+<text x="260" y="1220" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Introspection · suggestions · depth · alias · batching</text>
+<rect x="924.0" y="1208.0" width="87.9" height="21" rx="5" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1.2"/><text x="968.0" y="1222.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#C8C4BB">candidate</text>
+<rect x="1296.0" y="1208.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="1222.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,1244.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="1268" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">WebSocket</text>
+<text x="260" y="1266" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Wire-format learning · field mutation</text>
+<rect x="924.0" y="1254.0" width="87.9" height="21" rx="5" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1.2"/><text x="968.0" y="1268.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#C8C4BB">candidate</text>
+<rect x="1296.0" y="1254.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="1268.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,1290.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="1314" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">XML-RPC</text>
+<text x="260" y="1312" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Multicall and pingback probes; retained legacy compatibility,</text>
+<text x="260" y="1329" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">not a forward-looking platform target</text>
+<rect x="924.0" y="1300.0" width="80.8" height="21" rx="5" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1.2"/><text x="964.4" y="1314.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#B3AFA6">reported</text>
+<text x="924" y="1335" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">by the agent</text>
+<rect x="1296.0" y="1300.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="1314.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<text x="1296" y="1335" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#B3AFA6">no expansion planned</text>
+<path d="M42,1348.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="1372" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Heuristic discovery</text>
+<text x="260" y="1370" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">Signature engine</text>
+<rect x="924.0" y="1358.0" width="87.9" height="21" rx="5" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1.2"/><text x="968.0" y="1372.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#C8C4BB">candidate</text>
+<rect x="1296.0" y="1358.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="1372.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<path d="M42,1394.0 H1526" stroke="#2A2E31" stroke-width="1"/>
+<text x="44" y="1418" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="600" fill="#EBEBEB">Recon</text>
+<text x="260" y="1416" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#B3AFA6">WAF detection and pacing · fingerprint · admin probe</text>
+<rect x="924.0" y="1404.0" width="116.3" height="21" rx="5" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1.2"/><text x="982.1" y="1418.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#B3AFA6">informational</text>
+<rect x="1296.0" y="1404.0" width="73.7" height="21" rx="5" fill="#20242A" stroke="#4A4C4F" stroke-width="1.2"/><text x="1332.8" y="1418.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="600" fill="#BFBBB2">shipped</text>
+<text x="44" y="1474" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#8F8B82">A row means the mechanism is implemented and tested. Detection rates are measured only by the OWASP Benchmark, and only for the classes it scores.</text>
+<text x="1524" y="1474" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#8F8B82">SIGNAL OVER NOISE.</text>
+</svg>
