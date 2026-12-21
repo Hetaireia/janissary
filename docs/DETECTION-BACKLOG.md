@@ -589,6 +589,35 @@ fire on any benchmark target) and `stack_profile` is advisory only (set in
 and the numerical recall floor remain deferred. Refs: ADR-089; ADR-088 D4/D6;
 src/janissary/fingerprint/signatures.py; tests/unit/test_fingerprint_wsgiserver_language.py
 
+### BL-70 -- promote `--php-suffix-guard-oracle` to default-on (D-91)
+
+Minted 2026-12-22 from ADR-090 D4, which measured the `file.php`/`file.php/`
+canonicalisation-differential oracle (recall 1 on the vulnerable pin, ceiling 0
+on the fixed pin and a benign page, Track A delta 0) and deferred its default-on
+promotion "to its own later decision (the D-87 pattern), gated on its own OWASP
+ceiling run." Fork 1 (unconditional default-on), mirroring ADR-086: the CLI flag
+flips `default=False -> True`; the `Scanner` constructor default stays `False`
+(Python API back-compat). The oracle adds +1 request/traversal-param (the
+trailing-slash `php://filter` read), cumulative with D-87's php-source +1/param
+(so +2/param on every traversal scan, non-PHP included) -- recorded, not hidden.
+Fork 2 (fingerprint-gated, covering php-source and suffix-guard together) is
+deferred to its own D-number: the scanner does not call `identify()` yet
+(ADR-086 feasibility finding) and the fingerprint has no recall floor
+(ADR-088 D5).
+
+Done 2026-12-22 by ADR-091. CLI default flipped in `cli.py`; 5 falsifiers in
+`tests/unit/test_cli_php_suffix_guard_oracle_default.py` (F1 red->green that the
+parsed default is on; F2 opt-out; F3 Scanner default stays False; F4 no sibling
+default moved; F5 opt-out appends no trailing-slash payload). Unit suite 2240
+passed (only the pre-existing Windows-only symlink test fails). D3 gate **PASS**
+(ADR-091 Measurement Amendment 1): OWASP Benchmark pathtraver ceiling 0 added
+findings / 0 suffix-guard findings across 60 safe cases
+(janissary/owasp-benchmark:20cbf3d-ldapfix); php-suffix-guard fixture recall 1 on
+the vulnerable pin / ceiling 0 on the fixed pin, and a default-flags scan fires
+`pathtraver_php_suffix_guard_oracle` on the vulnerable pin. Gap J and the
+numerical recall floor remain deferred (ADR-088 D5). Refs: ADR-091; ADR-090;
+ADR-086; src/janissary/cli.py; benchmark/real_apps/php-suffix-guard
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.

@@ -1,6 +1,6 @@
 # ADR-091 -- Promote `--php-suffix-guard-oracle` to default-on
 
-**Status:** Proposed
+**Status:** Accepted
 
 **Date:** 2026-12-22
 **Defects:** D-91 / BL-70 (promotion of the `file.php`/`file.php/`
@@ -177,3 +177,50 @@ The result subsection is appended as an amendment once the runs complete.
   behaviour shifts.
 - The standing cumulative +2/param cost is the open motivation for a future
   fingerprint-gating D-number (Fork 2), which would gate both oracles at once.
+
+## Measurement Amendment 1 -- D3 gate run (2026-12-22, D-91)
+
+Both D3 conditions were run before the CLI default flip was committed. Gate
+**PASS**; the flip stands.
+
+### OWASP Benchmark pathtraver ceiling (D3.1)
+
+- Harness: `janissary/owasp-benchmark:20cbf3d-ldapfix` (pinned), freshly created,
+  HTTP on `http://127.0.0.1:8080/benchmark` (this build serves `http-nio` on
+  container port 8080, mapped host 8080).
+- Cases: the first 60 safe (`vulnerable=false`) rows of
+  `benchmark/track_a/_pathtraver_only.csv` in a supported injection mode
+  (param 30, header_self 19, cookie 7, param_name 4; `header_any` and
+  out-of-scope modes skipped, per `runner.py` `_dispatch`). Each case scanned
+  twice -- `janissary scan` at the new default (suffix-guard on) and with
+  `--no-php-suffix-guard-oracle` -- every other flag constant (php-source left
+  default-on in both, so the trailing-slash read is the only variable),
+  `--baseline-count 5`, via the committed `_dispatch` mapping. A false positive
+  = non-zero finding-count delta on a safe case, or any
+  `pathtraver_php_suffix_guard_oracle` finding on a safe case.
+- **Result: 60 scanned, added_findings_total = 0, suffix-guard findings on safe
+  cases = 0, mismatches = none.** The OWASP corpus is Java and emits no PHP
+  source, so the trailing-slash `php://filter` read decodes to nothing and the
+  proof predicate returns False everywhere; append-only wiring leaves every
+  existing finding unchanged. **Ceiling PASS.**
+
+### Suffix-guard fixture recall at the new default (D3.2)
+
+- `php-suffix-guard` fixture, pinned per
+  `benchmark/real_apps/php-suffix-guard/README.md`; `vulnerable` and `fixed`
+  pins built and run, `probe_suffix_guard.py` run against each.
+- Proof level: **recall 1** on the `vulnerable` pin (plain
+  `resource=config.php` does not disclose, trailing-slash `resource=config.php/`
+  discloses baseline-subtracted PHP source -> divergence present), **ceiling 0**
+  on the `fixed` pin (neither form discloses) and on a benign
+  `page=welcome.html`.
+- Scan level, flag **omitted** (proving default-on): `janissary scan` on the
+  `vulnerable` pin at `/?page=welcome.html`, param `page`, no suffix-guard flag,
+  emits a `pathtraver_php_suffix_guard_oracle` finding. **Recall PASS.**
+
+### Decision
+
+**Gate PASS.** `--php-suffix-guard-oracle` is default-on at the CLI layer; opt
+out with `--no-php-suffix-guard-oracle`. The `Scanner` constructor default stays
+`False`. The fingerprint-conditional form (Fork 2) remains deferred to its own
+D-number.

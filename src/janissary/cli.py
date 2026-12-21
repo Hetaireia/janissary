@@ -2431,16 +2431,16 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--php-suffix-guard-oracle",
         action=argparse.BooleanOptionalAction,
-        default=False,
+        default=True,
         help=(
-            "ADR-090 D-89 (opt-in): the file.php / file.php/ "
-            "canonicalisation-differential oracle for path traversal. Adds the "
-            "trailing-slash php://filter read (+1 request per traversal "
-            "parameter; the plain read is reused from --php-source-oracle when "
-            "that is on, else sent here) and fires when the trailing slash "
-            "discloses PHP source that the plain read does not -- proving an "
-            "extension-appending inclusion guard was flipped by "
-            "canonicalisation alone. Enable with --php-suffix-guard-oracle."
+            "ADR-091 D-91 (default-on; was opt-in under ADR-090 D-89): the "
+            "file.php / file.php/ canonicalisation-differential oracle for path "
+            "traversal. Adds the trailing-slash php://filter read (+1 request "
+            "per traversal parameter; the plain read is reused from "
+            "--php-source-oracle when that is on, else sent here) and fires when "
+            "the trailing slash discloses PHP source that the plain read does "
+            "not -- proving an extension-appending inclusion guard was flipped "
+            "by canonicalisation alone. Disable with --no-php-suffix-guard-oracle."
         ),
     )
     scan.add_argument(
