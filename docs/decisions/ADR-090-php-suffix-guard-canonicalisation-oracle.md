@@ -155,13 +155,49 @@ OWASP ceiling run.
 F1–F4 are unit falsifiers (red before the code that satisfies them). F5–F6 are
 measured, asserted only after the runs, on a freshly-created container.
 
-## Measurement (D-89)
+## Measurement (2026-12-21, D-89)
 
-*To be filled after the gate run (D4). Records: the fixture image digest and the
-exact guard PHP; the `probe_suffix_guard.py` result on the vulnerable and fixed
-pins and a benign page; the Track A run id, subset size, and per-finding
-attribution delta. Written before the run: floor = 1, ceiling = 0, Track A
-delta = 0. A floor miss is recorded honestly and blocks the confirmer.*
+Target fixture built from the committed context on the digest-pinned base
+`php:8.3-apache@sha256:dc07abfeed4c3b80ab0e1d73a12f1823b0078b762d1976e31b58105ab1695fe4`
+(bring-up README). The guard is the raw-input `.php` source filter + a
+trailing-slash-normalising sink in `index.php`; `GUARD_MODE=fixed` closes it with
+`realpath()`.
+
+**F5 — scan level against the fixture → PASS.**
+
+| pin | `resource=config.php` (plain) | `resource=config.php/` (slash) | outcome |
+|---|---|---|---|
+| vulnerable | 403, no disclosure | base64 → PHP source | **divergence → `pathtraver_php_suffix_guard_oracle` fires** (recall floor 1) |
+| fixed | 403 | 403 | no finding (ceiling 0) |
+
+`janissary scan --php-suffix-guard-oracle` records a verified
+`pathtraver_php_suffix_guard_oracle` on the vulnerable pin and **0 findings** on
+the fixed pin ("no findings after 72 requests"). With the flag **off** the
+vulnerable pin yields no suffix-guard payload and no disclosure finding at all
+— the plain `resource=index.php` read is 403, so even `--php-source-oracle`
+(default-on) misses it — confirming both F1 (off = unchanged) and that the
+oracle adds genuine detection.
+
+**F6 — Track A pathtraver subset, flag on → PASS (delta = 0).** Run
+`20261221T045736Z-janissary-r1` over `_pathtraver_only.csv` (268 cases, fresh
+`janissary/owasp-benchmark:20cbf3d` container, `JANISSARY_SCAN_EXTRA=--php-suffix-guard-oracle`
+via the runner's new env hook). 82 findings — 72 `pathtraver_existence_oracle`
++ 10 `pathtraver_convergence_oracle`, the established pathtraver baseline — and
+**0** `pathtraver_php_suffix_guard_oracle`. The Java benchmark emits no PHP
+source, so the oracle cannot fire; it only appends payloads and records its own
+finding type, so existing findings are unchanged → delta 0.
+
+**Unit falsifiers F1–F4** (`tests/unit/test_lfi_suffix_guard.py`, 9 tests):
+divergence only when the trailing slash discloses and the plain read does not;
+both-disclose and neither-disclose → no divergence; a plain disclosure (the
+php-source oracle's job) → no divergence; baseline-present run subtracted;
+empty trailing body and non-PHP base64 run → no divergence. Full unit suite
+2235 passed, 1 skipped, 1 failed (the pre-existing Windows symlink-privilege
+test, unrelated).
+
+The differential is confirmed on PHP 8.3 — a measured positive, not a deferred
+one. Promotion of `--php-suffix-guard-oracle` to default-on remains a separate
+later decision.
 
 ## Consequences
 

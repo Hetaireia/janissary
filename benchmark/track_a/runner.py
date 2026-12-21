@@ -748,6 +748,12 @@ def run_janissary(run_dir: Path, cases: list[dict], base: str, env: dict) -> int
             "--baseline-count",
             "5",
         ]
+        # Optional extra scan flags, whitespace-split, for measuring an opt-in
+        # oracle against the corpus (e.g. JANISSARY_SCAN_EXTRA=--php-suffix-guard-oracle
+        # for ADR-090 F6). Empty by default, so a normal run is unchanged.
+        extra = env.get("JANISSARY_SCAN_EXTRA", "").split()
+        if extra:
+            cmd = [*cmd, *extra]
         cid = _sanitize_case_id(c.get("testname", ""))
         if recording_enabled:
             case_dir = case_raw_dir / cid
