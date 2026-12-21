@@ -23,7 +23,7 @@
 
 The map below is the whole product in one view: entry points, the differential scanner and its oracles, the confirmer chain that gates what gets emitted, and the two streams it produces.
 
-<p align="center"><img src="docs/branding/janissary-architecture-diagram.png" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its ten-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></p>
+<p align="center"><img src="docs/branding/janissary-architecture-diagram.svg" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its ten-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></p>
 
 - **Baseline-gated detection.** Thirteen oracle functions use baseline comparisons or paired controls; separately graded out-of-band evidence follows its own confirmation rules. A single anomalous response is not sufficient.
 - **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream, never dropped and never promoted. Both carry an evidence grade from P1 to P4.
@@ -108,21 +108,11 @@ Method, dispositions and provenance: [BENCHMARK.md](BENCHMARK.md), Amendment 43 
 
 ## Architecture
 
-The split in the map above is load-bearing.
+The split in the map above is load-bearing: a finding that survives the confirmer has a reproduction, not an opinion, and the two-stream output keeps unproven leads visible without inflating what the tool claims.
 
-A finding that survives the confirmer has a reproduction, not an opinion, and the two-stream output keeps unproven leads visible without inflating what the tool claims.
-
-Eight of the ten confirmers exist to keep a signal unproven; only a paired-probe oracle or in-band analyzer evidence can verify one.
-
-One probe sits beside the chain rather than in it.
-
-For a parameter with a verified SQL finding the scanner sends up to thirteen more requests built from two random numbers chosen per scan: a control, then in up to three wrappers (a string AND, a string OR, a CASE expression) two spellings of a true arithmetic condition and two of a false one.
-
-When the true pair agree, the false pair agree, the two groups differ and the control matches the group the wrapper ties it to, the finding detail gains `[sqli proof=computed_pair]` (ADR-056).
-
-The probe never verifies, demotes or suppresses a finding; a failed or skipped probe changes nothing.
-
-Evidence grades (ADR-033): an out-of-band HTTP callback is P1, a confirmed in-band oracle P3, and unproven candidates and DNS-only resolutions P4.
+- **One emitter, ten confirmers.** Eight of the ten exist to keep a signal unproven; only a paired-probe oracle or in-band analyzer evidence can verify one. One probe sits beside the chain rather than in it.
+- **Computed-pair proof (ADR-056).** For a parameter with a verified SQL finding the scanner sends up to thirteen more requests built from two random numbers chosen per scan: a control, then in up to three wrappers (a string AND, a string OR, a CASE expression) two spellings of a true arithmetic condition and two of a false one. When the true pair agree, the false pair agree, the two groups differ and the control matches the group the wrapper ties it to, the finding detail gains `[sqli proof=computed_pair]`. The probe never verifies, demotes or suppresses a finding; a failed or skipped probe changes nothing.
+- **Evidence grades (ADR-033).** An out-of-band HTTP callback is P1, a confirmed in-band oracle P3, and unproven candidates and DNS-only resolutions P4.
 
 Each confirmer and the reason behind its decision: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -132,29 +122,11 @@ Thirteen baseline-gated oracle functions plus protocol, identity and recon probe
 
 How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-mechanisms).
 
-| Class | Detects with | Result | Status |
-|---|---|---|---|
-| SQL injection | Bare-quote differential, blind oracle, UNION extractor; computed-pair proof marks findings on pages that evaluate injected arithmetic | verified | shipped |
-| Reflected XSS | Context-aware payloads | verified | shipped |
-| Command injection | Shell and argument forms | verified | shipped |
-| XPath injection | Parser-error differential | verified | shipped |
-| LDAP injection | Paired wildcard probe | verified | shipped |
-| Path traversal | Read: existence divergence (a not-found error naming the probe, or the path echoed against an empty body), collapse, convergence on a stable baseline, normalisation, public static-asset equality; two reflection-guarded. Write: upload-destination linkage, and a filesystem write proof when opted in | verified; upload linkage is a candidate; the write proof needs `--allow-upload-writes`, `--allow-traversal-write-proof`, `--attack-confirm` and `--fs-observer-dir` | partial, 0.541 recall on the read path (Track A); write path not measured on Track A |
-| Local file inclusion | Content-injection oracle | verified | shipped |
-| Template injection | Per-scan product printed through five template delimiters, confirmed with a second pair; a page that evaluates bare arithmetic is left alone | verified (P1) | shipped; silent on Track A, as predicted |
-| SSRF | Out-of-band collaborator; response-body oracle for metadata and canary content (corrected in Amendment 42, ADR-065, ADR-066) | verified (P1) on an HTTP callback, DNS-only is a candidate; response-body match verified (P3) from one response | shipped; Track A does not score SSRF and has no live positive control |
-| Weak randomness | RNG class leaked into the response | verified | shipped |
-| Trust boundary | Marker echoed into a session sink | verified | shipped |
-| Insecure cookie | Marker in a cookie without `Secure` | verified | shipped |
-| Host-header ACL bypass | Host-header variation | candidate | shipped |
-| IDOR | Tri-session comparison | candidate | shipped |
-| GraphQL | Introspection, suggestions, depth, alias, batching | candidate | shipped |
-| WebSocket | Wire-format learning, field mutation | candidate | shipped |
-| XML-RPC (legacy protocol compatibility) | Existing multicall and pingback probes; retained compatibility, not a forward-looking platform target | reported by the agent | shipped; no expansion planned |
-| Heuristic discovery | Signature engine | candidate | shipped |
-| Recon | WAF detection and pacing, fingerprint, admin probe | informational | shipped |
+<p align="center"><img src="docs/branding/janissary-capabilities-table.svg" alt="Capabilities table: detection classes grouped by Injection, Path traversal, SSRF, Session and state, Access and identity, and Protocol and recon; each row lists the class, the mechanism it detects with, the confirmer verdict (verified, candidate, informational or reported), and status (shipped or partial). SQL, XSS, command, XPath, LDAP, LFI and template injection are verified and shipped; path traversal is verified with a partial 0.541 read recall on Track A; SSRF is verified on an HTTP callback; weak randomness, trust boundary and insecure cookie are verified; host-header ACL bypass, IDOR, GraphQL, WebSocket and heuristic discovery are candidates; XML-RPC is reported; recon is informational" width="100%"></p>
 
-*Table note — a row here means the mechanism is implemented and tested. Detection rates are measured only by the OWASP Benchmark run above, and only for the classes it scores.*
+- **Verified** means the confirmer chain proved the finding; **candidate** means it is kept but unproven; **informational** and **reported** are the recon and legacy-protocol outcomes.
+- **Status** is implementation state, not a detection rate. **Shipped** is implemented and tested; **partial** marks a measured gap (path traversal's read recall, stated in [Limitations](#limitations)).
+- A row means the mechanism is implemented and tested. Detection rates are measured only by the OWASP Benchmark run above, and only for the classes it scores.
 
 ## Commands <a id="commands"></a>
 
@@ -175,9 +147,8 @@ How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-
 
 ## Scope, auth and output <a id="scope"></a>
 
-Scope enforcement, auth headers and the output writers (text, JSON, JSONL, SARIF 2.1.0, HTML, PDF) are documented in docs/.
-
-Scope is enforced at the requester, so an out-of-scope redirect fails closed rather than following.
+- **Documented in `docs/`.** Scope enforcement, auth headers and the output writers (text, JSON, JSONL, SARIF 2.1.0, HTML, PDF).
+- **Fails closed.** Scope is enforced at the requester, so an out-of-scope redirect is not followed.
 
 ## Licence
 
@@ -190,15 +161,11 @@ The core is Apache-2.0 because a scanner you cannot read is a scanner you cannot
 | Scanner core: detection engine, confirmer chain, differential workflow, IDOR | Apache-2.0 | available |
 | Team control plane: SSO and RBAC, fleet scheduling, ticketing integration | commercial | planned; not available, nothing for sale |
 
-The M89 negative corpus is not published.
-
-WAF backoff curves and pacing logic are in the open-source repository.
-
-Governing law is Victoria, Australia.
-
-IDOR stays in the Apache-2.0 core, not behind a paid tier.
-
-Contribution terms and the outbound licence grant are in CONTRIBUTING.md.
+- **IDOR stays in the Apache-2.0 core**, not behind a paid tier.
+- **WAF backoff curves and pacing logic** are in the open-source repository.
+- **The M89 negative corpus is not published.**
+- **Governing law** is Victoria, Australia.
+- **Contribution terms** and the outbound licence grant are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Known limitations <a id="limitations"></a>
 
