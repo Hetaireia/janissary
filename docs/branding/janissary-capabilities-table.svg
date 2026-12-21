@@ -21,7 +21,7 @@
 <text x="44" y="248" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" font-weight="700" fill="#DCC9A0" letter-spacing="0.3">Injection</text>
 <text x="44" y="294" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19.5" font-weight="600" fill="#EBEBEB">SQL injection</text>
 <text x="258" y="292" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">Bare-quote differential · blind oracle · UNION extractor;</text>
-<text x="258" y="316" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">computed-pair proof marks pages that evaluate injected arithmetic</text>
+<text x="258" y="316" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">computed-pair and nonce-hash proofs confirm evaluated arithmetic</text>
 <rect x="884.0" y="276.0" width="96.8" height="28" rx="6" fill="#2A2719" stroke="#C9A45C" stroke-width="1.3"/><text x="932.4" y="295.0" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="600" fill="#DCC9A0">verified</text>
 <rect x="1284.0" y="276.0" width="88.2" height="28" rx="6" fill="#20242A" stroke="#4A4C4F" stroke-width="1.3"/><text x="1328.1" y="295.0" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="600" fill="#BFBBB2">shipped</text>
 <path d="M42,342.0 H1526" stroke="#2A2E31" stroke-width="1"/>
@@ -46,7 +46,7 @@
 <rect x="1284.0" y="534.0" width="88.2" height="28" rx="6" fill="#20242A" stroke="#4A4C4F" stroke-width="1.3"/><text x="1328.1" y="553.0" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="600" fill="#BFBBB2">shipped</text>
 <path d="M42,582.0 H1526" stroke="#2A2E31" stroke-width="1"/>
 <text x="44" y="612" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19.5" font-weight="600" fill="#EBEBEB">Local file inclusion</text>
-<text x="258" y="610" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">Content-injection oracle</text>
+<text x="258" y="610" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">Content-injection oracle · php://filter source-disclosure proof</text>
 <rect x="884.0" y="594.0" width="96.8" height="28" rx="6" fill="#2A2719" stroke="#C9A45C" stroke-width="1.3"/><text x="932.4" y="613.0" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="600" fill="#DCC9A0">verified</text>
 <rect x="1284.0" y="594.0" width="88.2" height="28" rx="6" fill="#20242A" stroke="#4A4C4F" stroke-width="1.3"/><text x="1328.1" y="613.0" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="600" fill="#BFBBB2">shipped</text>
 <path d="M42,642.0 H1526" stroke="#2A2E31" stroke-width="1"/>
@@ -63,8 +63,9 @@
 <text x="44" y="772" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" font-weight="700" fill="#DCC9A0" letter-spacing="0.3">Path traversal</text>
 <text x="44" y="818" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19.5" font-weight="600" fill="#EBEBEB">Path traversal</text>
 <text x="258" y="816" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">Read: existence divergence · collapse · convergence on a stable</text>
-<text x="258" y="840" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">baseline · normalisation · static-asset equality · two reflection-guarded.</text>
-<text x="258" y="864" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">Write: upload-destination linkage · filesystem write proof (opt-in)</text>
+<text x="258" y="840" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">baseline · normalisation · static-asset equality · two reflection-guarded;</text>
+<text x="258" y="864" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">private-file read · suffix-guard canonicalisation (opt-in).</text>
+<text x="258" y="888" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" fill="#B3AFA6">Write: upload-destination linkage · filesystem write proof (opt-in)</text>
 <rect x="884.0" y="800.0" width="96.8" height="28" rx="6" fill="#2A2719" stroke="#C9A45C" stroke-width="1.3"/><text x="932.4" y="819.0" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="600" fill="#DCC9A0">verified</text>
 <text x="884" y="846" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#B3AFA6">upload linkage is a candidate;</text>
 <text x="884" y="867" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#B3AFA6">write proof needs --allow-upload-writes,</text>
