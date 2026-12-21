@@ -532,6 +532,22 @@ measured negative with no `src/` change. Default-on promotion deferred to its
 own later decision. Gap J and the numerical recall floor stay deferred (ADR-088
 D5). Refs: ADR-090; ADR-085; ADR-084; ADR-001; detection/lfi_php_source.py
 
+Done 2026-12-21 by ADR-090. The purpose-built `php-suffix-guard` fixture was
+stood up (base pinned `php:8.3-apache@sha256:dc07abfe…95fe4`) and the trailing-
+slash differential confirmed on PHP 8.3: on the vulnerable pin
+`resource=config.php` is 403 but `resource=config.php/` discloses PHP source;
+the fixed pin (`realpath()`) discloses neither. The confirmer
+`detection/lfi_suffix_guard.py` (9 falsifiers) reports a divergence only when
+the trailing slash discloses source the plain read does not, reusing
+`php_source_proof` (baseline-subtracted); it is wired into the traversal chain
+behind the opt-in `--php-suffix-guard-oracle` (default off, +1 request/traversal
+param, plain read reused from `--php-source-oracle`). Measured: scan-level recall
+1 (vulnerable) / ceiling 0 (fixed + benign + flag-off), and Track A pathtraver
+subset flag-on (run 20261221T045736Z-janissary-r1, 268 cases) 82 findings with 0
+`pathtraver_php_suffix_guard_oracle` → delta 0. Full unit suite 2235 passed, 1
+skipped, 1 pre-existing Windows symlink failure. Default-on promotion deferred.
+Refs: ADR-090; detection/lfi_suffix_guard.py; benchmark/real_apps/php-suffix-guard
+
 ### BL-69 -- `WSGIServer`/`CPython` -> `language = python` (Gap P) (D-90)
 
 Minted 2026-12-19 from ADR-089 (Accepted), which took up Gap P as named in

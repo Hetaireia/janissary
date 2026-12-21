@@ -471,6 +471,7 @@ def _build_scanner(
         json_field=getattr(args, "json_field", None),
         payload_extra=getattr(args, "payload_extra", None),
         php_source_oracle=getattr(args, "php_source_oracle", False),
+        php_suffix_guard_oracle=getattr(args, "php_suffix_guard_oracle", False),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2425,6 +2426,21 @@ def build_parser() -> argparse.ArgumentParser:
             "to PHP source and is absent from every baseline -- proving a "
             "stream-wrapper source read (reflection cannot manufacture the "
             "decoded source). Disable with --no-php-source-oracle."
+        ),
+    )
+    scan.add_argument(
+        "--php-suffix-guard-oracle",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "ADR-090 D-89 (opt-in): the file.php / file.php/ "
+            "canonicalisation-differential oracle for path traversal. Adds the "
+            "trailing-slash php://filter read (+1 request per traversal "
+            "parameter; the plain read is reused from --php-source-oracle when "
+            "that is on, else sent here) and fires when the trailing slash "
+            "discloses PHP source that the plain read does not -- proving an "
+            "extension-appending inclusion guard was flipped by "
+            "canonicalisation alone. Enable with --php-suffix-guard-oracle."
         ),
     )
     scan.add_argument(

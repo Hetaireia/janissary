@@ -40,6 +40,10 @@ from janissary.detection.lfi_php_source import (
     resource_for,
     source_payload,
 )
+from janissary.detection.lfi_suffix_guard import (
+    suffix_guard_divergence,
+    suffix_guard_payloads,
+)
 from janissary.detection.pathtraver_convergence_oracle import (
     baseline_is_stable,
     check_convergence_oracle,
@@ -1075,6 +1079,7 @@ class Scanner:
         json_field: str | None = None,
         payload_extra: list[str] | None = None,
         php_source_oracle: bool = False,
+        php_suffix_guard_oracle: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1234,6 +1239,7 @@ class Scanner:
         self.payload_extra = list(payload_extra) if payload_extra else []
         # D-63 (ADR-085): opt-in php://filter source-disclosure oracle.
         self.php_source_oracle = php_source_oracle
+        self.php_suffix_guard_oracle = php_suffix_guard_oracle
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.
@@ -1320,6 +1326,21 @@ class Scanner:
                     "traversal",
                     "critical",
                 )
+            )
+        # D-89 (ADR-090): opt-in file.php / file.php/ canonicalisation oracle.
+        # Adds the trailing-slash filter read (+1 per traversal param). The
+        # plain read is the one --php-source-oracle already sends; when that is
+        # off, register it here too so the pair exists. Plain is registered
+        # before the slashed read, so within a parameter's payload loop the
+        # plain response is seen first.
+        if self.php_suffix_guard_oracle:
+            _sg_plain, _sg_slashed = suffix_guard_payloads(urlparse(self.target).path)
+            if not self.php_source_oracle:
+                self._payloads.append(
+                    ("php_source_disclosure", _sg_plain, "traversal", "critical")
+                )
+            self._payloads.append(
+                ("php_suffix_guard_disclosure", _sg_slashed, "traversal", "critical")
             )
         if self.inject_in == "json-body":
             # json-body: filter to categories declared in the template's
@@ -3744,6 +3765,10 @@ class Scanner:
             sqli_blind_true_status = 0
             sqli_blind_true_payload = ""
             ldap_wild_resp = None
+            # D-89 (ADR-090): the plain php://filter read body for this param,
+            # captured when its payload is processed, read by the suffix-guard
+            # divergence check when the trailing-slash read is processed.
+            plain_php_body = ""
             for name, value, category, _severity in self._payloads:
                 # D-7 audit: MEASURED — one per payload iteration in main scan loop
                 summary.requests_measured += 1
@@ -3940,6 +3965,59 @@ class Scanner:
                                     "pathtraver_php_source_oracle"
                                     f" | {php_finding.detail[:80]}"
                                 )
+
+                # file.php / file.php/ canonicalisation-differential oracle
+                # (ADR-090, D-89). Opt-in. Captures the plain php://filter read
+                # body (reused from --php-source-oracle when both are on), then
+                # on the trailing-slash read fires when the slash discloses PHP
+                # source and the plain read did not -- the slash alone flipped an
+                # extension-appending guard; the decoded source is not in the
+                # request, so reflection cannot manufacture it.
+                if self.php_suffix_guard_oracle and category == "traversal":
+                    if name == "php_source_disclosure":
+                        plain_php_body = r.text or ""
+                    elif name == "php_suffix_guard_disclosure":
+                        sg_baseline_bodies = [s.body for s in baseline.snapshots]
+                        if suffix_guard_divergence(
+                            plain_php_body, r.text or "", sg_baseline_bodies
+                        ):
+                            sg_req = getattr(r, "request", None)
+                            sg_candidate = CandidateFinding(
+                                param=param,
+                                payload_name=name,
+                                payload_value=value,
+                                category="traversal",
+                                severity="critical",
+                                finding_type="pathtraver_php_suffix_guard_oracle",
+                                detail=(
+                                    "A trailing slash on the php://filter "
+                                    "resource disclosed PHP source that the "
+                                    "plain read did not, proving an "
+                                    "extension-appending inclusion guard was "
+                                    "flipped by canonicalisation alone; the "
+                                    "decoded source is absent from every "
+                                    "baseline, so reflection cannot produce it"
+                                ),
+                                response_status=r.status_code,
+                                response_length=len(r.text or ""),
+                                response_time=snapshot.elapsed,
+                                response_content_type=snapshot.content_type,
+                                url=(getattr(sg_req, "url", None) or self.target),
+                                method=self.method,
+                                raw_request=serialize_request(sg_req),
+                                raw_response=serialize_response(r),
+                                oracle_mechanism="php_suffix_guard_canonicalisation",
+                            )
+                            sg_result = _ENGINE.verify(sg_candidate)
+                            if isinstance(sg_result, VerifiedFinding):
+                                sg_finding = _to_scan_finding(sg_result)
+                                summary.record(sg_finding)
+                                if not quiet:
+                                    _say(
+                                        f"  [{param}] {name} -> "
+                                        "pathtraver_php_suffix_guard_oracle"
+                                        f" | {sg_finding.detail[:80]}"
+                                    )
 
                 # Private-file-read oracle (ADR-074/075, D-75/D-76).
                 # Opt-in: rides existing traversal-class payloads; fires
