@@ -167,12 +167,12 @@ frontier:
     source: "MOD-01 F2 G2"
   - id: nextjs-rsc
     kind: oracle
-    gate: "RSC or Server Action request with a controlled flight payload"
+    gate: "A Next.js framework request mutation that flips a security verdict against a stable baseline; first slice x-middleware-subrequest authorization bypass"
     default: "off"
     corpus_slice: tbd
     recall_floor: null
     milestone: M122
-    adr: null
+    adr: "ADR-093"
     source: "MOD-01 G3"
   - id: h2-smuggling
     kind: oracle
