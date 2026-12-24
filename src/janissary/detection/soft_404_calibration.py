@@ -104,6 +104,11 @@ def matches_soft404(
     if not calibration.ok:
         return False
     fp = fingerprint(normalized, tokens)
-    if calibration.shell_fingerprint is not None and fp == calibration.shell_fingerprint:
+    if (
+        calibration.shell_fingerprint is not None
+        and fp == calibration.shell_fingerprint
+    ):
         return True
-    return status == calibration.control_status and fp == calibration.control_fingerprint
+    return (
+        status == calibration.control_status and fp == calibration.control_fingerprint
+    )

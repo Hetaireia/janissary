@@ -29,9 +29,7 @@ def _load() -> list[dict]:
 
 
 def _calibration(arm: dict):
-    samples = [
-        (c["status"], c["body"], [c["token"]]) for c in arm["controls"]
-    ]
+    samples = [(c["status"], c["body"], [c["token"]]) for c in arm["controls"]]
     return calibrate(samples)
 
 
