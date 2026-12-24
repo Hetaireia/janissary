@@ -67,7 +67,7 @@ All are `default: off`, `corpus_slice: tbd`, `recall_floor: null`. The
 | `runtime-sink-trace` | oracle | A hook on the sink records the argument the page actually passed. | M119 | H1 |
 | `h2-single-packet` | oracle | Two requests dispatched in one TCP write on one HTTP/2 connection. | M120 | G1 |
 | `cache-poison-desync` | oracle | A cache key inferred from a control pair, then a poisoned entry read back. | M121 | F2 G2 |
-| `nextjs-rsc` | oracle | An RSC or Server Action request with a controlled flight payload. | M122 | G3 |
+| `nextjs-rsc` | oracle | A Next.js framework request mutation that flips a security verdict against a stable baseline; first slice x-middleware-subrequest authorization bypass. | M122 | G3 |
 | `h2-smuggling` | oracle | A framing disagreement between an edge and an origin, proven by a differential read. | M123 | F1 |
 | `poc-repro` | helper | A `curl` and a JSON or Markdown diff emitted beside the finding. | M124 | A1 |
 
