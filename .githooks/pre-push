@@ -7,6 +7,14 @@
 export PATH=".venv/Scripts:$PATH"
 set -u
 
+# Optional local commit-metadata policy check. The detailed script is
+# git-ignored and never published; this hook runs it when present so a policy
+# violation is caught before the push leaves this machine. Fail-open if absent:
+# CI (commit-metadata-policy) is the hard gate. Does not read stdin.
+if [ -x .githooks/no-ai-attribution.local.sh ]; then
+  .githooks/no-ai-attribution.local.sh || exit 1
+fi
+
 tmp=$(mktemp 2>/dev/null) || { echo "pre-push: mktemp failed"; exit 1; }
 
 # git never sends a blank line and pre-commit cannot parse one, so they are

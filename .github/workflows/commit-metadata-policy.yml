@@ -1,0 +1,69 @@
+name: commit-metadata-policy
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Enforce commit-metadata policy
+        shell: bash
+        env:
+          DENY_PATTERN: ${{ secrets.COMMIT_META_DENY_PATTERN }}
+        run: |
+          set -euo pipefail
+          # Fail closed: the policy pattern is supplied out of band (repo secret),
+          # never stored in this file. If it is absent or empty the check must
+          # fail, so a missing policy can never be mistaken for a passing one.
+          if [ -z "${DENY_PATTERN:-}" ]; then
+            echo "::error::commit-metadata policy pattern is not configured; failing closed."
+            echo "A maintainer must set the COMMIT_META_DENY_PATTERN repository secret."
+            exit 1
+          fi
+          event="${{ github.event_name }}"
+          if [ "$event" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            base="${{ github.event.before }}"
+            head="${{ github.sha }}"
+          fi
+          if [ -z "${base:-}" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            # New branch (no valid before-sha): scan only the commits this branch
+            # introduces relative to the default branch, so pre-rule history is
+            # never re-flagged. Falls back to the tip when the default ref is
+            # absent or this push IS the default branch.
+            default_ref="origin/${{ github.event.repository.default_branch }}"
+            if git rev-parse -q --verify "$default_ref" >/dev/null 2>&1 \
+               && [ "$(git rev-parse "$default_ref")" != "$(git rev-parse "$head")" ]; then
+              commits="$(git rev-list "$head" --not "$default_ref")"
+            else
+              commits="$(git rev-list -n 1 "$head")"
+            fi
+          else
+            commits="$(git rev-list "${base}..${head}")"
+          fi
+          fail=0
+          for c in $commits; do
+            meta="$(git show -s --format='%an%n%ae%n%cn%n%ce%n%B' "$c")"
+            # -q so the matched text is never echoed; the secret value is also
+            # masked in Actions logs, so nothing about the policy leaks here.
+            if printf '%s' "$meta" | grep -qiE "$DENY_PATTERN"; then
+              echo "::error::Commit $(git show -s --format='%h %s' "$c") violates the commit-metadata policy."
+              fail=1
+            fi
+          done
+          if [ "$fail" -ne 0 ]; then
+            echo "One or more commits violate the commit-metadata policy."
+            echo "Contact a maintainer for the policy details, then amend/rebase and push again."
+            exit 1
+          fi
+          echo "Commit-metadata policy satisfied."
