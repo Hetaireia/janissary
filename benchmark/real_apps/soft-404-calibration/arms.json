@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "surface": "soft-404-calibration",
+  "adr": "ADR-092",
+  "milestone": "M112",
+  "provenance": "Representative recorded response shapes for the three not-found behaviours the precondition must separate. A precondition classifies response shape, not an exploit, so the slice is captured shapes rather than a live vulnerable pin: a container would only replay these same bytes. The soft-404 and spa bodies are the shapes seen from PHP/Express soft-404 handlers and SPA catch-all routes; the hard-404 body is an Apache 404; the genuine-read body is an /etc/passwd disclosure. Each control carries its own per-request token so the fingerprint's token-stripping is exercised. The live integration ceiling is the Track A run recorded in ADR-092's Measurement Amendment.",
+  "arms": [
+    {
+      "id": "soft-404",
+      "expect_spa_shell": false,
+      "controls": [
+        {"status": 200, "token": "janissary_sc404_a1b2c3", "body": "<!doctype html><html><head><title>Not found</title></head><body><h1>Oops</h1><p>The page /janissary_sc404_a1b2c3 could not be found.</p></body></html>"},
+        {"status": 200, "token": "janissary_sc404_d4e5f6", "body": "<!doctype html><html><head><title>Not found</title></head><body><h1>Oops</h1><p>The page /janissary_sc404_d4e5f6 could not be found.</p></body></html>"}
+      ],
+      "cases": [
+        {"name": "absent-path-returns-soft-404", "status": 200, "token": "etc_passwd_probe", "body": "<!doctype html><html><head><title>Not found</title></head><body><h1>Oops</h1><p>The page /etc_passwd_probe could not be found.</p></body></html>", "expect_suppressed": true},
+        {"name": "genuine-read-is-not-suppressed", "status": 200, "token": "etc_passwd_probe", "body": "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nbin:x:2:2:bin:/bin:/usr/sbin/nologin", "expect_suppressed": false}
+      ]
+    },
+    {
+      "id": "spa-shell",
+      "expect_spa_shell": true,
+      "controls": [
+        {"status": 200, "token": "janissary_sc404_a1b2c3", "body": "<!doctype html><html><head><meta charset=utf-8><title>App</title></head><body><div id=\"app\"></div><script src=\"/static/bundle.js\"></script></body></html>"},
+        {"status": 200, "token": "janissary_sc404_d4e5f6", "body": "<!doctype html><html><head><meta charset=utf-8><title>App</title></head><body><div id=\"app\"></div><script src=\"/static/bundle.js\"></script></body></html>"}
+      ],
+      "cases": [
+        {"name": "absent-path-returns-shell", "status": 200, "token": "wp_config_probe", "body": "<!doctype html><html><head><meta charset=utf-8><title>App</title></head><body><div id=\"app\"></div><script src=\"/static/bundle.js\"></script></body></html>", "expect_suppressed": true},
+        {"name": "genuine-read-is-not-suppressed", "status": 200, "token": "wp_config_probe", "body": "<?php define('DB_PASSWORD', 's3cr3t-canary'); define('AUTH_KEY', 'put-your-unique-phrase-here');", "expect_suppressed": false}
+      ]
+    },
+    {
+      "id": "hard-404",
+      "expect_spa_shell": false,
+      "controls": [
+        {"status": 404, "token": "janissary_sc404_a1b2c3", "body": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested URL /janissary_sc404_a1b2c3 was not found on this server.</p><hr><address>Apache/2.4.58 (Debian) Server</address></body></html>"},
+        {"status": 404, "token": "janissary_sc404_d4e5f6", "body": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested URL /janissary_sc404_d4e5f6 was not found on this server.</p><hr><address>Apache/2.4.58 (Debian) Server</address></body></html>"}
+      ],
+      "cases": [
+        {"name": "genuine-read-is-not-suppressed", "status": 200, "token": "etc_passwd_probe", "body": "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin", "expect_suppressed": false},
+        {"name": "real-404-is-recognised", "status": 404, "token": "etc_passwd_probe", "body": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested URL /etc_passwd_probe was not found on this server.</p><hr><address>Apache/2.4.58 (Debian) Server</address></body></html>", "expect_suppressed": true}
+      ]
+    }
+  ]
+}

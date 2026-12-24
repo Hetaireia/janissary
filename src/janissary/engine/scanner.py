@@ -78,6 +78,7 @@ from janissary.detection.pathtraver_static_asset_oracle import (
     select_public_asset,
     static_asset_candidate,
 )
+from janissary.detection.soft_404_calibration import calibrate, matches_soft404
 from janissary.detection.sqli_computed_pair import (
     FAMILIES as SQL_PAIR_FAMILIES,
 )
@@ -1080,6 +1081,7 @@ class Scanner:
         payload_extra: list[str] | None = None,
         php_source_oracle: bool = False,
         php_suffix_guard_oracle: bool = False,
+        soft_404_calibration: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1240,6 +1242,12 @@ class Scanner:
         # D-63 (ADR-085): opt-in php://filter source-disclosure oracle.
         self.php_source_oracle = php_source_oracle
         self.php_suffix_guard_oracle = php_suffix_guard_oracle
+        # ADR-092 (M112): soft-404 / SPA-shell calibration precondition. The
+        # calibrated not-found shape for this origin, built lazily once from two
+        # control requests to absent paths. None until calibrated; a Calibration
+        # with ok=False means inconclusive (suppresses nothing, fail-open).
+        self.soft_404_calibration = soft_404_calibration
+        self._soft_404_cal = None
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.
@@ -1835,6 +1843,53 @@ class Scanner:
         if self._pacer is not None:
             self._pacer.record(r.status_code, time.perf_counter() - start)
         return r
+
+    # ---------------------------------------------------------------
+
+    def _ensure_soft_404_calibration(self, param: str, summary: ScanSummary):
+        """ADR-092 (M112): calibrate the origin's not-found shape, once.
+
+        Dispatches two control requests to guaranteed-absent paths and builds a
+        ``Calibration``. Cached on the scanner for the whole scan. An
+        inconclusive calibration (fewer than two observed responses) returns a
+        ``Calibration`` with ``ok=False``, which suppresses nothing.
+        """
+        if self._soft_404_cal is not None:
+            return self._soft_404_cal
+        samples: list[tuple[int, str, list[str]]] = []
+        for i in range(2):
+            token = "janissary_sc404_" + self._rand.token_hex(f"soft404_{i}", 6)
+            try:
+                r = self._paced_request(self.target, param, token)
+            except requests.RequestException:
+                r = None
+            if r is not None:
+                # D-7 audit / ADR-036: one observed response per control probe.
+                summary.requests_measured += 1
+                snap = ResponseSnapshot.from_response(r, normalizer=self.normalizer)
+                samples.append((snap.status, snap.normalized, [token]))
+        self._soft_404_cal = calibrate(samples)
+        return self._soft_404_cal
+
+    def _soft_404_suppresses(
+        self,
+        snapshot_exists,
+        payload_exists,
+        param: str,
+        summary: ScanSummary,
+    ) -> bool:
+        """True when a path verdict's exists response is only the not-found shape.
+
+        Off unless ``--soft-404-calibration`` is set. Precondition, not oracle:
+        it can only suppress a would-be read, never emit one.
+        """
+        if not self.soft_404_calibration or snapshot_exists is None:
+            return False
+        cal = self._ensure_soft_404_calibration(param, summary)
+        tokens = [payload_exists] if payload_exists else []
+        return matches_soft404(
+            snapshot_exists.status, snapshot_exists.normalized, tokens, cal
+        )
 
     # ---------------------------------------------------------------
 
@@ -4665,6 +4720,12 @@ class Scanner:
                         payload_exists=traversal_snap_payload,
                         payload_noexist=noexist_path,
                     )
+                    # ADR-092 (M112): drop the verdict if the exists response is
+                    # only the calibrated soft-404 / SPA shell. Suppressive only.
+                    if oracle and self._soft_404_suppresses(
+                        traversal_snap, traversal_snap_payload, param, summary
+                    ):
+                        oracle = []
                     self._maybe_record_observation(
                         url=self.target,
                         param=param,
@@ -4852,6 +4913,8 @@ class Scanner:
                             },
                             nonexistent_canary_response=canary_dict,
                             baseline_bodies=baseline_bodies,
+                        ) and not self._soft_404_suppresses(
+                            traversal_snap, traversal_snap_payload, param, summary
                         ):
                             next_req = getattr(r_next, "request", None)
                             candidate = CandidateFinding(
