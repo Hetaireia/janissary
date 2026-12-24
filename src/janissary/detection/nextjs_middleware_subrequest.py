@@ -8,7 +8,8 @@ can skip middleware entirely and reach a protected route unauthenticated.
 
 The oracle keys on the observable protocol differential (ADR-093 D3), never on a
 Next.js version's internal flight-payload format: the same protected route,
-requested plain, denies; requested with the header, returns access. It sends no
+requested plain, denies; requested with the header, returns access; requested
+plain again, still denies (Amendment 1). It sends no
 payload of its own beyond the header mutation and constructs no finding -- the
 scanner emits a ``CandidateFinding`` that the engine verifies (ADR-093 D2).
 """
@@ -47,9 +48,11 @@ def check_middleware_subrequest_bypass(
     header_body: str,
     baseline_bodies: Sequence[str],
 ) -> bool:
-    """Return True iff the header flips an authorization denial into access.
+    """Return True iff the header request looks like a denial turned into access.
 
-    ADR-093 D1/D4. Fires only when every condition holds:
+    ADR-093 D1/D4. Necessary, not sufficient: the denial must also persist after
+    the header request, see :func:`denial_persists` (Amendment 1, A1). True only
+    when every condition holds:
 
     * the route baseline is stable on repeat (an unstable route is excluded,
       never a verdict);
@@ -70,3 +73,25 @@ def check_middleware_subrequest_bypass(
         return False
     # D4: and the granted response must differ from the denied one.
     return _normalized(header_body) != _normalized(plain_body)
+
+
+def denial_persists(
+    *,
+    plain_status: int,
+    plain_body: str,
+    after_status: int,
+    after_body: str,
+) -> bool:
+    """Return True iff a plain request after the header returns the same denial.
+
+    ADR-093 Amendment 1 (A1). Without this control, anything that changed
+    between the baseline and the header request is attributed to the header: a
+    rate limit or temporary block that expired reads as a bypass. The same
+    denial is required, not any denial; a route that changes how it denies
+    while it is measured has not held still.
+    """
+    return (
+        plain_status in _DENY_STATUSES
+        and after_status == plain_status
+        and baseline_is_stable([plain_body, after_body])
+    )
