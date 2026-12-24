@@ -472,6 +472,7 @@ def _build_scanner(
         payload_extra=getattr(args, "payload_extra", None),
         php_source_oracle=getattr(args, "php_source_oracle", False),
         php_suffix_guard_oracle=getattr(args, "php_suffix_guard_oracle", False),
+        soft_404_calibration=getattr(args, "soft_404_calibration", False),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2441,6 +2442,19 @@ def build_parser() -> argparse.ArgumentParser:
             "the trailing slash discloses PHP source that the plain read does "
             "not -- proving an extension-appending inclusion guard was flipped "
             "by canonicalisation alone. Disable with --no-php-suffix-guard-oracle."
+        ),
+    )
+    scan.add_argument(
+        "--soft-404-calibration",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "ADR-092 M112 (opt-in precondition): before any path verdict, "
+            "calibrate the origin's not-found shape with two control requests "
+            "to absent paths (+2 requests per origin, once), then suppress a "
+            "path verdict whose response is only that soft-404 page or SPA "
+            "shell. Precision guard only -- it can drop a false read, never "
+            "create one. Enable with --soft-404-calibration."
         ),
     )
     scan.add_argument(

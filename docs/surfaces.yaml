@@ -79,8 +79,8 @@ frontier:
     kind: precondition
     gate: "404-shaped control and SPA shell hash before any path verdict"
     default: "off"
-    corpus_slice: tbd
-    recall_floor: null
+    corpus_slice: benchmark/real_apps/soft-404-calibration
+    recall_floor: 1
     milestone: M112
     adr: ADR-092
     source: "MOD-01 D5 F5 A2"

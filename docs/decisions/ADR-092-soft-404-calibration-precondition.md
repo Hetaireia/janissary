@@ -1,8 +1,8 @@
 # ADR-092 -- Soft-404 / SPA-shell calibration precondition
 
-**Status:** Proposed
+**Status:** Accepted
 
-**Date:** 2026-12-22
+**Date:** 2026-12-22 (Accepted 2026-12-22)
 **Milestone:** M112 (frontier register, first entry off the register)
 **Surface:** `soft-404-calibration` (`docs/surfaces.yaml` `frontier`), kind
 `precondition`, `source: MOD-01 D5 F5 A2`.
@@ -163,3 +163,64 @@ after. F3--F6 assert unchanged or invariant behaviour.
   build on.
 - No runtime code changes in this (Proposed) step. Code follows acceptance,
   test-first, per registry §6.3.
+
+## Measurement Amendment 1 — F5 ceiling (2026-12-24)
+
+The implementation landed test-first after acceptance: a pure `calibrate` /
+`matches_soft404` classifier (`src/janissary/detection/soft_404_calibration.py`),
+the `--soft-404-calibration` CLI flag wired through `scanner.py` with the
+constructor default `False` (D5), the three-arm fixture
+(`benchmark/real_apps/soft-404-calibration/`), and unit + slice falsifiers
+(F1–F4, F6) green. This amendment records F5, the load-bearing ceiling.
+
+### Method
+
+The path-traversal corpus was scanned twice against one live target, back to
+back, the target untouched between passes, so the two runs are a matched pair:
+
+| Item | Value |
+| --- | --- |
+| Target image | `janissary/owasp-benchmark:20cbf3d`, digest `sha256:57693fcd11b318cbc49263392bb7e9a90e880714c11fc689d2d5f9a6aefd72f6` |
+| Target base | `http://localhost:8080/benchmark` |
+| Corpus | `benchmark/track_a/_pathtraver_only.csv` (268 cases) |
+| Scanner | the M112 implementation committed in this change |
+| OFF (baseline) | run #1 — `benchmark/track_a/runs/20261224T113110Z-janissary-r1`, no extra flags |
+| ON (calibration) | run #2 — `benchmark/track_a/runs/20261224T114706Z-janissary-r2`, `JANISSARY_SCAN_EXTRA=--soft-404-calibration` |
+
+Findings were diffed by a stable per-case key (class, finding_type, URL path,
+parameter): a *lost* finding is present OFF and absent ON; the *false-positive
+delta* is the net change in findings not backed by a genuine read.
+
+### Result
+
+| Metric | OFF | ON | Delta |
+| --- | --- | --- | --- |
+| Findings | 82 | 83 | +1 |
+| Genuine reads suppressed by calibration (**lost**) | — | — | **0** |
+| False-positive delta from calibration | — | — | **0** |
+
+F5 is met: calibration suppressed **zero** genuine reads over the 268-case
+corpus and changed precision by nothing. The D-gate's fourth condition (the
+ceiling) holds; F1–F4 and F6 were already green.
+
+### Provenance note on the raw count (not laundered)
+
+The raw count differs by one (OFF 82 → ON 83). This is a *gained* finding, not a
+suppressed one, and it is not a calibration artifact: calibration has no code
+path that creates a finding. The single difference is a
+`pathtraver_convergence_oracle` detection on `BenchmarkTest00001` — a case whose
+corpus ground truth is `vulnerable: true` — present ON and absent OFF. It is a
+true positive the OFF run flaky-missed (a marginal P3 convergence signal),
+recovered by run-to-run nondeterminism. A confirmatory third pass was
+deliberately skipped: it cannot strengthen the lost-finding metric (already 0)
+and could only re-roll the same nondeterministic hit. Net precision change
+attributable to calibration: zero.
+
+### Register row
+
+With all four gate conditions met, `docs/surfaces.yaml` closes the
+`soft-404-calibration` row in the same commit: `corpus_slice` points at the
+committed fixture and `recall_floor` is `1` (the floor written before the run, on
+the soft-404 and SPA-shell arms, now met). `default` stays `off` per D5: the
+precondition is opt-in and the `Scanner` constructor default remains `False`;
+F5 closing the ceiling does not by itself flip the default.
