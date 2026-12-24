@@ -98,7 +98,7 @@ slice.
 - **Divergence required.** The header-bearing response must differ from the
   plain (denied) response in the direction of access; a header that is a no-op
   produces no candidate.
-- **Calibration applies.** Soft-404 / SPA-shell calibration (M112, ADR-092)
+- **Calibration applies.** *(Withdrawn by Amendment 1, A2; kept for the record.)* Soft-404 / SPA-shell calibration (M112, ADR-092)
   gates the route first, so a catch-all 2xx shell does not manufacture a bypass
   verdict.
 - **Opt-in.** CLI flag `--nextjs-rsc-oracle`; the `Scanner` constructor default
@@ -176,3 +176,104 @@ tbd` / `recall_floor: null`. The four gates (F5 Track A off-versus-on ceiling,
 plus the committed corpus slice, the floor written before the run, and the floor
 met) are not yet closed; promotion to default-on is a separate later decision
 with its own measured amendment. "Exists on `main`" is not "default-on scope."
+
+## Amendment 1 (2026-12-25) -- the denial must persist; D4 calibration withdrawn
+
+**Trigger.** Measuring M122 for promotion found a false positive that none of
+the four gates can see. A server that is not Next.js and ignores the header, but
+whose `403` clears by itself between the second and third request, was reported
+as a **verified HIGH** `nextjs_middleware_subrequest_oracle` finding. A rate
+limit or a temporary block that expires mid-scan has the same shape. The gates
+measure recall, the ceiling on a patched pin and non-interference; none probes a
+denial that ends by itself.
+
+### A1. Firing contract: a plain request after the header must still be denied
+
+D1 compared a denial observed only *before* the header request with an access
+observed *after* it. That attributes to the header anything else that changed in
+between. The contract becomes, in request order:
+
+1. two plain requests, stable by `baseline_is_stable`, the second a denial;
+2. the header request returns `200` with a body that differs from the denial;
+3. **new:** one further plain request returns the **same denial**: the same
+   status as the plain request before the header, and a body stable with it.
+
+All three must hold. If the third request fails, returns another status (another
+denial status included) or a different body, there is no candidate. Requiring
+the same denial, not any denial, is deliberate: a route that moves from `403` to
+a login redirect while it is being measured has not held still.
+
+The request is sent only when conditions 1 and 2 already hold, so a route that
+would not have fired costs what it did before (3 requests) and one that would
+costs 4.
+
+D2 is unchanged and stays pinned: this decides whether a `CandidateFinding` is
+emitted. The candidate is an ordinary candidate, `OracleConfirmer` and
+`VerificationEngine` see it as they see any other, and no new emitter exists.
+
+**What A1 closes.** Any denial that ends and stays ended between the baseline and
+the header request. A deterministic denial for a reason unrelated to Next.js
+never reached condition 2 unless the header changed the answer, and still does
+not.
+
+**What A1 does not close.**
+
+- *Intermittent denial.* A target that answers `403, 403, 200, 403` for reasons
+  of its own (nodes behind a balancer that disagree, a flapping limiter)
+  satisfies all three conditions. One trailing control cannot separate that from
+  a bypass. Repeating the header and plain pair would reduce it; that is a
+  further change to the contract and is not made here.
+- *Any-header sensitivity.* A target that grants access because an extra header
+  is present, not because of this one, is a real authorization flip under D3 but
+  is attributed to the Next.js mechanism. A control header would separate them;
+  it is not added here.
+
+### A2. D4 "Calibration applies" is withdrawn, not wired in
+
+D4 says soft-404 / SPA-shell calibration gates this route first. The shipped
+scanner never did that: `_run_nextjs_middleware_oracle` does not consult it. The
+record and the code disagreed, and the record is what changes, for three
+reasons.
+
+1. **The case it names cannot arise.** A catch-all 2xx shell answers the *plain*
+   request with 2xx. "A deny must exist to bypass" already refuses it. The slice
+   carries this as a falsifier (F8).
+2. **Wired as it exists, it is a no-op.** The ADR-092 helper sends its controls
+   to the target route with a random parameter value. On a route that denies,
+   the controls are denied too. Measured on the 15.2.2 pin: control status `307`,
+   not a shell, two extra requests, nothing suppressed. The helper is also off
+   unless `--soft-404-calibration` is given.
+3. **Wired to do something, it would cost recall.** Controls that carry the
+   header calibrate the page *behind* the middleware. In a client-rendered
+   application every route behind the gate is the same shell, so the bypassed
+   protected route matches the shell and the true finding is suppressed.
+   Reproduced against `matches_soft404`.
+
+The remaining exposure is stated, not hidden: a middleware-gated path that does
+not exist and whose framework answers unknown paths with `200` can be reported.
+The middleware was still skipped there; what is overstated is that the page
+behind it is worth protecting.
+
+### Falsifiers added
+
+- **F7** -- a target whose denial clears after the baseline and that ignores the
+  header produces no candidate. Red before A1, green after.
+- **F8** -- a catch-all 2xx shell produces no candidate with no calibration.
+- **F9** -- the third plain request is sent only when the first two conditions
+  hold: 3 requests on a route that does not fire, 4 on one that does.
+
+F7 is a permanent negative arm of the slice
+(`benchmark/real_apps/nextjs-middleware/`), served by a loopback server.
+
+### Gates
+
+This amendment changes the detection path, so measurements taken before it do
+not carry over. Recall, ceiling and F5 are measured again on the amended code,
+F5 against the pinned `janissary/owasp-benchmark:20cbf3d` image (digest
+`sha256:57693fcd11b318cbc49263392bb7e9a90e880714c11fc689d2d5f9a6aefd72f6`, the
+image ADR-092 used). F5 can show only that the oracle does not disturb other
+findings: all 268 corpus routes answer a plain `GET` with `200`, so the oracle
+never meets a denial there.
+
+M122 stays shipped-dormant: `default: off`, `corpus_slice: tbd`,
+`recall_floor: null`. Promotion is a separate decision with its own ADR.
