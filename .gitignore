@@ -192,3 +192,6 @@ audit-report_*.txt
 benchmark/real_apps/runs/
 benchmark/real_apps/wordpress-shield/*.zip
 benchmark/real_apps/wordpress-shield/ARMS.md
+
+# Local-only commit-metadata policy check (detailed; never published)
+.githooks/no-ai-attribution.local.sh
