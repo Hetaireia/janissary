@@ -44,6 +44,12 @@ from janissary.detection.lfi_suffix_guard import (
     suffix_guard_divergence,
     suffix_guard_payloads,
 )
+from janissary.detection.nextjs_middleware_subrequest import (
+    MIDDLEWARE_SUBREQUEST_HEADER,
+    MIDDLEWARE_SUBREQUEST_MECHANISM,
+    MIDDLEWARE_SUBREQUEST_VALUE,
+    check_middleware_subrequest_bypass,
+)
 from janissary.detection.pathtraver_convergence_oracle import (
     baseline_is_stable,
     check_convergence_oracle,
@@ -1082,6 +1088,7 @@ class Scanner:
         php_source_oracle: bool = False,
         php_suffix_guard_oracle: bool = False,
         soft_404_calibration: bool = False,
+        nextjs_rsc_oracle: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1248,6 +1255,9 @@ class Scanner:
         # with ok=False means inconclusive (suppresses nothing, fail-open).
         self.soft_404_calibration = soft_404_calibration
         self._soft_404_cal = None
+        # ADR-093 (M122): opt-in x-middleware-subrequest authorization-bypass
+        # oracle. Route-level; off is byte-identical to today.
+        self.nextjs_rsc_oracle = nextjs_rsc_oracle
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.
@@ -1845,6 +1855,95 @@ class Scanner:
         return r
 
     # ---------------------------------------------------------------
+
+    def _run_nextjs_middleware_oracle(
+        self, summary: ScanSummary, quiet: bool = False
+    ) -> None:
+        """ADR-093 (M122): x-middleware-subrequest authorization-bypass oracle.
+
+        Route-level and opt-in. Fetches the target twice plain (for baseline
+        stability) and once with the ``x-middleware-subrequest`` header, then
+        emits a candidate only when the header flips an authorization denial
+        into access on a stable baseline (D1/D4). Redirects are not followed, so
+        a login redirect reads as the denial it is. The candidate enters the
+        ordinary stream and is verified by the engine (D2); this method
+        constructs no finding directly.
+        """
+        if not self.nextjs_rsc_oracle:
+            return
+        common = {
+            "headers": self._headers(),
+            "timeout": self.timeout,
+            "allow_redirects": False,
+            "proxies": self.proxies,
+        }
+        try:
+            b1 = self._send(self.target, **common)
+            b2 = self._send(self.target, **common)
+        except requests.RequestException:
+            return
+        # D-7 audit: MEASURED -- two baseline fetches for the route oracle
+        summary.requests_measured += 2
+        if b1 is None or b2 is None:
+            return
+        header_common = {
+            **common,
+            "headers": {
+                **self._headers(),
+                MIDDLEWARE_SUBREQUEST_HEADER: MIDDLEWARE_SUBREQUEST_VALUE,
+            },
+        }
+        try:
+            hdr = self._send(self.target, **header_common)
+        except requests.RequestException:
+            return
+        # D-7 audit: MEASURED -- one header-mutated twin
+        summary.requests_measured += 1
+        if hdr is None:
+            return
+        if not check_middleware_subrequest_bypass(
+            plain_status=b2.status_code,
+            plain_body=b2.text or "",
+            header_status=hdr.status_code,
+            header_body=hdr.text or "",
+            baseline_bodies=[b1.text or "", b2.text or ""],
+        ):
+            return
+        req_obj = getattr(hdr, "request", None)
+        candidate = CandidateFinding(
+            param="(route)",
+            payload_name="nextjs_middleware_subrequest",
+            payload_value=MIDDLEWARE_SUBREQUEST_VALUE,
+            category="access-control",
+            severity="high",
+            finding_type="nextjs_middleware_subrequest_oracle",
+            detail=(
+                "x-middleware-subrequest header flips an authorization denial "
+                f"(HTTP {b2.status_code}) into access (HTTP {hdr.status_code}) "
+                "on a stable baseline -- Next.js middleware bypass "
+                "(CVE-2025-29927 class)"
+            ),
+            response_status=hdr.status_code,
+            response_length=len(hdr.text or ""),
+            response_content_type=(
+                hdr.headers.get("Content-Type", "") if hdr.headers else ""
+            ),
+            url=getattr(req_obj, "url", None) or self.target,
+            method="GET",
+            raw_request=serialize_request(req_obj),
+            raw_response=serialize_response(hdr),
+            oracle_mechanism=MIDDLEWARE_SUBREQUEST_MECHANISM,
+        )
+        result = _ENGINE.verify(candidate)
+        if not isinstance(result, VerifiedFinding):
+            return
+        finding = _to_scan_finding(result)
+        summary.record(finding)
+        if not quiet:
+            _say(
+                f"  [route] {finding.payload_name} -> "
+                f"{finding.severity.upper()}: {finding.finding_type}"
+            )
 
     def _ensure_soft_404_calibration(self, param: str, summary: ScanSummary):
         """ADR-092 (M112): calibrate the origin's not-found shape, once.
@@ -3763,6 +3862,9 @@ class Scanner:
         )
         if not quiet and self._pacer.delay > 0:
             _say(f"[*] Initial inter-request delay: {self._pacer.delay:.2f}s")
+
+        # ADR-093 (M122): route-level middleware-subrequest oracle, opt-in.
+        self._run_nextjs_middleware_oracle(summary, quiet=quiet)
 
         for param in self.params:
             baseline = self.collect_baseline(param)

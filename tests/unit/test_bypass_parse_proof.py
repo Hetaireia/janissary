@@ -35,6 +35,7 @@ ORACLE_TYPES = (
     "pathtraver_static_asset_oracle",
     "ssti_computed_echo_oracle",
     "pathtraver_write_fsproof_oracle",
+    "nextjs_middleware_subrequest_oracle",
 )
 
 # (label, candidate overrides, expected status, expected reason) for every
