@@ -285,13 +285,22 @@ M122 stays shipped-dormant: `default: off`, `corpus_slice: tbd`,
 | Recall, `next@15.2.2` | 1 verified | 1 candidate, 1 verified, 4 requests |
 | Ceiling, `next@15.2.3` | 0 candidates, 0 verified | 0 / 0, 3 requests |
 | Negative arm, clearing 403 (F7) | 0 candidates, 0 verified | 0 / 0, 4 requests |
-| F5, Track A off versus on | 0 lost, 0 false-positive delta | <!-- F5-CELL -->not yet measured on the pinned image<!-- /F5-CELL --> |
+| F5, Track A off versus on | 0 lost, 0 false-positive delta | 0 lost, 0 false-positive delta |
 
 Scanner code: the fix commit of this change. Image ids, the expectations hash
 and the probe transcript: `benchmark/real_apps/nextjs-middleware/README.md`.
 
-<!-- F5-RECORD -->
-F5 is open. A run on the pre-amendment code against a locally built container
-gave 0 lost and 0 added, but it is neither the amended code nor the pinned image
-and is not evidence for this amendment.
-<!-- /F5-RECORD -->
+#### F5 record
+
+| Item | Value |
+| --- | --- |
+| Target image | `janissary/owasp-benchmark:20cbf3d`, digest `sha256:57693fcd11b318cbc49263392bb7e9a90e880714c11fc689d2d5f9a6aefd72f6` |
+| Corpus | `benchmark/track_a/_pathtraver_only.csv` (268 cases, 27 skipped by the runner as unsupported input modes) |
+| Scanner commit | `f6eadf8e379dae394e027de4feb39cf364a1002a` |
+| OFF | `benchmark/track_a/runs/20261224T225613Z-janissary-r1`, 82 findings, 0 on safe cases |
+| ON (`--nextjs-rsc-oracle`) | `benchmark/track_a/runs/20261224T231009Z-janissary-r2`, 82 findings, 0 on safe cases |
+| Lost / gained | 0 / 0, compared by class, finding type, path and parameter |
+
+Each pass ran on its own newly created container (`BENCHMARK.md` Amendment 45:
+servlets write files, so a used container is a different target). Before each
+pass the target was checked to disclose `/etc/passwd` on a known vulnerable case.
