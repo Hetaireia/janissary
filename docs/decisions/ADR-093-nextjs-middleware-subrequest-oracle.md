@@ -163,3 +163,16 @@ signature is scoped.
 - **Ship default-on because the differential looks unambiguous.** Rejected under
   D5: the register's four-gate rule is not waived by an oracle's apparent
   cleanliness.
+
+## Implementation status (2026-12-24)
+
+The oracle landed opt-in in PR #101 (squash commit `a88655d` on `main`): the
+pure-function `detection/nextjs_middleware_subrequest.py`, its scanner wiring
+behind `--nextjs-rsc-oracle`, the `nextjs_middleware_subrequest_oracle` entry in
+`OracleConfirmer._ORACLE_TYPES`, and F1--F4/F6 falsifiers plus scanner-integration
+tests. The code now exists on `main`, but M122 is **shipped-dormant, not
+promoted**: the default stays off and `docs/surfaces.yaml` keeps `corpus_slice:
+tbd` / `recall_floor: null`. The four gates (F5 Track A off-versus-on ceiling,
+plus the committed corpus slice, the floor written before the run, and the floor
+met) are not yet closed; promotion to default-on is a separate later decision
+with its own measured amendment. "Exists on `main`" is not "default-on scope."
