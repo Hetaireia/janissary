@@ -305,6 +305,10 @@ class OracleConfirmer:
             # crosses the boundary. Emitted only after independent filesystem
             # observation (never a response); see engine.upload_probe.
             "pathtraver_write_fsproof_oracle",
+            # ADR-093 (M122): x-middleware-subrequest authorization-bypass
+            # differential. The oracle fires only on a deny->allow flip against
+            # a stable baseline; it enters the ordinary candidate stream.
+            "nextjs_middleware_subrequest_oracle",
         }
     )
 

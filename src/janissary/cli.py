@@ -473,6 +473,7 @@ def _build_scanner(
         php_source_oracle=getattr(args, "php_source_oracle", False),
         php_suffix_guard_oracle=getattr(args, "php_suffix_guard_oracle", False),
         soft_404_calibration=getattr(args, "soft_404_calibration", False),
+        nextjs_rsc_oracle=getattr(args, "nextjs_rsc_oracle", False),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2455,6 +2456,20 @@ def build_parser() -> argparse.ArgumentParser:
             "path verdict whose response is only that soft-404 page or SPA "
             "shell. Precision guard only -- it can drop a false read, never "
             "create one. Enable with --soft-404-calibration."
+        ),
+    )
+    scan.add_argument(
+        "--nextjs-rsc-oracle",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "ADR-093 M122 (opt-in oracle): run the Next.js "
+            "x-middleware-subrequest authorization-bypass differential against "
+            "the target route (+3 requests, once). Fetches the route plain "
+            "(twice, for baseline stability) and once with the "
+            "x-middleware-subrequest header, and fires only when the header "
+            "flips an authorization denial into access on a stable baseline "
+            "(CVE-2025-29927 class). Enable with --nextjs-rsc-oracle."
         ),
     )
     scan.add_argument(
