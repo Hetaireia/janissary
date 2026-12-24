@@ -76,3 +76,24 @@ injected token is `P1`.
 
 Step 2 without step 1 is the common mistake. It produces a large, wrong route
 model and a false-positive floor that takes a week to explain.
+
+## 7. Governance status (2026-12-24)
+
+M112 (`soft-404-calibration`) has shipped, clearing the section 2 technical
+precondition: a crawled route now has a 404-shaped control and an SPA-shell
+hash, so the "every crawled route is a soft-404 generator" failure no longer
+blocks the line.
+
+This is **capability readiness, not authorization**. M113 (`browser-crawl`) and
+the rest of the driven-browser line remain deferred under **ADR-021**, whose D3
+trigger is a *demand* signal (a named enterprise, three independent user asks, or
+a workflow gap hit in real use) -- not the existence of SPA targets we cannot
+otherwise reach. No D3 trigger has fired; ADR-021's 2027-06-30 review date
+stands.
+
+What would fire D3.3 later: a logged scan against a real SPA target that returned
+empty because routes were undiscoverable (a user's workflow, not a fixture), a
+named enterprise requirement, or three independent asks. Any of those makes a
+triggering ADR -- superseding or amending ADR-021 and pinning the "crawled
+candidates are ordinary candidates" invariant -- the honest next artifact. Until
+then this records readiness only.
