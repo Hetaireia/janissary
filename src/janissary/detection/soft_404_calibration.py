@@ -15,8 +15,8 @@ from __future__ import annotations
 import hashlib
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 # A coarse band so near-equal canonical lengths collide; a real file read is
 # far enough from a shell that banding never bridges them.

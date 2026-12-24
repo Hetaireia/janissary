@@ -49,7 +49,6 @@ from janissary.detection.pathtraver_convergence_oracle import (
     check_convergence_oracle,
     derive_depth_variants,
 )
-from janissary.detection.soft_404_calibration import calibrate, matches_soft404
 from janissary.detection.pathtraver_echo_empty_oracle import (
     MECHANISM as ECHO_EMPTY_MECHANISM,
 )
@@ -79,6 +78,7 @@ from janissary.detection.pathtraver_static_asset_oracle import (
     select_public_asset,
     static_asset_candidate,
 )
+from janissary.detection.soft_404_calibration import calibrate, matches_soft404
 from janissary.detection.sqli_computed_pair import (
     FAMILIES as SQL_PAIR_FAMILIES,
 )
@@ -1846,7 +1846,7 @@ class Scanner:
 
     # ---------------------------------------------------------------
 
-    def _ensure_soft_404_calibration(self, param: str, summary: "ScanSummary"):
+    def _ensure_soft_404_calibration(self, param: str, summary: ScanSummary):
         """ADR-092 (M112): calibrate the origin's not-found shape, once.
 
         Dispatches two control requests to guaranteed-absent paths and builds a
@@ -1876,7 +1876,7 @@ class Scanner:
         snapshot_exists,
         payload_exists,
         param: str,
-        summary: "ScanSummary",
+        summary: ScanSummary,
     ) -> bool:
         """True when a path verdict's exists response is only the not-found shape.
 

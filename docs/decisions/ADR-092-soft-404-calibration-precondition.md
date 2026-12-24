@@ -224,3 +224,7 @@ committed fixture and `recall_floor` is `1` (the floor written before the run, o
 the soft-404 and SPA-shell arms, now met). `default` stays `off` per D5: the
 precondition is opt-in and the `Scanner` constructor default remains `False`;
 F5 closing the ceiling does not by itself flip the default.
+
+A post-measurement lint-only fix (import ordering; `typing.Iterable` →
+`collections.abc.Iterable`) was applied after the runs. It changes no runtime
+behaviour — the measured scanner logic at `7417c1d` is unchanged — so F5 holds.
