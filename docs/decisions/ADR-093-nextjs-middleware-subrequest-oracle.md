@@ -277,3 +277,21 @@ never meets a denial there.
 
 M122 stays shipped-dormant: `default: off`, `corpus_slice: tbd`,
 `recall_floor: null`. Promotion is a separate decision with its own ADR.
+
+### Measurement on the amended code
+
+| Gate | Required | Measured |
+| --- | --- | --- |
+| Recall, `next@15.2.2` | 1 verified | 1 candidate, 1 verified, 4 requests |
+| Ceiling, `next@15.2.3` | 0 candidates, 0 verified | 0 / 0, 3 requests |
+| Negative arm, clearing 403 (F7) | 0 candidates, 0 verified | 0 / 0, 4 requests |
+| F5, Track A off versus on | 0 lost, 0 false-positive delta | <!-- F5-CELL -->not yet measured on the pinned image<!-- /F5-CELL --> |
+
+Scanner code: the fix commit of this change. Image ids, the expectations hash
+and the probe transcript: `benchmark/real_apps/nextjs-middleware/README.md`.
+
+<!-- F5-RECORD -->
+F5 is open. A run on the pre-amendment code against a locally built container
+gave 0 lost and 0 added, but it is neither the amended code nor the pinned image
+and is not evidence for this amendment.
+<!-- /F5-RECORD -->
