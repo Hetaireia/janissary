@@ -320,3 +320,31 @@ not flip the default.** M122 stays shipped-dormant -- `default: off`,
 `docs/surfaces.yaml` `corpus_slice: tbd` / `recall_floor: null`. The default-on
 flip and the `surfaces.yaml` fill are D5 step 6: a separate decision, after this
 measurement is reviewed.
+
+## Promotion decision (2026-12-26) -- D5 step 6 executed
+
+The default-on flip reserved as D5 step 6 is now made. It is a considered yes on
+the merits, not a momentum one: all four registry gates are met on the amended
+contract (Measurement Amendment 1), and the maintainer has reviewed and
+**explicitly accepted the D2 residual** -- a target whose denial flaps in perfect
+lock-step with the `x-middleware-subrequest` header across both K=2 rounds *and*
+also denies the randomly-named control header would still read as a bypass. That
+residual is HTTP-irreducible: no HTTP-level oracle can separate a perfect forgery
+of the CVE's request/response signature from the genuine vulnerability. It is not
+a false positive the oracle makes, and it is recorded here in the open so the
+decision is traceable later. The two *realistic* false-positive classes
+(any-header permissiveness, ordinary intermittent denial) were closed by D1/D2
+and are now permanent CI-guarded negative arms.
+
+The flip mirrors ADR-091 D1 (the php-suffix-guard promotion): the **CLI**
+`--nextjs-rsc-oracle` default moves `False -> True` (opt out with
+`--no-nextjs-rsc-oracle`), while the **`Scanner` constructor default stays
+`False`** for Python-API back-compat. `docs/surfaces.yaml` is filled to
+`default: on`, `corpus_slice: benchmark/real_apps/nextjs-middleware`,
+`recall_floor: 1`, with a `provenance` line pinning the floor to `ccdcc54` and
+Measurement Amendment 1 -- so the promoted floor resolves to the code that ships
+default-on, not the pre-amendment `#103` numbers.
+
+Standing cost recorded honestly: a default CLI scan now pays +3 requests on the
+target route when the oracle does not fire (+7 when it would), once per scan (the
+oracle is route-level, not per-parameter).

@@ -168,12 +168,13 @@ frontier:
   - id: nextjs-rsc
     kind: oracle
     gate: "A Next.js framework request mutation that flips a security verdict against a stable baseline; first slice x-middleware-subrequest authorization bypass"
-    default: "off"
-    corpus_slice: tbd
-    recall_floor: null
+    default: "on"
+    corpus_slice: benchmark/real_apps/nextjs-middleware
+    recall_floor: 1
     milestone: M122
-    adr: "ADR-093"
+    adr: "ADR-094"
     source: "MOD-01 G3"
+    provenance: "ccdcc54 + ADR-094 Measurement Amendment 1: recall 1 re-confirmed through the D1+D2 amended contract, ceiling 0 on five arms, F5 0 lost / 0 delta. Promoted ADR-094 D5 step 6 with the lock-step-forgery residual explicitly accepted."
   - id: h2-smuggling
     kind: oracle
     gate: "edge and origin framing disagreement proven by a differential read"
