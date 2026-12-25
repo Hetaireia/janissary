@@ -228,3 +228,61 @@ F5 closing the ceiling does not by itself flip the default.
 A post-measurement lint-only fix (import ordering; `typing.Iterable` →
 `collections.abc.Iterable`) was applied after the runs. It changes no runtime
 behaviour — the measured scanner logic at `7417c1d` is unchanged — so F5 holds.
+
+## Amendment 2 (2026-12-25) -- the F5 "+1" was container state, not nondeterminism
+
+**Status:** Proposed. Corrects the cause recorded in Measurement Amendment 1.
+Its result (0 lost, 0 false-positive delta) stands. No code, default or register
+row changes.
+
+### What was recorded, and why it is wrong
+
+Measurement Amendment 1 attributes the one extra ON finding, a
+`pathtraver_convergence_oracle` hit on `BenchmarkTest00001`, to run-to-run
+nondeterminism: a marginal signal that the OFF run missed by chance. It was not
+chance. Both passes ran back to back on one container, and that section presents
+this as what makes them a matched pair. It is what unmatched them. `BENCHMARK.md`
+Amendment 45 had already recorded that Benchmark servlets write into
+`testfiles/`, that a used container is a different target, and that every
+Track A run therefore starts on a newly created one.
+
+### Evidence
+
+`BenchmarkTest00001` was scanned three times on each of three new containers,
+with no opt-in flag set in any scan:
+
+| Scan | Findings, the same on all three containers |
+| --- | --- |
+| first, on a new container | existence oracle |
+| again, nothing in between | existence oracle |
+| after scanning `BenchmarkTest00002`, `00011` and `00028` | existence oracle **and convergence oracle** |
+
+The three cases in between add 41 files to `testfiles/`. The first and last rows
+are the OFF and ON findings M112 recorded for this case. The extra finding follows
+from what the container served before, with calibration not involved. Which of
+the 41 files matters was not isolated.
+
+### The conclusion, measured again as a clean pair
+
+Because the ON pass ran on a used container, "0 lost" had not been measured as a
+clean pair. Repeated over the same 268 cases with a new container for each pass:
+
+| Pass | Findings |
+| --- | --- |
+| OFF | 82 |
+| ON (`--soft-404-calibration`) | 82 |
+| Lost / gained | 0 / 0 |
+
+These runs used a container built locally from the pinned Benchmark source
+commit, not the pinned `janissary/owasp-benchmark:20cbf3d` image, and their run
+directories are not committed. They support the correction; they do not replace
+the F5 run of record.
+
+### Consequences
+
+- The gained finding is still a true positive on a vulnerable case, already
+  detected by the existence oracle. No case outcome moved.
+- Measurement Amendment 1 skipped a third pass because it "could only re-roll
+  the same nondeterministic hit". That reason falls with the cause.
+- An off-versus-on comparison is a Track A run like any other: each pass starts
+  on a newly created container (`BENCHMARK.md` Amendment 45).
