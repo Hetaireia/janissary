@@ -257,3 +257,66 @@ Promotion to default-on proceeds only when all of the following hold, in order:
 
 No code until this ADR is Accepted; no flip until the measurement clears and is
 reviewed.
+
+## Measurement Amendment 1 (2026-12-25) -- the amended contract measured
+
+The amended contract (D1 control header, D2 K = 2 rounds) is implemented and
+measured. Scanner commit `734f35170e39e909836ea55de5476570a02edc41`. Fixture
+images built from the slice: vulnerable `next@15.2.2`
+`sha256:7adc6bfe510560dfbe7a710cc03e47fea619e87c90f64fc59718fb9ec312adb6`, fixed
+`next@15.2.3`
+`sha256:26c214c5aece58901ea7bb78d819559c20a8b72254bfae6397d26d036e856e27`
+(machine-local; the portable pin is the `node:20-bookworm-slim` base digest plus
+the `pins/` lockfiles). Expectations locked before the run, sha256
+`d12c59a46fedbb9dcc5b3791405eda0800b7fe8ddac3d4173596dd094187d7c3`.
+
+### Recall and ceiling (nextjs-middleware slice)
+
+| arm | required | measured |
+| --- | --- | --- |
+| vulnerable (recall) | 1 candidate, 1 verified | 1 / 1, 7 requests |
+| fixed | 0 / 0 | 0 / 0, 3 requests |
+| public-route | 0 / 0 | 0 / 0, 3 requests |
+| clearing-denial (F7) | 0 / 0 | 0 / 0, 4 requests |
+| any-header (F3) | 0 / 0 | 0 / 0, 7 requests |
+| intermittent (F4) | 0 / 0 | 0 / 0, 5 requests |
+
+Recall = 1 is re-confirmed **through D1 + D2**, not reused from PR #103: the
+`x-middleware-subrequest` x5 bypass flips the denial on both rounds and the
+randomly-named control header stays denied, on `next@15.2.2`. Ceiling = 0 holds
+on all five negative arms, including the two false-positive classes this ADR
+closes -- `any-header` (D1 control grants, so no candidate) and `intermittent`
+(round 2's header lands on a 403, so a round breaks).
+
+### F5 record -- Track A off versus on (non-interference)
+
+| Item | Value |
+| --- | --- |
+| Target image | `janissary/owasp-benchmark:20cbf3d`, digest `sha256:57693fcd11b318cbc49263392bb7e9a90e880714c11fc689d2d5f9a6aefd72f6` |
+| Image provenance | the image's RepoDigest equals its config id, so this tag is a locally-built / loaded image, not a registry pull. ADR-092 Amendment 2 flagged that the earlier F5 ran on a container built from pinned source; there is no separate upstream `janissary/owasp-benchmark` registry image to fetch, so this is the pinned `janissary/owasp-benchmark:20cbf3d` tag itself, with one freshly created container per pass (`BENCHMARK.md` Amendment 45: servlets write to disk, so a reused container is a different target). The correction over #103 is the fresh-container-per-pass discipline and the recorded digest, not a change of image. |
+| Corpus | `benchmark/track_a/_pathtraver_only.csv` (268 cases; 2 safe-case preflight aborts, rc = 2, expected and not failures) |
+| Scanner commit | `734f35170e39e909836ea55de5476570a02edc41` |
+| OFF | `benchmark/track_a/runs/20261225T062133Z-janissary-r1`, 82 findings |
+| ON (`--nextjs-rsc-oracle`) | `benchmark/track_a/runs/20261225T063615Z-janissary-r2`, 82 findings |
+| Lost / gained | 0 / 0, compared by category, finding type, BenchmarkTest case and parameter |
+
+Both passes find the identical 82 findings by case (72 `pathtraver_existence_oracle`,
+10 `pathtraver_convergence_oracle`); the oracle emits **no**
+`nextjs_middleware_subrequest_oracle` finding, because every pathtraver route
+answers a plain `GET` with `200`, so no denial exists and the oracle never
+reaches its header round. The comparison keys on the BenchmarkTest case, not the
+raw URL: the existence oracle's probe filename carries a per-run nonce
+(`..%2Fetc%2Fpasswd_janissary_noexist_<rand>`), so the URL differs run to run
+while the finding is the same. F5 shows only that the oracle is additive and
+opt-in -- off and on are byte-equal by case.
+
+### Gates status
+
+All four oracle-registry §3 gates are met on the amended contract: the slice is
+committed (`734f351`), the recall floor (= 1) and false-candidate ceiling (= 0)
+were written before the run (`expectations.json`), the floor is met, and the
+ceiling is met; the F5 non-interference record is above. **This amendment does
+not flip the default.** M122 stays shipped-dormant -- `default: off`,
+`docs/surfaces.yaml` `corpus_slice: tbd` / `recall_floor: null`. The default-on
+flip and the `surfaces.yaml` fill are D5 step 6: a separate decision, after this
+measurement is reviewed.

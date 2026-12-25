@@ -77,15 +77,15 @@ behave as claimed. Clean up with `docker rm -f jnr-m122-vuln jnr-m122-fixed`.
 If `next@15.2.2` stops resolving, pick another version before the fix on the same
 layout and repeat the hand checks. Do not use a mutable tag.
 
-## Measured 2026-12-24 (UTC)
+## Measured 2026-12-25 (UTC) -- ADR-094 amended contract (K=2 rounds + control header)
 
-- Scanner: `d3c0f35`. Expectations locked before the run, sha256
-  `4d6a640e3c0656c74a92df6d009d24d8a2c9fc5e532194a2e9cc305f913bf5e6`.
+- Scanner: `734f351`. Expectations locked before the run, sha256
+  `d12c59a46fedbb9dcc5b3791405eda0800b7fe8ddac3d4173596dd094187d7c3`.
 - Base image: `node:20-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0`.
 - Built images (machine-local; a rebuild gives another id, so the portable pin is
   the base digest plus the lockfiles):
-  - vulnerable, `next@15.2.2`: `sha256:6a8b436995d4af2419cb4d66665a37afac6737a2cde4e3402d27e8b49cd789fd`
-  - fixed, `next@15.2.3`: `sha256:72ab2a5e33145bc335fbf7ded020f64f0cd8a373e3afc7072220b1ce446d1c5e`
+  - vulnerable, `next@15.2.2`: `sha256:7adc6bfe510560dfbe7a710cc03e47fea619e87c90f64fc59718fb9ec312adb6`
+  - fixed, `next@15.2.3`: `sha256:26c214c5aece58901ea7bb78d819559c20a8b72254bfae6397d26d036e856e27`
 
 ```text
 vulnerable  /admin plain          HTTP 307 protected_body=False ok
@@ -94,12 +94,18 @@ vulnerable  /admin valid session  HTTP 200 protected_body=True  ok
 fixed       /admin plain          HTTP 307 protected_body=False ok
 fixed       /admin x5 header      HTTP 307 protected_body=False ok
 fixed       /admin valid session  HTTP 200 protected_body=True  ok
-arm vulnerable       candidates=1 verified=1 requests=4 PASS
+arm vulnerable       candidates=1 verified=1 requests=7 PASS
 arm fixed            candidates=0 verified=0 requests=3 PASS
 arm public-route     candidates=0 verified=0 requests=3 PASS
 arm clearing-denial  candidates=0 verified=0 requests=4 PASS
+arm any-header       candidates=0 verified=0 requests=7 PASS
+arm intermittent     candidates=0 verified=0 requests=5 PASS
 RESULT: PASS
 ```
+
+F5 (Track A off vs on, non-interference) is recorded in ADR-094 Measurement
+Amendment 1: `janissary/owasp-benchmark:20cbf3d`, fresh container per pass, 82
+findings each, 0 lost / 0 delta by BenchmarkTest case.
 
 ## What this slice does not show
 
