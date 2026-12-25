@@ -1,9 +1,16 @@
-"""ADR-093 Amendment 1: the denial must persist after the header request.
+"""ADR-093 Amendment 1 / ADR-094: the amended firing contract.
 
 F7 - a denial that clears by itself, on a server that ignores the header, is not
      a bypass (the committed negative arm of the nextjs-middleware slice).
 F8 - a catch-all 2xx shell is refused by the deny precondition alone.
-F9 - the confirming plain request is sent only when the oracle would fire.
+F9 - the request budget: 3 when the oracle does not fire, 2 + 2K + 1 = 7 at
+     K = 2 when it does.
+
+ADR-094 additions:
+F3 - a server that grants on the presence of any extra header does not fire: the
+     randomly-named control request grants too (D1 control-header discriminator).
+F4 - a server that answers 403, 403, 200, 403 does not fire: a round breaks (D2
+     K = 2 consistency rounds).
 """
 
 from __future__ import annotations
@@ -27,11 +34,16 @@ SLICE = (
     / "real_apps"
     / "nextjs-middleware"
 )
-_spec = importlib.util.spec_from_file_location(
-    "clearing_deny_server", SLICE / "clearing_deny_server.py"
-)
-clearing = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(clearing)
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, SLICE / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+clearing = _load("clearing_deny_server")
+any_header = _load("any_header_grants_server")
+intermittent = _load("intermittent_deny_server")
 
 FINDING = "nextjs_middleware_subrequest_oracle"
 DENY = (403, b"<html>forbidden</html>")
@@ -129,10 +141,42 @@ def test_f9_a_route_that_does_not_fire_costs_three_requests(monkeypatch):
     assert summary.requests_measured == 3
 
 
-def test_f9_a_persistent_denial_fires_and_costs_four_requests(monkeypatch):
-    with _Scripted([DENY, DENY, GRANT, DENY]) as server:
+def test_f9_a_persistent_denial_fires_and_costs_seven_requests(monkeypatch):
+    # Two baseline plains, then K=2 rounds of (header grants, plain denies), then
+    # one control request that is denied: 2 + 2*2 + 1 = 7 requests, one candidate.
+    with _Scripted([DENY, DENY, GRANT, DENY, GRANT, DENY, DENY]) as server:
         summary, candidates = _run(server.url, monkeypatch)
-        assert server.headers_seen == [False, False, True, False]
-    assert summary.requests_measured == 4
+        assert server.headers_seen == [False, False, True, False, True, False, False]
+    assert summary.requests_measured == 7
     assert len(candidates) == 1
     assert [f.finding_type for f in summary.findings] == [FINDING]
+
+
+def test_f3_any_extra_header_grants_does_not_fire(monkeypatch):
+    # D1: a server that unlocks on any extra header grants the randomly-named
+    # control request too, so the flip is not attributed to the Next.js
+    # mechanism. The oracle as shipped (Amendment 1) fires here; it must not.
+    with any_header.AnyHeaderGrantsServer() as server:
+        summary, candidates = _run(server.url, monkeypatch)
+        assert server.requests == 7
+    assert candidates == []
+    assert not summary.findings
+
+
+def test_f4_intermittent_denial_does_not_fire(monkeypatch):
+    # D2: 403, 403, 200, 403... satisfies the one-round contract by coincidence
+    # (the lone 200 lands on round 1's header), but round 2's header request
+    # lands on a 403, so no candidate.
+    with intermittent.IntermittentDenyServer() as server:
+        summary, candidates = _run(server.url, monkeypatch)
+        assert server.requests == 5
+    assert candidates == []
+    assert not summary.findings
+
+
+def test_f3_control_request_carries_a_non_cve_header(monkeypatch):
+    # The control request (position 7) must not carry x-middleware-subrequest;
+    # the header requests (positions 3 and 5) must.
+    with _Scripted([DENY, DENY, GRANT, DENY, GRANT, DENY, DENY]) as server:
+        _run(server.url, monkeypatch)
+        assert server.headers_seen == [False, False, True, False, True, False, False]

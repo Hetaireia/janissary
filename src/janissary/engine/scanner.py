@@ -47,9 +47,12 @@ from janissary.detection.lfi_suffix_guard import (
 from janissary.detection.nextjs_middleware_subrequest import (
     MIDDLEWARE_SUBREQUEST_HEADER,
     MIDDLEWARE_SUBREQUEST_MECHANISM,
+    MIDDLEWARE_SUBREQUEST_ROUNDS,
     MIDDLEWARE_SUBREQUEST_VALUE,
     check_middleware_subrequest_bypass,
+    control_header_name,
     denial_persists,
+    header_grants_access,
 )
 from janissary.detection.pathtraver_convergence_oracle import (
     baseline_is_stable,
@@ -1860,17 +1863,22 @@ class Scanner:
     def _run_nextjs_middleware_oracle(
         self, summary: ScanSummary, quiet: bool = False
     ) -> None:
-        """ADR-093 (M122): x-middleware-subrequest authorization-bypass oracle.
+        """ADR-093 / ADR-094 (M122): x-middleware-subrequest bypass oracle.
 
         Route-level and opt-in. Fetches the target twice plain (for baseline
-        stability) and once with the ``x-middleware-subrequest`` header. When
-        the header appears to flip an authorization denial into access on a
-        stable baseline (D1/D4), one more plain request must return the same
-        denial before a candidate is emitted (Amendment 1, A1): a block that
-        expired by itself is not a bypass. Redirects are not followed, so
-        a login redirect reads as the denial it is. The candidate enters the
-        ordinary stream and is verified by the engine (D2); this method
-        constructs no finding directly.
+        stability), then runs K consistency rounds (ADR-094 D2): each round the
+        ``x-middleware-subrequest`` header must flip the denial into access and a
+        following plain request must return the same denial (Amendment 1 A1,
+        applied every round). Only when every round agrees does one final control
+        request -- carrying a benign, randomly-named header, not the CVE one --
+        have to return the same denial (ADR-094 D1): a server that unlocks on any
+        extra header grants the control too and is not reported. Redirects are
+        not followed, so a login redirect reads as the denial it is. The
+        candidate enters the ordinary stream and is verified by the engine (D2);
+        this method constructs no finding directly.
+
+        Request budget (ADR-094 D3): 3 when the route never flips (two baseline
+        plus the first header), 2 + 2K + 1 when it fires (7 at K = 2).
         """
         if not self.nextjs_rsc_oracle:
             return
@@ -1889,6 +1897,8 @@ class Scanner:
         summary.requests_measured += 2
         if b1 is None or b2 is None:
             return
+        plain_status = b2.status_code
+        plain_body = b2.text or ""
         header_common = {
             **common,
             "headers": {
@@ -1896,34 +1906,71 @@ class Scanner:
                 MIDDLEWARE_SUBREQUEST_HEADER: MIDDLEWARE_SUBREQUEST_VALUE,
             },
         }
+        # ADR-094 D2: K consistency rounds. The first grant is kept for the
+        # finding; every round's header must grant and its trailing plain must
+        # still deny (Amendment 1 A1).
+        hdr = None
+        for round_index in range(MIDDLEWARE_SUBREQUEST_ROUNDS):
+            try:
+                this_hdr = self._send(self.target, **header_common)
+            except requests.RequestException:
+                return
+            # D-7 audit: MEASURED -- one header-mutated twin per round
+            summary.requests_measured += 1
+            if this_hdr is None:
+                return
+            if round_index == 0:
+                # The first round also checks baseline stability.
+                if not check_middleware_subrequest_bypass(
+                    plain_status=plain_status,
+                    plain_body=plain_body,
+                    header_status=this_hdr.status_code,
+                    header_body=this_hdr.text or "",
+                    baseline_bodies=[b1.text or "", b2.text or ""],
+                ):
+                    return
+                hdr = this_hdr
+            elif not header_grants_access(
+                plain_status=plain_status,
+                plain_body=plain_body,
+                header_status=this_hdr.status_code,
+                header_body=this_hdr.text or "",
+            ):
+                return
+            # Amendment 1 (A1), applied every round: the denial must still be
+            # there on a plain request after the header.
+            try:
+                after = self._send(self.target, **common)
+            except requests.RequestException:
+                return
+            # D-7 audit: MEASURED -- one confirming plain fetch per round
+            summary.requests_measured += 1
+            if after is None or not denial_persists(
+                plain_status=plain_status,
+                plain_body=plain_body,
+                after_status=after.status_code,
+                after_body=after.text or "",
+            ):
+                return
+        # ADR-094 D1: a benign, randomly-named control header must NOT grant.
+        control_common = {
+            **common,
+            "headers": {
+                **self._headers(),
+                control_header_name(): MIDDLEWARE_SUBREQUEST_VALUE,
+            },
+        }
         try:
-            hdr = self._send(self.target, **header_common)
+            control = self._send(self.target, **control_common)
         except requests.RequestException:
             return
-        # D-7 audit: MEASURED -- one header-mutated twin
+        # D-7 audit: MEASURED -- one control-header twin
         summary.requests_measured += 1
-        if hdr is None:
-            return
-        if not check_middleware_subrequest_bypass(
-            plain_status=b2.status_code,
-            plain_body=b2.text or "",
-            header_status=hdr.status_code,
-            header_body=hdr.text or "",
-            baseline_bodies=[b1.text or "", b2.text or ""],
-        ):
-            return
-        # ADR-093 Amendment 1 (A1): the denial must still be there.
-        try:
-            after = self._send(self.target, **common)
-        except requests.RequestException:
-            return
-        # D-7 audit: MEASURED -- one confirming plain fetch
-        summary.requests_measured += 1
-        if after is None or not denial_persists(
-            plain_status=b2.status_code,
-            plain_body=b2.text or "",
-            after_status=after.status_code,
-            after_body=after.text or "",
+        if control is None or not denial_persists(
+            plain_status=plain_status,
+            plain_body=plain_body,
+            after_status=control.status_code,
+            after_body=control.text or "",
         ):
             return
         req_obj = getattr(hdr, "request", None)
@@ -1936,9 +1983,10 @@ class Scanner:
             finding_type="nextjs_middleware_subrequest_oracle",
             detail=(
                 "x-middleware-subrequest header flips an authorization denial "
-                f"(HTTP {b2.status_code}) into access (HTTP {hdr.status_code}) "
-                "on a stable baseline, and the denial returns without it -- "
-                "Next.js middleware bypass "
+                f"(HTTP {plain_status}) into access (HTTP {hdr.status_code}) "
+                f"on a stable baseline across {MIDDLEWARE_SUBREQUEST_ROUNDS} "
+                "rounds, the denial returns without it, and a benign control "
+                "header does not bypass -- Next.js middleware bypass "
                 "(CVE-2025-29927 class)"
             ),
             response_status=hdr.status_code,

@@ -1,4 +1,4 @@
-# nextjs-middleware -- ADR-093 / M122 slice
+# nextjs-middleware -- ADR-093 / ADR-094 / M122 slice
 
 A purpose-built, **deliberately vulnerable** Next.js app that gives the
 `x-middleware-subrequest` oracle (`--nextjs-rsc-oracle`) a real CVE-2025-29927
@@ -28,10 +28,15 @@ source tree. The lockfiles in `pins/` differ only in `next` and `@next/*`.
 | `fixed` | `next@15.2.3`, `/admin` | emit nothing |
 | `public-route` | `next@15.2.2`, `/login` | emit nothing: there is no denial to bypass |
 | `clearing-denial` | `clearing_deny_server.py`, not Next.js | emit nothing: its 403 ends by itself and it ignores the header |
+| `any-header` | `any_header_grants_server.py`, not Next.js | emit nothing: it unlocks on any extra header, so the randomly-named control grants too (ADR-094 D1) |
+| `intermittent` | `intermittent_deny_server.py`, not Next.js | emit nothing: its `403, 403, 200, 403` breaks a consistency round (ADR-094 D2) |
 
-The last arm is the defect behind ADR-093 Amendment 1. The oracle as first
-shipped reports it as a verified high finding. It needs no Docker and runs in CI
-through `tests/integration/test_nextjs_middleware_slice.py`.
+The last three arms are the false-positive classes the oracle must refuse. The
+oracle as first shipped (ADR-093 Amendment 1) reports `clearing-denial`, and the
+one-round contract reports `any-header` and `intermittent`; ADR-094's control
+header (D1) and K=2 consistency rounds (D2) close the latter two. All three need
+no Docker and run in CI through
+`tests/integration/test_nextjs_middleware_slice.py`.
 
 ## Bring-up
 
@@ -98,8 +103,9 @@ RESULT: PASS
 
 ## What this slice does not show
 
-- A denial that is intermittent and happens to return on the last request is not
-  separated from a bypass (ADR-093 Amendment 1, A1).
-- A target that grants access because *any* extra header is present is reported
-  under the Next.js mechanism.
+- A target that flaps in exact synchrony with the header across every round,
+  while denying the control header, stays indistinguishable from a real bypass
+  by HTTP alone (ADR-094 D2, stated residual). The `intermittent` arm covers the
+  ordinary once-flipping case; perfect per-round synchrony is not reproducible as
+  a deterministic arm.
 - Pages Router, `/src` layouts and Next.js before 14 need another header value.

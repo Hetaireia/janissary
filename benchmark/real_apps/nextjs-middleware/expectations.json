@@ -1,16 +1,23 @@
 {
   "schema": 2,
   "surface": "nextjs-rsc",
-  "adr": "ADR-093",
+  "adr": "ADR-094",
   "milestone": "M122",
   "advisory": "CVE-2025-29927",
   "finding_type": "nextjs_middleware_subrequest_oracle",
   "recall_floor": 1,
   "false_candidate_ceiling": 0,
+  "contract": {
+    "rounds": 2,
+    "control_header": true,
+    "note": "ADR-094: K=2 consistency rounds plus a benign randomly-named control header. Budget 3 when it does not fire, 2 + 2K + 1 = 7 when it does."
+  },
   "arms": [
-    {"id": "vulnerable", "target": "vulnerable", "path": "/admin", "candidates": 1, "verified": 1, "requests": 4},
+    {"id": "vulnerable", "target": "vulnerable", "path": "/admin", "candidates": 1, "verified": 1, "requests": 7},
     {"id": "fixed", "target": "fixed", "path": "/admin", "candidates": 0, "verified": 0, "requests": 3},
     {"id": "public-route", "target": "vulnerable", "path": "/login", "candidates": 0, "verified": 0, "requests": 3},
-    {"id": "clearing-denial", "target": "clearing_deny_server", "path": "/admin", "candidates": 0, "verified": 0, "requests": 4}
+    {"id": "clearing-denial", "target": "clearing_deny_server", "path": "/admin", "candidates": 0, "verified": 0, "requests": 4},
+    {"id": "any-header", "target": "any_header_grants_server", "path": "/admin", "candidates": 0, "verified": 0, "requests": 7},
+    {"id": "intermittent", "target": "intermittent_deny_server", "path": "/admin", "candidates": 0, "verified": 0, "requests": 5}
   ]
 }

@@ -2463,15 +2463,16 @@ def build_parser() -> argparse.ArgumentParser:
         action=argparse.BooleanOptionalAction,
         default=False,
         help=(
-            "ADR-093 M122 (opt-in oracle): run the Next.js "
+            "ADR-093 / ADR-094 M122 (opt-in oracle): run the Next.js "
             "x-middleware-subrequest authorization-bypass differential against "
-            "the target route (+3 requests, once; +4 when it would fire). "
-            "Fetches the route plain "
-            "(twice, for baseline stability) and once with the "
-            "x-middleware-subrequest header, and fires only when the header "
-            "flips an authorization denial into access on a stable baseline "
-            "and a last plain request still returns the same denial "
-            "(CVE-2025-29927 class). Enable with --nextjs-rsc-oracle."
+            "the target route (+3 requests when it does not fire; +7 when it "
+            "would fire). Fetches the route plain (twice, for baseline "
+            "stability), then over 2 consistency rounds the "
+            "x-middleware-subrequest header must flip an authorization denial "
+            "into access and a plain request must still return the same denial; "
+            "a final benign control header must not bypass. Fires only when "
+            "every check holds (CVE-2025-29927 class). Enable with "
+            "--nextjs-rsc-oracle."
         ),
     )
     scan.add_argument(
