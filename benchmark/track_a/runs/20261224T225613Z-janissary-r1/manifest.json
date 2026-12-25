@@ -1,0 +1,14 @@
+{
+  "case_count": 268,
+  "cases_csv": "benchmark\\track_a\\_pathtraver_only.csv",
+  "exit_code": 0,
+  "finished_at": "2026-12-24T23:09:58Z",
+  "harness_commit": "f6eadf8e379dae394e027de4feb39cf364a1002a",
+  "run_number": 1,
+  "started_at": "2026-12-24T22:56:13Z",
+  "target_base": "http://127.0.0.1:8080/benchmark",
+  "target_version": "20cbf3d",
+  "tool": "janissary",
+  "tool_version": "7.11.8",
+  "track": "track_a"
+}

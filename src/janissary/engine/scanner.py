@@ -49,6 +49,7 @@ from janissary.detection.nextjs_middleware_subrequest import (
     MIDDLEWARE_SUBREQUEST_MECHANISM,
     MIDDLEWARE_SUBREQUEST_VALUE,
     check_middleware_subrequest_bypass,
+    denial_persists,
 )
 from janissary.detection.pathtraver_convergence_oracle import (
     baseline_is_stable,
@@ -1862,9 +1863,11 @@ class Scanner:
         """ADR-093 (M122): x-middleware-subrequest authorization-bypass oracle.
 
         Route-level and opt-in. Fetches the target twice plain (for baseline
-        stability) and once with the ``x-middleware-subrequest`` header, then
-        emits a candidate only when the header flips an authorization denial
-        into access on a stable baseline (D1/D4). Redirects are not followed, so
+        stability) and once with the ``x-middleware-subrequest`` header. When
+        the header appears to flip an authorization denial into access on a
+        stable baseline (D1/D4), one more plain request must return the same
+        denial before a candidate is emitted (Amendment 1, A1): a block that
+        expired by itself is not a bypass. Redirects are not followed, so
         a login redirect reads as the denial it is. The candidate enters the
         ordinary stream and is verified by the engine (D2); this method
         constructs no finding directly.
@@ -1909,6 +1912,20 @@ class Scanner:
             baseline_bodies=[b1.text or "", b2.text or ""],
         ):
             return
+        # ADR-093 Amendment 1 (A1): the denial must still be there.
+        try:
+            after = self._send(self.target, **common)
+        except requests.RequestException:
+            return
+        # D-7 audit: MEASURED -- one confirming plain fetch
+        summary.requests_measured += 1
+        if after is None or not denial_persists(
+            plain_status=b2.status_code,
+            plain_body=b2.text or "",
+            after_status=after.status_code,
+            after_body=after.text or "",
+        ):
+            return
         req_obj = getattr(hdr, "request", None)
         candidate = CandidateFinding(
             param="(route)",
@@ -1920,7 +1937,8 @@ class Scanner:
             detail=(
                 "x-middleware-subrequest header flips an authorization denial "
                 f"(HTTP {b2.status_code}) into access (HTTP {hdr.status_code}) "
-                "on a stable baseline -- Next.js middleware bypass "
+                "on a stable baseline, and the denial returns without it -- "
+                "Next.js middleware bypass "
                 "(CVE-2025-29927 class)"
             ),
             response_status=hdr.status_code,

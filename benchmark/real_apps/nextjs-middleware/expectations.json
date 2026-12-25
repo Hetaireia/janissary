@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "surface": "nextjs-rsc",
+  "adr": "ADR-093",
+  "milestone": "M122",
+  "advisory": "CVE-2025-29927",
+  "finding_type": "nextjs_middleware_subrequest_oracle",
+  "recall_floor": 1,
+  "false_candidate_ceiling": 0,
+  "arms": [
+    {"id": "vulnerable", "target": "vulnerable", "path": "/admin", "candidates": 1, "verified": 1, "requests": 4},
+    {"id": "fixed", "target": "fixed", "path": "/admin", "candidates": 0, "verified": 0, "requests": 3},
+    {"id": "public-route", "target": "vulnerable", "path": "/login", "candidates": 0, "verified": 0, "requests": 3},
+    {"id": "clearing-denial", "target": "clearing_deny_server", "path": "/admin", "candidates": 0, "verified": 0, "requests": 4}
+  ]
+}

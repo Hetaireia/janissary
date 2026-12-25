@@ -2465,10 +2465,12 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "ADR-093 M122 (opt-in oracle): run the Next.js "
             "x-middleware-subrequest authorization-bypass differential against "
-            "the target route (+3 requests, once). Fetches the route plain "
+            "the target route (+3 requests, once; +4 when it would fire). "
+            "Fetches the route plain "
             "(twice, for baseline stability) and once with the "
             "x-middleware-subrequest header, and fires only when the header "
             "flips an authorization denial into access on a stable baseline "
+            "and a last plain request still returns the same denial "
             "(CVE-2025-29927 class). Enable with --nextjs-rsc-oracle."
         ),
     )
