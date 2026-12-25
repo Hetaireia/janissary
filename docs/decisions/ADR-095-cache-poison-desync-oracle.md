@@ -1,0 +1,232 @@
+# ADR-095 -- Cache-poisoning cache-key-inference oracle (M121)
+
+**Status:** Accepted
+
+**Date:** 2026-12-26 (Accepted 2026-12-26)
+**Milestone:** M121 (frontier register, `cache-poison-desync`)
+**Surface:** `cache-poison-desync` (`docs/surfaces.yaml` `frontier`), kind
+`oracle`, `source: MOD-01 F2 G2`.
+**Related:** the oracle registry (`docs/architecture/oracle-registry.md`
+§2--§3, §6), ADR-092 (soft-404 / SPA-shell calibration precondition, M112),
+ADR-093 / ADR-094 (the Next.js middleware-subrequest oracle -- the pattern this
+ADR follows), ADR-036 (request-count provenance), ADR-033 (evidence grading),
+the MOD-01 change set
+(`docs/research/2026-12-09-MOD-01-research-review-and-change-set.md` F2 G2), the
+frontier register (`docs/research/2026-frontier-register.md`).
+
+## Context
+
+M121 (`cache-poison-desync`) is the cache-layer differential oracle on the
+frontier register. Its register rationale is the strongest in the cohort for a
+precision-first scanner: *"Pure differential and would earn its place on
+false-positive rate alone."* The register gate names the mechanism exactly -- **a
+cache key inferred from a control pair, then a poisoned entry read back.**
+
+The vulnerability class is a disagreement between a front-end cache (CDN or
+reverse proxy) and the origin about what belongs in the cache key. When an input
+influences the response but is *not* part of the cache key, one client's
+injected value can be stored in a shared cache entry and served to others: web
+cache poisoning. The sibling mechanism -- a path-normalization disagreement that
+causes a dynamic, auth-varying response to be cached under a benign
+static-looking path (web cache deception / "path desync") -- is the same family
+keyed on the path rather than an unkeyed input.
+
+Two properties make this a defensible Janissary oracle rather than a me-too
+feature:
+
+1. **It is a pure differential.** The primitive is proven by observing that an
+   input changes a response *and* that the change is served from cache to a
+   request that did not carry it. There is no payload-signature guesswork; the
+   false-positive surface is small, which is the register's whole argument for
+   it.
+2. **It can be proven without harming anyone.** The naive way to "test" cache
+   poisoning is to poison a real shared entry -- which is destructive: it serves
+   attacker-controlled content to real users. A precision-first, non-destructive
+   scanner must prove the *poisonability primitive* without ever writing a
+   payload into an entry a real client is keyed to. This ADR makes
+   non-destructiveness a first-class decision, not an afterthought.
+
+This ADR scopes the **first** M121 oracle on the register's named mechanism:
+cache-key inference from a control pair, then a non-destructive poisoned-entry
+read-back. The path-desync / cache-deception half stays a deferred extension
+within M121, to be scoped by its own amendment or ADR once a durable,
+behaviour-keyed signature and an equally non-destructive proof are established.
+
+## Decisions
+
+### D1. Scope: the unkeyed-input cache-key differential, proven non-destructively
+
+The oracle takes a candidate input (a request header or query parameter) that is
+observably reflected into the response, and proves two things as a pure
+differential over responses it fetches itself:
+
+1. **The response is cached.** A cache sits in front of the route (observed
+   through cache indicators -- `Age`, `X-Cache`/`X-Cache-Hits`,
+   `CF-Cache-Status`, `X-Served-By`, or a `Cache-Control` that permits shared
+   caching -- *and* a demonstrated hit on a repeated fetch of the oracle's own
+   key).
+2. **The input is unkeyed.** Across a **control pair** -- two requests on the
+   same oracle-chosen cache-busting key, differing only in the candidate input's
+   value (marker `v1` vs `v2`) -- the second request returns the *first*
+   marker from cache. The input changed the response at origin (proven on a
+   fresh key) yet did not change the cache key: it is unkeyed, hence
+   poisonable.
+
+It fires **only** when both hold against a stable route baseline, emitting the
+finding type `cache_poison_desync_oracle`. The oracle is a pure function over the
+responses it reads; it sends no stored payload and constructs no finding.
+
+### D2. Cache-layer candidates are ordinary candidates (pinned invariant)
+
+A candidate produced by this oracle enters the **same** candidate stream as every
+other oracle's and is gated identically. There is no "cache finding" shortcut and
+no relaxed confirmation for a cache-layer hit:
+
+- the oracle emits a `CandidateFinding` with
+  `finding_type = "cache_poison_desync_oracle"`;
+- it is verified only by `OracleConfirmer`
+  (`src/janissary/verification/confirmers.py`), whose `_ORACLE_TYPES` gains that
+  finding type **in the same commit** as the confirmer wiring (evidence
+  contract, oracle registry §2);
+- `VerifiedFinding` is constructed only at `verification/engine.py` (the sole
+  constructor). This oracle adds no emitter and no second path.
+
+This invariant is the product requirement, not an optional guard: a cache-layer
+oracle that bypassed the confirmer chain is exactly how a precision-first scanner
+starts leaking false positives.
+
+### D3. Detection keys on cache behaviour, not a CDN product
+
+The decision is the observable differential -- an input is reflected, the
+response is cached, and the input is not in the cache key -- and nothing else. The
+oracle does not match a vendor's `Server` banner, a product-specific header
+name, or a pinned CDN version. Cache indicators are read as a *family* (any of
+the shared-cache signals above), never as a single product's fingerprint. An
+implementation that fires on "this looks like Cloudflare/Varnish/Fastly" rather
+than on the measured key differential is rejected under this decision, even if it
+passes the slice.
+
+### D4. Precision and safety guards
+
+- **Stable baseline required.** The route baseline must be stable on repeat
+  (reuse the engine's existing `baseline_is_stable`); an unstable or
+  per-request-varying route is excluded, never a poison verdict.
+- **A cache must be present.** No fire without a demonstrated cache hit on the
+  oracle's own key; a reflected-but-uncached input is ordinary reflection, not a
+  cache-poisoning primitive, and belongs to other oracles if anywhere.
+- **Unkeyed proven, not assumed.** The control pair must show the first marker
+  served from cache for the second, differing request. A new cache entry per
+  value (the input *is* keyed) produces no candidate.
+- **Non-destructive by construction.** Every probe carries a unique random
+  cache-busting token in a key position (e.g. `?jnr_cb=<rand>`), so the only
+  entry the oracle can poison is one at a key no real client requests. The
+  oracle never writes a marker into an entry that an ordinary request would be
+  served, and never targets the route's real/default cache key. This is a
+  firing precondition, not advice: a probe path that cannot be shown to be
+  oracle-unique is not sent.
+- **Calibration applies.** Soft-404 / SPA-shell calibration (M112, ADR-092)
+  gates the route first, so a cached catch-all 2xx shell does not manufacture a
+  poison verdict. *(To be wired and measured, not assumed; if calibration does
+  not compose cleanly with the cache probes it will be withdrawn in an amendment
+  and recorded, as ADR-093 Amendment 1 did for the Next.js oracle.)*
+- **Opt-in.** CLI flag `--cache-poison-oracle`; the `Scanner` constructor default
+  is `False`. Off is byte-identical to today.
+
+### D5. Default off until the four gates
+
+Per oracle registry §3, `default: off` until all four hold: (1) a corpus slice is
+committed, (2) a recall floor is written before the run, (3) the floor is met on
+the slice, (4) the false-candidate ceiling is met on the same slice. This ADR
+does not flip the default; promotion is a later decision with its own measured
+amendment, following the ADR-094 D5 pattern.
+
+### D6. Register alignment
+
+`docs/surfaces.yaml` `cache-poison-desync` keeps milestone M121 and
+`source: MOD-01 F2 G2`. Its `gate` wording is retained (it already names the
+mechanism this slice measures). On acceptance, `adr` is set to `ADR-095` in the
+same commit as the first build step; `corpus_slice` and `recall_floor` stay
+`tbd`/`null` until measured. While this ADR is Proposed it touches no register
+file but its own.
+
+## Falsifiers
+
+- **F1** -- a route behind a shared cache whose response reflects an unkeyed
+  header, where the control pair shows marker `v1` served from cache for the
+  `v2` request on a stable baseline, makes the oracle fire. Red before the
+  oracle, green after.
+- **F2** -- a route where the candidate input *is* part of the cache key (each
+  value yields its own entry / a MISS) produces no candidate.
+- **F3** -- a reflected input on an **uncached** route (no cache indicators, no
+  hit on repeat) produces no candidate: reflection without caching is not this
+  oracle's class.
+- **F4** -- an unstable baseline produces no candidate.
+- **F5** -- Track A ceiling: a full scan with the oracle off versus on over the
+  pinned path-traversal corpus shows 0 lost findings and 0 false-positive delta.
+  The oracle is additive and opt-in; it must not perturb the existing surface.
+- **F6** -- non-destructiveness: every request the oracle issues in the fixture
+  run carries a unique oracle cache-busting token in a key position; a test
+  asserts the oracle never requests the route's default/real cache key with a
+  marker value (the poison is confined to oracle-unique keys).
+- **F7** -- negative controls: (a) a plain static site with a correctly-keyed
+  cache, (b) a dynamic route with no cache at all, and (c) a route that
+  *advertises* cacheability through headers (`Cache-Control: public`, a `CDN`
+  banner) but does not actually cache -- no hit on a repeat of the oracle's own
+  key -- all produce no candidate. Arm (c) is the one that catches a
+  header-honest, cache-disabled origin: the demonstrated-hit condition, not the
+  header's say-so, is what gates the fire.
+
+F1--F4, F6 and F7 are unit falsifiers over a purpose-built fixture (a loopback
+cache that keys on the path only and reflects an unkeyed header, versus an arm
+that keys on the header correctly, versus an uncached arm), in the
+`clearing_deny_server.py` loopback style. F5 is a measurement asserted post-run
+against the pinned corpus, not a unit test.
+
+## Consequences
+
+**Positive:** a durable, behaviour-keyed oracle for a high-impact,
+under-covered, FP-prone class that Janissary can detect *without* the destructive
+testing the class usually implies; pure HTTP, no new dependency, no ADR-021
+entanglement; the confirmer discipline carries over unchanged; the non-destructive
+proof is itself a differentiator.
+
+**Negative:** the first slice covers the unkeyed-input poisoning mechanism only;
+the path-desync / cache-deception half remains unaddressed until a separate,
+equally durable and equally non-destructive signature is scoped within M121. The
+oracle needs a candidate reflected input to work from, so a poisonable entry with
+no observable reflection is out of scope for this slice.
+
+**Neutral:** opt-in and default off; no behaviour change with the flag off.
+
+## Alternatives rejected
+
+- **Poison the real shared cache entry and read it back.** Rejected under D4
+  (non-destructive): it serves attacker-controlled content to real users and is
+  out of scope for a precision-first scanner regardless of signal quality.
+- **Fire on a CDN fingerprint plus a reflected input.** Rejected under D3: it
+  binds detection to a product banner and reports a *possibility*, not a measured
+  key differential -- the false-positive path the register's rationale exists to
+  avoid.
+- **Emit a dedicated "cache finding" that skips the confirmer chain.** Rejected
+  under D2: it is the precise mechanism by which a new oracle erodes the
+  precision claim.
+- **Ship default-on because the differential looks unambiguous.** Rejected under
+  D5: the register's four-gate rule is not waived by an oracle's apparent
+  cleanliness.
+
+## Implementation status (2026-12-26)
+
+Accepted; no code yet. This ADR's commit touches only its own file; the register
+alignment (D6: the `adr` pointer and `gate`) lands with the first build step, not
+here. On build the sequence is, in order: the purpose-built loopback fixture and
+its falsifiers (F1--F4, F6, F7 -- including F7's cacheable-but-uncached arm) red;
+the oracle module (a pure function over the control-pair responses) and the
+`OracleConfirmer` `_ORACLE_TYPES` wiring in one commit, green; the opt-in CLI
+flag; then the gate run (slice committed, floor and ceiling written before the
+run, floor met, ceiling met, F5 Track-A non-interference on the pinned
+`janissary/owasp-benchmark:20cbf3d` image, fresh container per pass) and a
+Measurement Amendment. During the build, confirm the M112 calibration gate does
+real work on a cacheable route; if it is a no-op here, withdraw it in an
+amendment and record that, as ADR-093 Amendment 1 did for the Next.js oracle --
+never leave it as a silent dead step. The default-on flip stays a separate,
+later decision (the ADR-094 D5 pattern): M121 ships dormant.
