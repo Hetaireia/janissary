@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from janissary.detection.nextjs_middleware_subrequest import (
     MIDDLEWARE_SUBREQUEST_HEADER,
     check_middleware_subrequest_bypass,
+    header_grants_access,
 )
 from janissary.engine.scanner import Scanner, ScanSummary
 
@@ -115,6 +116,46 @@ def test_f6_server_error_on_header_does_not_fire():
         header_status=500,
         header_body="<html>error</html>",
         baseline_bodies=_STABLE,
+    )
+
+
+# -------------------------------------------- ADR-094 header_grants_access
+# The per-round grant check (deny -> 200 access that differs), without the
+# baseline-stability test. check_middleware_subrequest_bypass == baseline-stable
+# AND header_grants_access.
+def test_header_grants_access_deny_flipped_to_differing_access():
+    assert header_grants_access(
+        plain_status=403,
+        plain_body="<html>forbidden</html>",
+        header_status=200,
+        header_body="<html>secret dashboard</html>",
+    )
+
+
+def test_header_grants_access_no_deny_to_bypass_is_false():
+    assert not header_grants_access(
+        plain_status=200,
+        plain_body="<html>public</html>",
+        header_status=200,
+        header_body="<html>public</html>",
+    )
+
+
+def test_header_grants_access_same_body_is_false():
+    assert not header_grants_access(
+        plain_status=401,
+        plain_body="<html>login</html>",
+        header_status=200,
+        header_body="<html>login</html>",
+    )
+
+
+def test_header_grants_access_non_200_is_false():
+    assert not header_grants_access(
+        plain_status=403,
+        plain_body="<html>forbidden</html>",
+        header_status=500,
+        header_body="<html>error</html>",
     )
 
 

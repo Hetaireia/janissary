@@ -46,13 +46,19 @@ CHECKS = (
 )
 
 
-def _clearing_server():
-    spec = importlib.util.spec_from_file_location(
-        "clearing_deny_server", HERE / "clearing_deny_server.py"
-    )
+#: Loopback-server arms (no Docker): expectations.json target -> class name.
+LOOPBACK = {
+    "clearing_deny_server": "ClearingDenyServer",
+    "any_header_grants_server": "AnyHeaderGrantsServer",
+    "intermittent_deny_server": "IntermittentDenyServer",
+}
+
+
+def _loopback_server(target: str):
+    spec = importlib.util.spec_from_file_location(target, HERE / f"{target}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.ClearingDenyServer()
+    return getattr(module, LOOPBACK[target])()
 
 
 def preconditions(bases: dict[str, str]) -> bool:
@@ -107,8 +113,8 @@ def main() -> int:
     expected = json.loads((HERE / "expectations.json").read_text(encoding="utf-8"))
     ok = True
     for arm in expected["arms"]:
-        if arm["target"] == "clearing_deny_server":
-            with _clearing_server() as server:
+        if arm["target"] in LOOPBACK:
+            with _loopback_server(arm["target"]) as server:
                 got = measure(server.url, expected["finding_type"])
         else:
             got = measure(bases[arm["target"]] + arm["path"], expected["finding_type"])
