@@ -116,43 +116,43 @@
 <rect x="712" y="506" width="288" height="21" rx="4" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1"/>
 <text x="734" y="521.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace" font-size="12.9" font-weight="400" fill="#B3AFA6">1</text>
 <text x="742" y="521.1" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.6" font-weight="500" fill="#EDEDED">Bypass parse-proof gate</text>
-<text x="990" y="521.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B3AFA6">candidate</text>
+<text x="990" y="521.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#86C9F0">candidate</text>
 <rect x="712" y="527" width="288" height="21" rx="4" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1"/>
 <text x="734" y="542.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace" font-size="12.9" font-weight="400" fill="#B3AFA6">2</text>
 <text x="742" y="542.1" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.6" font-weight="500" fill="#EDEDED">Corroborator</text>
-<text x="990" y="542.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B3AFA6">candidate</text>
+<text x="990" y="542.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#86C9F0">candidate</text>
 <rect x="712" y="548" width="288" height="21" rx="4" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1"/>
 <text x="734" y="563.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace" font-size="12.9" font-weight="400" fill="#B3AFA6">3</text>
 <text x="742" y="563.1" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.6" font-weight="500" fill="#EDEDED">WebSocket recon</text>
-<text x="990" y="563.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B3AFA6">candidate</text>
+<text x="990" y="563.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#86C9F0">candidate</text>
 <rect x="712" y="569" width="288" height="21" rx="4" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1"/>
 <text x="734" y="584.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace" font-size="12.9" font-weight="400" fill="#B3AFA6">4</text>
 <text x="742" y="584.1" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.6" font-weight="500" fill="#EDEDED">GraphQL recon</text>
-<text x="990" y="584.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B3AFA6">candidate</text>
+<text x="990" y="584.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#86C9F0">candidate</text>
 <rect x="712" y="590" width="288" height="21" rx="4" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1"/>
 <text x="734" y="605.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace" font-size="12.9" font-weight="400" fill="#B3AFA6">5</text>
 <text x="742" y="605.1" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.6" font-weight="500" fill="#EDEDED">Heuristic</text>
-<text x="990" y="605.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B3AFA6">candidate</text>
+<text x="990" y="605.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#86C9F0">candidate</text>
 <rect x="712" y="611" width="288" height="21" rx="4" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1"/>
 <text x="734" y="626.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace" font-size="12.9" font-weight="400" fill="#B3AFA6">6</text>
 <text x="742" y="626.1" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.6" font-weight="500" fill="#EDEDED">IDOR</text>
-<text x="990" y="626.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B3AFA6">candidate</text>
+<text x="990" y="626.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#86C9F0">candidate</text>
 <rect x="712" y="632" width="288" height="21" rx="4" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1"/>
 <text x="734" y="647.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace" font-size="12.9" font-weight="400" fill="#B3AFA6">7</text>
 <text x="742" y="647.1" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.6" font-weight="500" fill="#EDEDED">Upload linkage</text>
-<text x="990" y="647.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B3AFA6">candidate</text>
+<text x="990" y="647.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#86C9F0">candidate</text>
 <rect x="712" y="653" width="288" height="21" rx="4" fill="#1C1E21" stroke="#4A4C4F" stroke-width="1"/>
 <text x="734" y="668.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace" font-size="12.9" font-weight="400" fill="#B3AFA6">8</text>
 <text x="742" y="668.1" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.6" font-weight="500" fill="#EDEDED">DNS-only OOB</text>
-<text x="990" y="668.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B3AFA6">candidate</text>
+<text x="990" y="668.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#86C9F0">candidate</text>
 <rect x="712" y="674" width="288" height="21" rx="4" fill="#2A2719" stroke="#C9A45C" stroke-width="1"/>
 <text x="734" y="689.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace" font-size="12.9" font-weight="400" fill="#B3AFA6">9</text>
 <text x="742" y="689.1" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.6" font-weight="600" fill="#DCC9A0">Oracle</text>
-<text x="990" y="689.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.9" font-weight="400" fill="#DCC9A0">verified</text>
+<text x="990" y="689.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.9" font-weight="400" fill="#7FE0AE">verified</text>
 <rect x="712" y="695" width="288" height="21" rx="4" fill="#2A2719" stroke="#C9A45C" stroke-width="1"/>
 <text x="734" y="710.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace" font-size="12.9" font-weight="400" fill="#B3AFA6">10</text>
 <text x="742" y="710.1" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.6" font-weight="600" fill="#DCC9A0">Analyzer</text>
-<text x="990" y="710.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.9" font-weight="400" fill="#DCC9A0">verified</text>
+<text x="990" y="710.1" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.9" font-weight="400" fill="#7FE0AE">verified</text>
 <rect x="628" y="760" width="202" height="48" rx="6" fill="none" stroke="#C9A45C" stroke-width="3" opacity=".55" filter="url(#glow)"/>
 <rect x="628" y="760" width="202" height="48" rx="6" fill="url(#hfill)" stroke="#C9A45C" stroke-width="1.8"/>
 <text x="729" y="782" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.1" font-weight="700" fill="#DCC9A0">Verified findings</text>

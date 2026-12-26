@@ -81,9 +81,9 @@ Findings the confirmer cannot prove go to the separate candidate stream instead;
 
 ## Benchmark
 
-![JANISSARY OWASP Benchmark Evidence](docs/assets/owasp-benchmark-card.png)
+<p align="center"><img src="docs/branding/janissary-benchmark-card.svg" alt="OWASP Benchmark evidence card: DAST-applicable F1 0.967, precision 1.000 (Wilson 95% [0.996, 1.000]) and recall 0.937 ([0.921, 0.949]); confusion matrix TP 1083, FP 0, FN 73, TN 1102; harness c74317a, janissary 7.11.8, three runs with identical outcomes; full-corpus F1 0.867 and supported-classes F1 0.994; measured only on the classes the OWASP Benchmark scores" width="100%"></p>
 
-*The card shows the Amendment 41 run (harness `fc0118b`). Every score on it is unchanged at the current headline, Amendment 43: three runs at `c74317a`.*
+*The card shows the current headline: Amendment 43, three runs at `c74317a` (janissary 7.11.8).*
 
 > [!NOTE]
 > **Attribution (Amendment 39).** Against Amendment 38 (`efa7bea`, F1 0.959) 17 path-traversal true positives were gained and none was lost, all from the new path-echo versus empty-body signal (ADR-054) on pages that print the path they open and return nothing for a missing file; none is on a non-vulnerable case.
