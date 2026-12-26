@@ -1,8 +1,8 @@
 # ADR-096 -- Cross-instance / shared-key JWT trust-boundary oracle (BL-71 / D-92)
 
-**Status:** Proposed
+**Status:** Accepted
 
-**Date:** 2026-12-26
+**Date:** 2026-12-26 (Accepted 2026-12-26)
 **Backlog:** BL-71 / D-92 (`docs/DETECTION-BACKLOG.md`), minted 2026-12-26 from an
 external research review (Post-launch Tier 2, verify-first).
 **Related:** the oracle registry (`docs/architecture/oracle-registry.md`
@@ -251,9 +251,8 @@ anchor the differential.
 
 ## Implementation status (2026-12-26)
 
-Proposed; not yet accepted, no code. On acceptance, this ADR's commit touches only
-its own file; the backlog alignment (D9) lands with the first build step, not
-here. On build the sequence is, in order: the purpose-built two-instance loopback
+Accepted; no code yet. This ADR's commit touches only its own file; the backlog
+alignment (D9) lands with the first build step, not here. On build the sequence is, in order: the purpose-built two-instance loopback
 fixture and its falsifiers (F1--F4, F6, F7 -- including F4's single-instance
 ceiling and F3's auth-disabled arm) red; the oracle module (a pure function over
 the variant-matrix responses, including the JWT payload-tamper and alg-confusion
