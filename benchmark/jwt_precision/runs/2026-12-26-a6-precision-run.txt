@@ -1,0 +1,12 @@
+  JWT captured from 'auth_token': 151 chars
+  JWT captured from 'token': 471 chars
+arm vulnerable-minted        candidates=1 verified=1 expect=1/1 PASS
+arm fixed-minted             candidates=0 verified=0 expect=0/0 PASS
+arm auth-disabled-minted     candidates=0 verified=0 expect=0/0 PASS
+arm single-instance-foreign  candidates=0 verified=0 expect=0/0 PASS
+arm own-token-refused        candidates=0 verified=0 expect=0/0 PASS
+arm vampi-me                 candidates=0 verified=0 expect=0/0 PASS
+arm crapi-dashboard          candidates=0 verified=0 expect=0/0 PASS
+[i] vampi-me: tokenless status 401
+[i] crapi-dashboard: tokenless status 404
+RESULT: PASS

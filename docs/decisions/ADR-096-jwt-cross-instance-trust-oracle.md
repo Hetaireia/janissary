@@ -510,3 +510,89 @@ promotion valid, the flip would be:
 
 The oracle stays shipped-dormant. This amendment records a reviewed, measured
 decline, not a non-decision.
+
+## Measurement Amendment 2 (2026-12-26) -- D7 measured: minted foreign token
+
+Records Stage F for ADR-096 Amendment 1 (D7): the four oracle-registry
+section 3 gates, the A6 firing-precision corpus, and the D7 red-then-green
+evidence. This amendment does not flip the default; promotion stays a
+separate decision (Stage G).
+
+### D7 slice commits
+
+| Step | Commit |
+| --- | --- |
+| Stage B -- login flow (`auth_login.py`, `attesting.py`, `test_auth_login.py`) | `1ef324d` |
+| Stage C + D-part-1 -- `--attesting-*` CLI flags, Scanner token/latch fields, fixture login branch and peer servers, tests | `663cf62` |
+| Stage D-part-2 -- oracle reads the minted bearer; refusal latch | `1d796af` |
+| ADR-096 Amendment 1 (D7 build scope), retro record | `7b8b316` |
+| Session handover archived | `7e5f43c` |
+| A6 precision corpus (`benchmark/jwt_precision/`), floor written before any run | `583d60d` |
+
+### Oracle-registry section 3 gates
+
+| Gate | Evidence |
+| --- | --- |
+| 1. Slice committed | commits above, branch `d7-attesting-token` |
+| 2. Floor written before the run | `583d60d`: `benchmark/jwt_precision/corpus.json` -- recall_floor 1 candidate / 1 verified; false_positive_ceiling 0 |
+| 3. Floor met | `vulnerable-minted` 1 candidate / 1 verified |
+| 4. Ceiling met | six negative arms 0 candidates / 0 verified (table below) |
+
+### A6 firing-precision corpus (D7 minted token)
+
+Run: `python -I benchmark/jwt_precision/run_precision.py`, 2026-12-26,
+`RESULT: PASS`. Output: `benchmark/jwt_precision/runs/2026-12-26-a6-precision-run.txt`.
+
+| Arm | Candidates / verified | Expected | Result |
+| --- | --- | --- | --- |
+| vulnerable-minted (`VulnerableServer`) | 1 / 1 | 1 / 1 | PASS |
+| fixed-minted (`FixedServer`) | 0 / 0 | 0 / 0 | PASS |
+| auth-disabled-minted (`AuthDisabledServer`) | 0 / 0 | 0 / 0 | PASS |
+| single-instance-foreign (`SingleInstanceServer`) | 0 / 0 | 0 / 0 | PASS |
+| own-token-refused (`OwnTokenServer`, same origin, zero requests) | 0 / 0 | 0 / 0 | PASS |
+| vampi-me (VAmPI, tokenless 401) | 0 / 0 | 0 / 0 | PASS |
+| crapi-dashboard (crAPI, tokenless 404, own bearer 200) | 0 / 0 | 0 / 0 | PASS |
+
+Environment notes for the Track C arms (no repo change):
+- VAmPI, image `sha256:0a5a224b6e14ae7da6a6ea265178ff71286ff903aec74adee98f660bb0e4ca12`
+  (as pinned in `benchmark/track_c/apps.json`): the SQLite schema is not
+  initialised in the image (`no such table: users`). `GET /createdb` populates
+  it (`{"message": "Database populated."}`); Track C login then captured
+  `auth_token` (151 chars).
+- crAPI captured its token (471 chars); the dashboard endpoint answers 404 to
+  a tokenless request and 200 to its own bearer, so the arm measured the
+  oracle rather than passing vacuously.
+
+### Red-then-green (D7 fixture arms)
+
+- Red run (Stage C + D-part-1, oracle untouched):
+  `tests/unit/test_jwt_attesting_token.py` -- 4 failed, 5 passed.
+  Failing: `test_d7_vulnerable_instance_fires_on_the_minted_token`,
+  `test_d7_minted_token_appears_in_no_candidate_text_field`,
+  `test_d7_own_token_arm_is_silent`,
+  `test_d7_refused_sends_nothing_even_with_a_session_bearer`.
+- Green run (+ D-part-2): 9 passed.
+- Regression: 141 passed (auth_login, attesting CLI, jwt attesting token,
+  existing jwt oracle/CLI/fixture tests, bypass parse proof);
+  `probe_jwt_cross_instance.py` RESULT: PASS.
+- Evidence: `d7-red-run.txt`, `d7-green-run.txt` in `d7-scratch\recon\`.
+
+### F5 -- Track A non-interference
+
+Existing record (Measurement Amendment 1): OFF `20261226T073055Z-janissary-r1`
+and ON `20261226T074601Z-janissary-r2`, 82 findings each, 0 lost / 0 gained,
+0 findings on non-vulnerable cases; target image `janissary/owasp-benchmark:20cbf3d`
+digest `sha256:57693fcd11b318cbc49263392bb7e9a90e880714c11fc689d2d5f9a6aefd72f6`.
+
+Two caveats carried forward:
+- The ON pass carried no bearer, so the oracle stopped at its `scheme != bearer`
+  early return and sent zero requests. That record shows flag-on
+  non-interference only, not the oracle's replay traffic.
+- The Track A docker README says runs use the `-ldapfix` derivative
+  (`sha256:f97becf3be5b816a57dde96fbe4e85269daa5229d43069648a1b762d612d9b82`),
+  which is the image currently up; the recorded digest and the running image
+  must be reconciled before a D7-path pass is recorded.
+
+A D7-path F5 pass (fresh container per pass, ON =
+`--jwt-cross-instance-oracle --attesting-url <loopback attesting peer>`,
+expect 0 lost / 0 gained) is required before the promotion decision (Stage G).
