@@ -618,6 +618,123 @@ the vulnerable pin / ceiling 0 on the fixed pin, and a default-flags scan fires
 numerical recall floor remain deferred (ADR-088 D5). Refs: ADR-091; ADR-090;
 ADR-086; src/janissary/cli.py; benchmark/real_apps/php-suffix-guard
 
+### BL-71 -- Cross-instance / shared-key JWT trust-boundary oracle (D-92)
+
+Status: Candidate (Tier 2, verify first -- new architecture: cross-instance
+token replay). Minted 2026-12-26 from an external research review (see below).
+ADR before code (rule 4).
+
+Vulnerability class (CWE-347, improper verification of a cryptographic signature
+boundary). A product that runs several customer- or tenant-facing instances
+signs its access tokens (a JWT) with one shared key and embeds no audience,
+issuer, or instance-binding claim. A token minted on one instance is then
+accepted on every peer instance: the authentication boundary is topological
+(separate URLs, shared backend trust) rather than cryptographic (per-instance
+keys, enforced `aud`/`iss`). Any identity provisioned with elevated access on one
+instance carries it to every peer, and an older instance accepts tokens minted on
+a newer one.
+
+Differential and negative-control matrix (what makes it confirmable with no false
+positive). Mint a genuine token on instance A, then replay a fixed variant set
+against the same protected endpoint on instance B and compare status/authorization:
+
+- no token -> rejected (401/403)
+- garbage token -> rejected (401)
+- genuine-A token, payload tampered, original signature kept -> rejected (401)
+- alg-confusion / wrong-algorithm junk signature -> rejected (401)
+- genuine-A token, unmodified -> ACCEPTED (200 / authorized)  [the proof]
+
+The oracle fires only when every rejection control rejects **and** the unmodified
+foreign token is accepted. The tampered-payload-still-rejected control is the key
+discriminator: it proves instance B actually verifies the signature, ruling out
+"accepts anything" / auth-disabled, so acceptance of the foreign token proves a
+shared signing key with a missing instance/aud binding, not a broken endpoint.
+Same control-matrix discipline as the M122 control-header discriminator and the
+M121 cache-key control pair.
+
+Preconditions and discovery. Needs (a) two or more instances of the same product
+-- a fleet, hinted when separate hosts run independent login flows but share API
+paths and response shapes -- and (b) a token the scanner can legitimately mint on
+one instance (supplied or published demo credentials). This requires new scanner
+architecture: a cross-instance scan mode that correlates two targets, which the
+single-target scan does not have today. Mapping: a demonstrated foreign-token
+acceptance with the full control matrix is a verified finding; a partial result
+(a missing control) stays a candidate.
+
+Acceptance before any default-on (BL-43 / D-62 fixture discipline). A purpose-built
+two-instance fixture: one pair sharing a key with no `aud`/`iss` binding
+(vulnerable), one pair with per-instance keys and/or enforced `aud`/`iss` (fixed);
+recall 1 on the vulnerable pair, ceiling 0 on the fixed pair and on single-instance
+scans, FP controls green, bounded requests. Opt-in flag, default off; promotion a
+separate later decision. Honest scope bound: the oracle proves the trust-boundary
+break, and the demonstrated blast radius is the minted identity's own permission
+set -- not privilege escalation or cross-tenant data access beyond what that
+identity already holds. Refs: D-92; ADR-001; new auth / token-trust class.
+
+### BL-72 -- Self-validating secret-exposure oracle (D-93)
+
+Status: Candidate (Tier 2, verify first). Minted 2026-12-26 from an external
+research review (see below). ADR before code (rule 4).
+
+Idea: detect credentials exposed in responses (bodies, headers, error pages), but
+-- to hold the zero-false-positive line -- restricted to *self-validating* secrets
+only: tokens whose structure is unforgeable on its own (a fixed vendor prefix plus
+a fixed length, ideally a checksum), and PEM / OpenSSH private-key block headers. A
+structural match is a candidate; where the provider offers a safe read-only
+validity check and the engagement authorises it, a live-validated secret is a
+verified finding, fitting the verified-vs-candidate split.
+
+Explicitly rejected (the false-positive trap): broad keyword-proximity patterns
+that match any high-entropy string near a word like key/secret/password, and a
+coarse asserted confidence label (high/low) rather than a measured one. Those are
+the dominant false-positive source in off-the-shelf secret-pattern sets and are
+incompatible with the precision brand. Every adopted pattern must carry a
+*measured* precision from a labelled corpus; a pattern that cannot hold ceiling 0
+on a benign corpus does not ship.
+
+Design and licensing note. Janissary authors its own minimal set of self-validating
+patterns from each provider's own published key format; it does not import a
+third-party pattern database wholesale (coarse confidence, plus share-alike +
+attribution licensing make a verbatim import unsuitable). This is a passive
+content oracle, a different shape from the differential oracles, so it needs its
+own ADR fixing where it runs in the pipeline, its labelled corpus, its recall
+floor, and its benign-corpus FP ceiling. Opt-in, default off. Refs: D-93; ADR-001.
+
+### External research review -- 2026-12-26 (two candidates minted, rest not adopted)
+
+Four external sources were reviewed for techniques or structure beneficial to
+Janissary. Two survived and are minted above (BL-71 / D-92 cross-instance JWT
+trust; BL-72 / D-93 self-validating secret exposure), each gated behind an ADR, a
+purpose-built fixture, and a measured recall floor / FP ceiling before any
+default-on, per rule 4 and the BL-43 / D-62 discipline. One source was not
+reachable for automated reading; its vulnerability class is well established and
+the candidate above rests on that class, not on the specific write-up.
+
+Methodology lead (not minted): an explicit finding-disposition vocabulary beyond
+verified/candidate -- a "chain-required" state (real only in combination with
+another finding) and a "downgrade" state -- as a possible triage refinement.
+Janissary already has the equivalent gates (the confirmer chain's first-match-decides
+rule, P1-P4 evidence grades, the verified/candidate split), so this is a wording
+refinement at most, not new machinery. Recorded as a lead only.
+
+Not adopted:
+
+- Passive internet-wide exposure search (indexing exposed services by
+  port / ASN / IP range). Out of scope: untargeted discovery over third-party
+  infrastructure, not an authorized-target differential, with authorization and
+  scope concerns and no detection logic to reuse.
+- Wholesale import of a third-party secret-pattern database. Coarse unmeasured
+  confidence labels and many keyword-proximity patterns conflict with the
+  zero-false-positive brand, and share-alike + attribution licensing makes a
+  verbatim import unsuitable. Only the narrow self-validating subset is pursued,
+  re-authored from first principles (BL-72).
+- Offensive payload content and execution-oriented wrappers from a bug-hunting
+  skill bundle. Consistent with the existing "Not adopted: execution-oriented
+  wrappers" line: Janissary takes methodology structure, not payload content.
+
+All candidates must also pass the 2026/2027 relevance gate (current supported
+releases, contemporary deployment configurations) before implementation.
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
