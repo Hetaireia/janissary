@@ -163,7 +163,7 @@ frontier:
     corpus_slice: tbd
     recall_floor: null
     milestone: M121
-    adr: null
+    adr: "ADR-095"
     source: "MOD-01 F2 G2"
   - id: nextjs-rsc
     kind: oracle

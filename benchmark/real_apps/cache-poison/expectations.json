@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "surface": "cache-poison-desync",
+  "adr": "ADR-095",
+  "milestone": "M121",
+  "finding_type": "cache_poison_desync_oracle",
+  "recall_floor": 1,
+  "false_candidate_ceiling": 0,
+  "contract": {
+    "mechanism": "cache-key inference from a control pair, then a non-destructive poisoned-entry read-back",
+    "probe_header": "X-Forwarded-Host",
+    "cache_buster": "jnr_cb",
+    "note": "ADR-095: fires only when a control pair on one oracle-unique cache key proves the input is unkeyed, cached and poisoned (B served A's value from cache). Budget 3 when the origin does not reflect the probe, 4 when it reaches the read-back."
+  },
+  "arms": [
+    {"id": "poisonable", "mode": "poisonable", "candidates": 1, "verified": 1, "requests": 4},
+    {"id": "keyed", "mode": "keyed", "candidates": 0, "verified": 0, "requests": 4},
+    {"id": "uncached", "mode": "uncached", "candidates": 0, "verified": 0, "requests": 4},
+    {"id": "unstable", "mode": "unstable", "candidates": 0, "verified": 0, "requests": 4},
+    {"id": "cacheable-but-uncached", "mode": "cacheable", "candidates": 0, "verified": 0, "requests": 4},
+    {"id": "static", "mode": "static", "candidates": 0, "verified": 0, "requests": 3}
+  ]
+}

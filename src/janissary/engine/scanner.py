@@ -33,6 +33,16 @@ from janissary.detection import (
     evalue_ledger,
 )
 from janissary.detection.blind_sqli_oracle import check_blind_sqli_oracle
+from janissary.detection.cache_poison_desync import (
+    CACHE_POISON_FINDING,
+    CACHE_POISON_MECHANISM,
+    POISON_HEADER,
+    cache_buster_token,
+    check_cache_poison,
+    origin_reflects,
+    poison_marker,
+    with_cache_buster,
+)
 from janissary.detection.collapse_oracle import check_traversal_collapse_oracle
 from janissary.detection.lfi_oracle import check_lfi_content_oracle
 from janissary.detection.lfi_php_source import (
@@ -1093,6 +1103,7 @@ class Scanner:
         php_suffix_guard_oracle: bool = False,
         soft_404_calibration: bool = False,
         nextjs_rsc_oracle: bool = False,
+        cache_poison_oracle: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1262,6 +1273,9 @@ class Scanner:
         # ADR-093 (M122): opt-in x-middleware-subrequest authorization-bypass
         # oracle. Route-level; off is byte-identical to today.
         self.nextjs_rsc_oracle = nextjs_rsc_oracle
+        # ADR-095 (M121): opt-in cache-poisoning cache-key-inference oracle.
+        # Route-level and non-destructive by construction; off is byte-identical.
+        self.cache_poison_oracle = cache_poison_oracle
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.
@@ -1999,6 +2013,117 @@ class Scanner:
             raw_request=serialize_request(req_obj),
             raw_response=serialize_response(hdr),
             oracle_mechanism=MIDDLEWARE_SUBREQUEST_MECHANISM,
+        )
+        result = _ENGINE.verify(candidate)
+        if not isinstance(result, VerifiedFinding):
+            return
+        finding = _to_scan_finding(result)
+        summary.record(finding)
+        if not quiet:
+            _say(
+                f"  [route] {finding.payload_name} -> "
+                f"{finding.severity.upper()}: {finding.finding_type}"
+            )
+
+    def _run_cache_poison_oracle(
+        self, summary: ScanSummary, quiet: bool = False
+    ) -> None:
+        """ADR-095 (M121): cache-poisoning cache-key-inference oracle.
+
+        Route-level, opt-in, and non-destructive by construction (D4). Fetches
+        the route twice plain (for baseline stability), then runs a control pair
+        on one oracle-chosen random cache-busting key: request A injects marker A
+        via ``X-Forwarded-Host`` and must be reflected (the origin honours the
+        input); request B injects a different marker B on the same key. The
+        oracle fires only when B is served A's cached response -- B reflects A's
+        marker, not its own, and its headers show a hit -- proving the input is
+        unkeyed, cached and poisonable, all on a key no real client requests. The
+        candidate enters the ordinary stream and is verified by the engine (D2);
+        this method constructs no finding directly.
+
+        Request budget: 3 when the origin does not reflect the input (two
+        baseline plus request A), 4 when it reaches the read-back.
+        """
+        if not self.cache_poison_oracle:
+            return
+        common = {
+            "headers": self._headers(),
+            "timeout": self.timeout,
+            "allow_redirects": False,
+            "proxies": self.proxies,
+        }
+        try:
+            b1 = self._send(self.target, **common)
+            b2 = self._send(self.target, **common)
+        except requests.RequestException:
+            return
+        # D-7 audit: MEASURED -- two baseline fetches for the route oracle
+        summary.requests_measured += 2
+        if b1 is None or b2 is None:
+            return
+        baseline_bodies = [b1.text or "", b2.text or ""]
+        # D4: one oracle-unique cache key for the whole control pair, so the only
+        # entry the oracle can poison is one no real client requests.
+        key_url = with_cache_buster(self.target, cache_buster_token())
+        marker_a = poison_marker()
+        marker_b = poison_marker()
+        try:
+            a = self._send(
+                key_url,
+                **{**common, "headers": {**self._headers(), POISON_HEADER: marker_a}},
+            )
+        except requests.RequestException:
+            return
+        # D-7 audit: MEASURED -- control-pair request A
+        summary.requests_measured += 1
+        if a is None or not origin_reflects(marker_a, a.text or ""):
+            # The origin never honoured the input: no value to poison.
+            return
+        try:
+            b = self._send(
+                key_url,
+                **{**common, "headers": {**self._headers(), POISON_HEADER: marker_b}},
+            )
+        except requests.RequestException:
+            return
+        # D-7 audit: MEASURED -- control-pair request B (the read-back)
+        summary.requests_measured += 1
+        if b is None:
+            return
+        if not check_cache_poison(
+            marker_a=marker_a,
+            marker_b=marker_b,
+            a_body=a.text or "",
+            b_body=b.text or "",
+            b_headers=dict(b.headers or {}),
+            baseline_bodies=baseline_bodies,
+        ):
+            return
+        req_obj = getattr(b, "request", None)
+        candidate = CandidateFinding(
+            param="(route)",
+            payload_name="cache_poison_desync",
+            payload_value=POISON_HEADER,
+            category="cache-poisoning",
+            severity="high",
+            finding_type=CACHE_POISON_FINDING,
+            detail=(
+                f"an unkeyed {POISON_HEADER} header is reflected and served from "
+                "a shared cache: a control pair on one cache key shows the second "
+                "request served the first request's injected value from cache -- "
+                "a web cache-poisoning primitive, proven on an oracle-unique key "
+                "without poisoning any entry a real client is served"
+            ),
+            response_status=b.status_code,
+            response_length=len(b.text or ""),
+            response_content_type=(
+                b.headers.get("Content-Type", "") if b.headers else ""
+            ),
+            url=getattr(req_obj, "url", None) or key_url,
+            method="GET",
+            raw_request=serialize_request(req_obj),
+            raw_response=serialize_response(b),
+            oracle_mechanism=CACHE_POISON_MECHANISM,
         )
         result = _ENGINE.verify(candidate)
         if not isinstance(result, VerifiedFinding):
@@ -3931,6 +4056,9 @@ class Scanner:
 
         # ADR-093 (M122): route-level middleware-subrequest oracle, opt-in.
         self._run_nextjs_middleware_oracle(summary, quiet=quiet)
+
+        # ADR-095 (M121): route-level cache-poisoning oracle, opt-in.
+        self._run_cache_poison_oracle(summary, quiet=quiet)
 
         for param in self.params:
             baseline = self.collect_baseline(param)

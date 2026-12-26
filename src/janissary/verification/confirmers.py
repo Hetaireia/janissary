@@ -309,6 +309,11 @@ class OracleConfirmer:
             # differential. The oracle fires only on a deny->allow flip against
             # a stable baseline; it enters the ordinary candidate stream.
             "nextjs_middleware_subrequest_oracle",
+            # ADR-095 (M121): cache-poisoning cache-key-inference differential.
+            # Fires only when a control pair proves an unkeyed input is served
+            # from cache (the poison read-back), non-destructively; it enters the
+            # ordinary candidate stream.
+            "cache_poison_desync_oracle",
         }
     )
 

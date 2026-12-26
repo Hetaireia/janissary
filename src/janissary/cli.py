@@ -474,6 +474,7 @@ def _build_scanner(
         php_suffix_guard_oracle=getattr(args, "php_suffix_guard_oracle", False),
         soft_404_calibration=getattr(args, "soft_404_calibration", False),
         nextjs_rsc_oracle=getattr(args, "nextjs_rsc_oracle", False),
+        cache_poison_oracle=getattr(args, "cache_poison_oracle", False),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2473,6 +2474,23 @@ def build_parser() -> argparse.ArgumentParser:
             "return the same denial; a final benign control header must not "
             "bypass. Fires only when every check holds (CVE-2025-29927 class). "
             "Disable with --no-nextjs-rsc-oracle."
+        ),
+    )
+    scan.add_argument(
+        "--cache-poison-oracle",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "ADR-095 M121 (opt-in oracle): run the cache-poisoning "
+            "cache-key-inference differential against the target route (+3 "
+            "requests when the origin does not reflect the probe; +4 when it "
+            "reaches the read-back). Fetches the route plain (twice, for "
+            "baseline stability), then sends a control pair on one random "
+            "cache-busting key: an unkeyed X-Forwarded-Host marker that is "
+            "reflected and then served back from cache to a differing request "
+            "proves a poisonable entry. Non-destructive by construction -- every "
+            "probe rides an oracle-unique key no real client requests. Enable "
+            "with --cache-poison-oracle."
         ),
     )
     scan.add_argument(
