@@ -735,6 +735,140 @@ Not adopted:
 All candidates must also pass the 2026/2027 relevance gate (current supported
 releases, contemporary deployment configurations) before implementation.
 
+### BL-73 -- Header-surface path-traversal input expansion (D-94)
+
+Status: Candidate (Tier 1, reuses existing oracles -- new input surface, not new
+architecture). Minted 2026-12-26 from a path-traversal recall-recovery review
+(see below). ADR before code if it changes a detection shape (rule 4).
+
+Idea: extend target extraction (alongside `scan --openapi`) to treat routing and
+rewrite headers -- `X-Original-URL`, `X-Rewrite-URL`, `X-Forwarded-Prefix`, and
+discovered application headers -- as first-class fuzzable inputs, then feed those
+header vectors into the **existing** ADR-038 (not-found divergence) and ADR-054
+(path-echo vs empty-body) paired-control oracles with no change to confirmer
+logic. This targets the 14 header-only path-traversal cases that are currently
+excluded from transmission (the `header_any` class in ADR-067). Highest-yield,
+lowest-risk of this cohort: it reuses P3 oracles verbatim and only widens where
+the payload is placed.
+
+Gate: a measured recall floor / FP ceiling on a header-injection slice before any
+default-on. The recall-recovery estimates from the source analysis (on the order
+of 85-95% of the 14 cases, +8 to +13 TP) are **estimates to gate behind a
+measured floor, not results** -- no figure enters a register row or an amendment
+until a run produces it. Opt-in until measured. Refs: D-94; ADR-038; ADR-054;
+ADR-067.
+
+### BL-74 -- OOB URI/UNC callback for path-traversal write / blind sinks (D-95)
+
+Status: Candidate (Tier 2, verify first). Minted 2026-12-26 from a path-traversal
+recall-recovery review (see below). ADR before code (rule 4).
+
+Idea: reuse Janissary's existing P1 out-of-band callback listener (the same
+collaborator infrastructure shipped for the SSRF OOB-via-redirect family, BL-1b)
+inside the path-traversal module, for URI-resolving file sinks (`java.net.URL`,
+`Paths.get(URI)`, cloud-storage wrappers) using cryptographically unique callback
+tokens. An incoming callback is deterministic P1 proof on a blind write sink or a
+constant-response endpoint, where single-request response-shape detection has no
+signal.
+
+Primary target: the **32 not-separable write sinks** that ADR-067 Stage 1
+adjudicated (completed 2026-12-12: of the 37 recorder-inconclusive cases, 5 are
+separable read sinks and 32 are write sinks that echo the supplied path
+regardless of file existence). That 32 is an **adjudicated result, not a pending
+forecast** -- these are exactly the cases a response-diff oracle cannot settle and
+an OOB callback can. Needs the per-probe unique collaborator ID threaded into the
+payload (the plumbing gap BL-1b noted for the SSRF OOB family). Gate: a fixture
+with a URI-resolving sink; recall on the vulnerable arm, ceiling 0 on a
+non-resolving arm; the user supplies the collaborator (Janissary hosts none).
+Opt-in, default off. Refs: D-95; ADR-067; BL-1b; ADR-029.
+
+### BL-75 -- Parent-directory existence differential for write sinks (D-96)
+
+Status: Candidate (Tier 1, paired-control signal in the existing oracle family).
+Minted 2026-12-26 from a path-traversal recall-recovery review (see below). ADR
+before code if it changes a detection shape (rule 4).
+
+Idea: a 0-FP paired signal for Java write sinks (`FileOutputStream`,
+`Files.write`). Writing to `../../<existing_dir>/janissary_test` succeeds
+(`200 OK`), whereas writing to `../../janissary_noexist_dir/test` throws an
+unhandled `FileNotFoundException` -- a divergence whenever the exception is not
+swallowed. Same paired-control discipline as the existing existence oracles: the
+difference between an existing and a nonexistent parent directory is the proof,
+not a payload signature. Black-box, non-destructive within the test's own
+scratch paths.
+
+Gate: measured on a write-sink slice; silent when exceptions are swallowed (a
+bounded limit, not a false positive). The source analysis rates write-sink
+recovery low (on the order of 5-10%, +1 to +3) -- **an estimate to gate, not a
+result**. Opt-in until measured. Refs: D-96; ADR-054; ADR-067.
+
+### BL-76 -- Edge-to-origin parser-discrepancy probe (strictly P4) (D-97)
+
+Status: Candidate (Tier 2, verify first -- new probe shape). Minted 2026-12-26
+from a path-traversal recall-recovery review (see below). ADR before code
+(rule 4).
+
+Idea: a normalization-differential probe in the protocol/identity probe tier,
+using paired path encodings (`/..;/`, `/%2e%2e/`, Unicode normalization forms)
+against a baseline control, for edge-terminated stacks (CDN / reverse proxy in
+front of an origin) that normalize paths differently from the origin. **Strictly
+Candidate (P4)** unless the obfuscated path reaches the origin and triggers the
+existing ADR-038 / ADR-054 oracles, in which case it promotes to Verified (P3):
+an edge/origin status divergence without a confirmed file read is a reportable
+possibility, not a verified finding, and the P4 isolation is what keeps the 1.000
+precision invariant intact. This is the right home for the edge-normalized subset
+of the 10 identical-response cases.
+
+Gate: a fixture with an edge/origin normalization gap; the P4 isolation is the
+precision guard (no verified finding without an ADR-038/054 confirmation). Opt-in,
+default off. Refs: D-97; ADR-038; ADR-054.
+
+### Path-traversal recall recovery review -- 2026-12-26 (four candidates minted)
+
+An internal path-traversal recall/architecture strategy was reviewed for
+techniques beneficial to Janissary. Its current-state telemetry was verified
+against the repo and is accurate (Track A path-traversal recall 0.541 = 72/133,
+the ADR lineage, the one-emitter/two-stream architecture). Four black-box,
+precision-respecting techniques survived and are minted above (BL-73/D-94
+header-surface inputs, BL-74/D-95 OOB URI/UNC callback, BL-75/D-96 parent-dir
+existence differential, BL-76/D-97 edge/origin parser-discrepancy as P4), each
+gated behind an ADR (where it changes a detection shape), a purpose-built
+fixture, and a measured recall floor / FP ceiling before any default-on.
+
+Already tracked, not re-minted:
+
+- Second-order write-to-read canary correlation (inject a canary filename into a
+  write sink, then GET it back) is the existing BL-25 / D-45 cross-endpoint
+  stateful reachability graph.
+- HTTP/2 / HTTP/3 single-packet probing is the existing `h2-single-packet`
+  frontier oracle (M120) / D-31 (BL-11). The strategy's *timing side-channel*
+  variant (VFS/inode read-latency, Mann-Whitney U across interleaved bursts) is a
+  new and precision-fraught angle; if ever pursued it stays strictly P4.
+
+Low ROI, recorded not minted:
+
+- Structural baseline normalizer to rescue the ADR-037 / ADR-040 depth-convergence
+  oracle: that oracle adds no unique Track A detections beyond the existence
+  oracle (D-57) and is itself slated for removal; strengthening canonicalization is
+  only worth it if it helps the *existence* oracle on dynamic SPAs/APIs.
+- POSIX `EISDIR` directory-collision differential: marginal yield, P4.
+
+Not adopted:
+
+- Opt-in gray-box / IAST / eBPF sidecar telemetry (`--iast-socket`, OTel span
+  exporter). It contradicts the standing Tier 3 ruling "IAST integration ...
+  requires agent on target ... out of scope" and the pure-black-box /
+  zero-dependency positioning; "optional / default-off" framing does not dissolve
+  that it needs an agent on the target and adds a second recall metric. Reopening
+  it would be a deliberate repositioning decision via an ADR that amends the
+  Tier 3 ruling, not a backlog mint. The write-sink recall it chases is addressed
+  black-box by BL-74's OOB P1 callback.
+
+All four minted candidates' recovery figures from the source analysis
+(projected recall 0.632-0.699, and the per-bucket percentages) are **estimates to
+gate behind a measured floor/ceiling, never recorded as results** until a run
+produces them.
+
 ### Considered and not minted (2026-12-02)
 
 From the same review of published techniques. Figures that had no primary source among the references read are not quoted here.
