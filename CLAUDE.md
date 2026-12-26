@@ -14,5 +14,5 @@ Specifically, a commit or PR must **never** contain:
   commit author or committer.
 
 Commits are authored and committed by the human maintainer only. This is
-enforced in CI by `.github/workflows/no-ai-attribution.yml`, which fails any
+enforced in CI by `.github/workflows/commit-metadata-policy.yml`, which fails any
 push or pull request whose commits violate the rule.
