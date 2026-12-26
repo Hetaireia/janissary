@@ -2071,7 +2071,15 @@ class Scanner:
         """
         if not self.jwt_cross_instance_oracle:
             return
-        authorization = self.session.headers.get("Authorization") or ""
+        if self.jwt_attesting_refused:
+            # D7/A4: --attesting-url named the target itself. Refuse;
+            # never fall back to the operator-supplied bearer.
+            return
+        if self.jwt_attesting_token is not None:
+            # D7: the minted bearer replaces the token source, only that.
+            authorization = f"Bearer {self.jwt_attesting_token}"
+        else:
+            authorization = self.session.headers.get("Authorization") or ""
         scheme, _, token = authorization.partition(" ")
         if scheme.lower() != "bearer":
             return
