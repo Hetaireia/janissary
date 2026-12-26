@@ -34,6 +34,55 @@ def _sample_token() -> str:
     return f"{header}.{payload}.{signature}"
 
 
+def _token_with(claims: dict) -> str:
+    header, _, signature = _sample_token().split(".")
+    payload = _b64url_encode(json.dumps(claims).encode("utf-8"))
+    return f"{header}.{payload}.{signature}"
+
+
+def _claims(token: str) -> dict:
+    segment = token.split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4)))
+
+
+def _changed(before: dict, after: dict) -> list[str]:
+    # Compared as JSON text, so that True -> 1 would count as a change.
+    return [k for k in before if json.dumps(before[k]) != json.dumps(after[k])]
+
+
+@pytest.mark.parametrize(
+    "value", ["user-1", "", 7, True, False, 1e300, None, ["a"], {"b": 1}]
+)
+def test_tamper_payload_changes_a_value_and_never_the_key_set(value):
+    claims = {"claim": value}
+    tampered = _claims(tamper_payload(_token_with(claims)))
+    assert list(tampered) == ["claim"]
+    assert _changed(claims, tampered) == ["claim"]
+
+
+@pytest.mark.parametrize(
+    "claims",
+    [
+        {"sub": "u", "iat": 1, "exp": 2},
+        {"iss": "i", "iat": 1},
+        {"name": "n", "iss": "i"},
+        {"aud": "a", "sub": "u"},
+    ],
+)
+def test_tamper_payload_mutates_the_first_claim_deterministically(claims):
+    # Deterministic choice: always the first key in the decoded dict's
+    # iteration order, never a key added by this function (ADR-096 D2).
+    tampered = _claims(tamper_payload(_token_with(claims)))
+    assert set(tampered) == set(claims)
+    first_key = next(iter(claims))
+    assert _changed(claims, tampered) == [first_key]
+
+
+def test_tamper_payload_with_no_claims_still_changes_the_payload():
+    token = _token_with({})
+    assert _claims(tamper_payload(token))
+
+
 def test_tamper_payload_keeps_header_and_signature():
     token = _sample_token()
     header_seg, payload_seg, signature_seg = token.split(".")

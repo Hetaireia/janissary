@@ -78,6 +78,16 @@ class DecodesNeverVerifiesServer(jwt_util.LoopbackJwtServer):
         return header.get("alg") == "HS256" and isinstance(claims, dict)
 
 
+class StrictSchemaNeverVerifiesServer(DecodesNeverVerifiesServer):
+    """Never checks the HMAC, but refuses any claim it does not know."""
+
+    def trusts(self, token: str) -> bool:
+        if not super().trusts(token):
+            return False
+        claims = json.loads(jwt_util._unb64url(token.split(".")[1]))
+        return set(claims) <= {"sub", "iss", "aud", "exp"}
+
+
 class OwnKeySameStackServer(jwt_util.LoopbackJwtServer):
     """Same code, algorithm and library as the vulnerable arm; another key."""
 
@@ -231,6 +241,28 @@ def test_f3_decodes_but_never_verifies_does_not_fire(candidates):
         assert server.trusts(tamper_payload(token))
         assert server.trusts(token)
         summary = _run(server.url)
+        assert server.requests == 5
+    _assert_silent(summary, candidates)
+
+
+def test_f3_schema_strict_non_verifier_does_not_fire(candidates):
+    """The tampered control must be refused for its signature, not a new key.
+
+    A server that never checks the HMAC but rejects any claim it does not
+    recognise would have denied the old added-claim tampered form for a
+    schema reason, not a signature one, and wrongly looked like a trust
+    break. Mutating an existing claim's value (ADR-096 fix) keeps the same
+    key set, so this arm accepts the tampered token exactly as it accepts
+    the unmodified one: the matrix does not match, because the tampered
+    control is not denied at all.
+    """
+    token = jwt_util.mint(
+        {**jwt_util.FOREIGN_CLAIMS, "exp": 4102444800}, jwt_util.INSTANCE_A_KEY
+    )
+    with StrictSchemaNeverVerifiesServer() as server:
+        assert server.trusts(token)
+        assert server.trusts(tamper_payload(token))
+        summary = _run(server.url, authorization=f"Bearer {token}")
         assert server.requests == 5
     _assert_silent(summary, candidates)
 

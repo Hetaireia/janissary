@@ -86,25 +86,65 @@ def _decode_json_segment(segment: str, token: str, segment_name: str) -> dict:
     try:
         decoded = json.loads(_b64url_decode(segment))
     except (ValueError, UnicodeDecodeError, binascii.Error) as exc:
-        raise ValueError(f"{segment_name} segment is not valid JSON: {token!r}") from exc
+        raise ValueError(
+            f"{segment_name} segment is not valid JSON: {token!r}"
+        ) from exc
     if not isinstance(decoded, dict):
         raise ValueError(f"{segment_name} segment is not a JSON object: {token!r}")
     return decoded
 
 
+def _mutate_claim_value(value):
+    """Return a value that differs from ``value`` once re-serialized as JSON.
+
+    Type-preserving where that is enough to change the JSON bytes; a type
+    that has no obvious in-type mutation (``None``, a list, a dict) falls
+    back to a fixed sentinel string, which still changes the JSON bytes.
+    """
+    if isinstance(value, bool):
+        return not value
+    if isinstance(value, int):
+        return value + 1
+    if isinstance(value, float):
+        # Negation (not +1.0) so a magnitude too large for +1.0 to register
+        # in a float's precision still produces a different JSON literal.
+        return -value if value != 0.0 else 1.0
+    if isinstance(value, str):
+        return value + "\u0000janissary-tamper"
+    return "janissary-tamper-sentinel"
+
+
 def tamper_payload(token: str) -> str:
-    """Mutate one claim in ``token``'s payload; header and signature untouched.
+    """Change one existing claim's value in ``token``'s payload.
 
     ADR-096 D2 tampered-payload control: the original signature is kept over a
-    changed payload, so a signature-verifying instance must deny it. The
-    mutation is deterministic (a fixed sentinel claim is set), so the output is
-    reproducible for a given input. Raises ``ValueError`` when ``token`` is
+    changed payload, so a signature-verifying instance must deny it -- for a
+    *signature* reason, not some other one. The claim *set* (the dict's keys)
+    is left exactly as it was and only a value changes, so a server that is
+    schema-strict (denies an unknown claim) but never actually verifies the
+    HMAC cannot be mistaken for one that does: adding a new key would give
+    such a server a non-signature reason to deny this control, which would
+    make the unmodified-token acceptance look like a cross-instance trust
+    break when it is really just schema strictness (a false positive on the
+    oracle's highest-severity finding class). The claim mutated is the first
+    key in iteration order, so the result is deterministic for a given input;
+    when the payload has no claims at all there is nothing to change the
+    value of, so (only then) a new key is added -- a schema-strict server
+    that rejects unknown claims necessarily has a schema, which in turn
+    requires at least one claim to check, so this fallback does not create
+    the same confound in practice. Raises ``ValueError`` when ``token`` is
     not a three-segment JWT with a JSON-object payload.
     """
     header_seg, payload_seg, signature_seg = _split_segments(token)
     payload = _decode_json_segment(payload_seg, token, "payload")
-    payload["_janissary_tamper"] = True
-    tampered_seg = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+    if payload:
+        first_key = next(iter(payload))
+        payload[first_key] = _mutate_claim_value(payload[first_key])
+    else:
+        payload["_janissary_tamper"] = True
+    tampered_seg = _b64url_encode(
+        json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    )
     return f"{header_seg}.{tampered_seg}.{signature_seg}"
 
 
@@ -121,7 +161,9 @@ def alg_confusion_token(token: str) -> str:
     header_seg, payload_seg, _signature_seg = _split_segments(token)
     header = _decode_json_segment(header_seg, token, "header")
     header["alg"] = "none"
-    new_header_seg = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
+    new_header_seg = _b64url_encode(
+        json.dumps(header, separators=(",", ":")).encode("utf-8")
+    )
     return f"{new_header_seg}.{payload_seg}."
 
 
