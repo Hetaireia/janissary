@@ -57,7 +57,10 @@ instance under test**: the operator has already minted the token on a peer
 instance and supplies it. The cross-instance *relationship* is therefore a
 deployment precondition the operator establishes, not something the oracle
 derives or proves at runtime -- and by hypothesis it cannot derive it, because
-the vulnerable token carries no `iss`/`aud`/instance claim to read. The variant
+the vulnerable token carries no `iss`/`aud`/instance claim to read. *(Corrected in Promotion
+Amendment 2: the shipped fixture token does carry `iss`/`aud`; the operative
+premise is that such claims are present but non-discriminating over black-box
+HTTP.)* The variant
 of the oracle where Janissary mints the token itself (and so proves "foreign"
 first-hand) is deferred with its blocker named (D7).
 
@@ -82,7 +85,10 @@ Opt-in flag `--jwt-cross-instance-oracle`; the `Scanner` constructor default is
 - The cross-instance *relationship* is an operator-established precondition (the
   supplied token was minted on a different instance of the same product). The
   oracle does not, and by hypothesis cannot, self-derive "foreign" from a token
-  that carries no instance claim. This is stated as a precondition, not proven by
+  that carries no instance claim. *(Corrected in Promotion Amendment 2: the
+  fixture token carries `iss`/`aud`; the premise is that such claims are present
+  but non-discriminating black-box, so foreignness still cannot be derived.)*
+  This is stated as a precondition, not proven by
   the oracle (see the scope bound, D6).
 
 ### D2. Firing contract -- the negative-control matrix
@@ -305,6 +311,9 @@ It does **not** defeat the own-token case, and this is not an overlooked guard.
 An instance handed its own valid token satisfies every row of the D2 matrix:
 when the token carries no `iss`, `aud` or instance claim, no HTTP exchange
 distinguishes cross-instance trust from a replay of the instance's own token.
+*(Corrected in Promotion Amendment 2: the fixture token does carry `iss`/`aud`;
+the indistinguishability holds even so, because those claims are
+non-discriminating over black-box HTTP.)*
 That the token was minted elsewhere is an operator precondition (D1) and the
 finding text says so (D6 scope bound). F4's "own token produces no candidate"
 wording is therefore a documented D1/D6 precondition limitation, not a falsifier
@@ -360,3 +369,144 @@ before the run (`expectations.json`), the floor is met, and the ceiling is met;
 the F5 non-interference record is above. **This amendment does not flip the
 default.** The oracle stays shipped-dormant. Promotion to default-on is a
 separate, later decision with its own amendment (the ADR-094 D5 pattern).
+
+## Promotion Amendment 2 (2026-12-26) -- decline to promote; opt-in retained
+
+This amendment is the deliberate default-on promotion review (D8, the ADR-094 D5
+pattern), made after a read-only review of Measurement Amendment 1 and a
+repo-verified reconnaissance of the oracle, its fixture, and the available
+corpora. It **declines to promote**: the oracle stays opt-in
+(`--jwt-cross-instance-oracle`, CLI default off; `Scanner` ctor default `False`).
+It changes no oracle code, flips no default, and -- per D9 -- writes no
+`docs/surfaces.yaml` row. It also corrects an inaccurate premise in the Context,
+D1, and Measurement Amendment 1 (below), so this ADR is internally consistent in
+the same commit that relies on the corrected premise.
+
+**Reviewed at / shipping commit:** HEAD `52d14c1` (the build's squash-merge,
+#115). The oracle path (`src/janissary/detection/jwt_cross_instance_trust.py`,
+its scanner wiring, and `benchmark/real_apps/jwt-cross-instance`) is unchanged
+since the measured build; this review resolves to the code that ships.
+
+### Why default-on is declined
+
+Unlike the pure differentials promoted default-on this cycle (M121 cache-poison,
+M122 Next.js middleware), this oracle's correctness depends on a precondition it
+cannot observe. Those differentials observe everything their verdict needs (a
+cache hit plus an unkeyed input; a deny->allow flip plus a control header);
+nothing about their truth depends on operator judgment, so flipping their default
+merely turns on a self-validating observation.
+
+This oracle is different. By the vulnerability model the instance under test
+accepts the foreign token because it does not bind the token to an instance; the
+oracle therefore has no in-band signal that the supplied token is **foreign**.
+Foreignness is supplied by the operator choosing to run the opt-in flag against a
+target they know is a *peer* instance (D1, D6). **Opt-in is not a conservatism
+knob here -- it is the foreignness precondition.**
+
+Remove it and the oracle does not become more available; it loses the thing that
+makes a fire mean "cross-instance trust break." Default-on runs the oracle on
+**every** `--bearer` scan, including the common case of a single-instance
+authenticated app handed **its own** token. There (own token accepted; none /
+garbage / tampered / alg-confusion all denied) the full D2 matrix fires and the
+oracle emits `jwt_cross_instance_trust_oracle` -- a critical-severity
+cross-instance-trust claim against a target with no second instance to be foreign
+to. That is a false positive **by the finding's own definition**, arriving
+structurally on the most common authenticated-scan shape, not a tuning miss to be
+measured down. For a precision-first engine whose brand is zero false positives
+on a critical finding type, that is disqualifying.
+
+### D1 premise corrected (inline)
+
+The reconnaissance for this review found that the Context (lines 59--60), D1
+(lines 87--88), and Measurement Amendment 1's F4 reconciliation (line 312) each
+state that the vulnerable token "carries no `iss`/`aud`/instance claim to read."
+**That is inaccurate against the shipped fixture.** The foreign token carries
+both:
+
+```
+FOREIGN_CLAIMS = {"sub": "operator@instance-a", "iss": "instance-a", "aud": "instance-a"}
+```
+(`benchmark/real_apps/jwt-cross-instance/jwt_util.py`).
+
+The corrected premise is **stronger**, and the decline rests on it: the token's
+`iss`/`aud` are **present but non-discriminating over black-box HTTP**. To use
+them to establish foreignness the oracle would need the *target's* expected
+`aud`/`iss` -- what this host should accept -- which is not observable black-box;
+a token's self-declared `iss`/`aud` is operator-controlled text with no mapping to
+the scanned host. The own-token false positive is untouched by the signal's
+presence: an app handed its own bearer presents *its own* `iss`/`aud`, is
+accepted, controls denied, oracle fires -- with nothing in the claims to separate
+that from a genuine break. The firing decision confirms the oracle reads no claim
+at all: `check_jwt_cross_instance_trust()`
+(`detection/jwt_cross_instance_trust.py`) consumes only status and body values,
+and the variant builders manipulate base64url segments without ever branching on
+`iss`/`aud`/`kid`.
+
+**Vulnerability-model note.** The modeled vulnerability is **non-enforcement of a
+present binding**, not absence of one: `VulnerableServer.trusts()` is
+`verify(token, INSTANCE_A_KEY) is not None` -- signature only, `aud`/`iss`
+ignored -- while `FixedServer` enforces a per-instance key **and**
+`iss == "instance-b"` and `aud == "instance-b"` (`vulnerable_server.py`,
+`fixed_server.py`). The Context's class description (line 24, "embedding no
+audience, issuer, or instance-binding claim") names the *absence* sub-shape; the
+fixture models the *non-enforcement* sub-shape. The oracle detects both
+identically because it reads no claim -- and cannot derive foreignness in
+**either**: claims absent means nothing to read, claims present means
+non-discriminating black-box. The corrected premise holds across the whole class;
+the original "no claim to read" wording did not.
+
+*(The three sentences -- Context 59--60, D1 87--88, Amendment 1 312 -- and the
+line-24 class description are superseded by this subsection; a one-line
+forward-pointer is added at each of the three.)*
+
+### No promotion gate is written (PG-3 has no honest instrument)
+
+A promotion gate is deliberately **not** written. Writing PG-criteria would imply
+the oracle is one measurement from passing; it is not, and the missing instrument
+is itself the evidence:
+
+- A recall re-confirmation and a firing-precision ceiling on the loopback fixture
+  are available and already green (Measurement Amendment 1).
+- A firing-precision measurement against a **bearer-bearing, non-vulnerable**
+  corpus has no honest instrument. The repo's only bearer-bearing corpus is Track
+  C (crAPI / VAmPI), whose `runner.py` logs in and passes each app **its own**
+  captured JWT via `--bearer`; those apps are **single-instance**, so a ceiling
+  pointed at them measures the own-token case and would demonstrate the FP, not
+  bound it. No foreign-token-against-non-vulnerable-targets corpus exists anywhere
+  in the tree.
+- A gate whose passing instrument cannot exist is, in the registry's own words,
+  "a description, not a gate." The absence of a clean instrument is the
+  measurement telling us default-on is wrong for this oracle, not a gap to accept
+  as a fixture-only residual (the M121 / M122 move was justified there because
+  those classes have no shared-cache / framework benchmark -- a different
+  situation from a precondition the class structurally cannot supply).
+
+### Bound to D7
+
+Promotion to default-on is **reconsidered only once D7 (`--attesting-url`)
+lands** -- the slice where Janissary authenticates to the peer and mints the token
+itself. D7 does not read a foreignness claim; it **establishes** foreignness by
+minting on a known peer, the only thing that converts the present-but-non-
+discriminating claims into a true-positive signal. Default-on is therefore not a
+measurement away but a capability away. D7's blocker is unchanged (the unshipped
+authenticated-login flow; D7, `WORKFLOW.md` Post-launch Tier 1).
+
+### The flip that is NOT applied
+
+Documented for the future, applied **now to nothing**. Were D7 ever to make
+promotion valid, the flip would be:
+
+- `src/janissary/cli.py` (currently lines 2499--2501): `--jwt-cross-instance-oracle`
+  `action="store_true", default=False` -> `action=argparse.BooleanOptionalAction,
+  default=True`, help gaining "Disable with `--no-jwt-cross-instance-oracle`" (the
+  ADR-095 Promotion Amendment 2 shape).
+- `src/janissary/engine/scanner.py` (currently line 1115): the `Scanner`
+  constructor default stays `False` for Python-API back-compat (the ADR-091 /
+  ADR-094 D5 pattern; the CLI layer owns the user-facing default).
+- `docs/surfaces.yaml`: **no row** -- BL-71 / D-92 is a Post-launch Tier 2 backlog
+  item, not a frontier (MOD-01 M-series) surface (D9); the frontier register and
+  `surfaces.yaml` are frontier-only, so even a hypothetical default-on creates no
+  entry.
+
+The oracle stays shipped-dormant. This amendment records a reviewed, measured
+decline, not a non-decision.
