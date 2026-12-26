@@ -262,3 +262,101 @@ ceiling written before the run, floor met, ceiling met, F5 Track-A
 non-interference on the pinned `janissary/owasp-benchmark:20cbf3d` image, fresh
 container per pass) and a Measurement Amendment. The default-on flip stays a
 separate, later decision (the ADR-094 D5 pattern): the oracle ships dormant.
+
+## Measurement Amendment 1 (2026-12-26)
+
+The first slice is built opt-in and measured. The oracle ships **dormant**
+(`--jwt-cross-instance-oracle` default off, `Scanner` ctor default `False`);
+this amendment records the gate, it does not flip the default.
+
+**Scanner commit:** `b2a7a9f37337ab7e42ce1df5ada2312de4dfcf5d`
+
+### Recall and ceiling (loopback fixture, no Docker)
+
+Gate run: `python -I benchmark/real_apps/jwt-cross-instance/probe_jwt_cross_instance.py`
+(`RESULT: PASS`). Floor and ceiling were written before the run in
+`expectations.json` (recall_floor 1, false_candidate_ceiling 0; committed in
+`880e490`, ahead of the oracle in `b624596`).
+
+| Arm | Server | Candidates / Verified | Requests |
+| --- | --- | --- | --- |
+| vulnerable | `VulnerableServer` | 1 / 1 | 6 |
+| fixed | `FixedServer` | 0 / 0 | 5 |
+| auth-disabled | `AuthDisabledServer` | 0 / 0 | 5 |
+| single-instance | `SingleInstanceServer` | 0 / 0 | 5 |
+
+Recall = 1: the vulnerable arm fires through the full variant matrix. Ceiling = 0
+on every negative arm. The same arms are CI-guarded by
+`tests/integration/test_jwt_cross_instance_slice.py`.
+
+One request-count estimate was corrected. `expectations.json` recorded 5 for
+every arm before any run; the vulnerable arm issues 6 (five variants, then a
+trailing tokenless re-check once the matrix matches). The first gate run failed
+on that line alone. Only that count changed: floor, ceiling, candidate and
+verified counts are as written before the run.
+
+### F4 reconciliation -- the own-token case is a precondition, not a guard
+
+F4 names two cases as "single-instance": the flag off, and a supplied token that
+is the instance's *own* rather than a foreign one. The code enforces the first
+(flag off sends nothing) and the related case of a standalone instance handed a
+token signed with another key (denied, no candidate; the `single-instance` arm).
+It does **not** defeat the own-token case, and this is not an overlooked guard.
+An instance handed its own valid token satisfies every row of the D2 matrix:
+when the token carries no `iss`, `aud` or instance claim, no HTTP exchange
+distinguishes cross-instance trust from a replay of the instance's own token.
+That the token was minted elsewhere is an operator precondition (D1) and the
+finding text says so (D6 scope bound). F4's "own token produces no candidate"
+wording is therefore a documented D1/D6 precondition limitation, not a falsifier
+the code passes.
+
+### F5 (Track A off vs on, non-interference)
+
+| Item | Value |
+| --- | --- |
+| Target image | `janissary/owasp-benchmark:20cbf3d`, digest `sha256:57693fcd11b318cbc49263392bb7e9a90e880714c11fc689d2d5f9a6aefd72f6` |
+| Image provenance | the tag is a locally-built / loaded image (RepoDigest equals config id); one freshly created container per pass, as `BENCHMARK.md` Amendment 45 requires |
+| Corpus | `benchmark/track_a/_pathtraver_only.csv` (268 cases: 241 scanned, 27 skipped by the harness; 2 safe-case aborts, rc = 2, in each pass; no timeouts) |
+| OFF | `benchmark/track_a/runs/20261226T073055Z-janissary-r1`, 82 findings |
+| ON (`JANISSARY_SCAN_EXTRA=--jwt-cross-instance-oracle` in the `--tools-env` file) | `benchmark/track_a/runs/20261226T074601Z-janissary-r2`, 82 findings |
+| Lost / gained | 0 / 0, compared by category, finding type, BenchmarkTest case and parameter |
+| Findings on non-vulnerable cases | 0 off, 0 on (false-positive delta 0) |
+| `jwt_cross_instance_trust_oracle` findings in ON | 0 |
+
+Both passes find the identical 82 findings by case (72
+`pathtraver_existence_oracle`, 10 `pathtraver_convergence_oracle`).
+
+**What F5 does and does not show.** The harness supplies no `--bearer`, and
+without a bearer JWT the oracle returns before sending anything. The ON pass
+therefore exercised the flag and that early return, not the variant matrix. F5
+shows that enabling the flag does not perturb a scan that has no token; it
+measures nothing about the oracle's requests or precision when a token is
+supplied. Those rest on the loopback fixture above.
+
+### Known residual
+
+An earlier form of the tampered-payload control changed one existing claim's
+value, so a server that never verifies the signature but does check that value
+(for example, that the subject exists) could deny the control and be misread as
+verifying. That confound is closed. The control now reorders the payload's
+claims (or, with fewer than two, appends trailing whitespace): the decoded
+claims equal the original's while the payload segment, the bytes the signature
+covers, differs. A verifier computes the HMAC over the received segment bytes
+and denies it; a claim, schema or identity check sees nothing to object to.
+
+What remains is a check on the token's bytes rather than its claims: a server
+that never verifies the signature but accepts only token strings it has on
+record (or only one serialization of the payload) would also deny the control.
+No replayed variant can separate that from signature verification.
+
+The fixture arms were re-run with this form of the control; candidate, verified
+and request counts are unchanged.
+
+### Gates status
+
+All four oracle-registry §3 gates are met on the committed slice: the slice is
+committed, the recall floor (= 1) and false-candidate ceiling (= 0) were written
+before the run (`expectations.json`), the floor is met, and the ceiling is met;
+the F5 non-interference record is above. **This amendment does not flip the
+default.** The oracle stays shipped-dormant. Promotion to default-on is a
+separate, later decision with its own amendment (the ADR-094 D5 pattern).

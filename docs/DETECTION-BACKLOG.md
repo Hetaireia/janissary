@@ -620,9 +620,9 @@ ADR-086; src/janissary/cli.py; benchmark/real_apps/php-suffix-guard
 
 ### BL-71 -- Cross-instance / shared-key JWT trust-boundary oracle (D-92)
 
-Status: Candidate (Tier 2, verify first -- new architecture: cross-instance
-token replay). Minted 2026-12-26 from an external research review (see below).
-ADR before code (rule 4).
+Status: Built, shipped dormant (opt-in `--jwt-cross-instance-oracle`, default
+off); gated in ADR-096 Measurement Amendment 1. Minted 2026-12-26 from an
+external research review (see below). ADR before code (rule 4).
 
 Vulnerability class (CWE-347, improper verification of a cryptographic signature
 boundary). A product that runs several customer- or tenant-facing instances
@@ -669,7 +669,8 @@ scans, FP controls green, bounded requests. Opt-in flag, default off; promotion 
 separate later decision. Honest scope bound: the oracle proves the trust-boundary
 break, and the demonstrated blast radius is the minted identity's own permission
 set -- not privilege escalation or cross-tenant data access beyond what that
-identity already holds. Refs: D-92; ADR-001; new auth / token-trust class.
+identity already holds. Refs: D-92; ADR-001; ADR-096; new auth / token-trust
+class.
 
 ### BL-72 -- Self-validating secret-exposure oracle (D-93)
 

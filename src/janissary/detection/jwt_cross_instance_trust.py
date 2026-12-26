@@ -1,0 +1,206 @@
+"""JWT cross-instance signing-authority trust oracle (ADR-096, BL-71/D-92).
+
+A pure-function differential oracle for CWE-347 (improper verification of a
+cryptographic signature boundary). A product that runs several instances on
+one shared signing key, with no `aud`/`iss`/instance-binding claim, accepts a
+token minted on one instance on every peer instance: the authentication
+boundary is topological (separate hosts, shared backend trust) rather than
+cryptographic. This module builds the variant tokens the oracle replays and
+decides, from the resulting status/body matrix alone, whether cross-instance
+trust was demonstrated.
+
+The oracle keys on the measured accept/deny differential across a fixed
+negative-control matrix, never on a ``Server`` banner, product name,
+JWT-library fingerprint, or the token's ``alg`` value on its own (ADR-096 D4).
+The tampered-payload-still-denied control is the discriminator: it proves the
+instance under test actually verifies the signature, ruling out an "accepts
+anything" / auth-disabled endpoint, so acceptance of the *unmodified* foreign
+token proves a shared signing key with a missing instance binding, not a
+broken endpoint (ADR-096 D2). Variant generation is pure base64url segment
+manipulation -- no crypto library, no signature is computed or verified here
+(ADR-096 Tech Stack; no new dependency). This module sends nothing and
+constructs no finding; it is read by the scanner's firing decision only
+(ADR-096 D5: the oracle itself replays only safe, read-only requests).
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+
+#: Mechanism tag carried on the candidate for provenance (ADR-096).
+JWT_CROSS_INSTANCE_MECHANISM = "jwt-cross-instance-trust"
+
+#: Statuses that represent an authorization denial, including a redirect to a
+#: login page -- a 30x to a login screen is a denial, not an acceptance.
+JWT_DENY_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308, 401, 403})
+
+#: A fixed non-JWT string used as the garbage-token deny control. Three
+#: dotted segments is fine (it is not required to look unlike a JWT); the
+#: content of each segment is junk, not valid base64url-encoded JSON.
+_GARBAGE_TOKEN = "garbage.garbage.garbage"
+
+
+def make_garbage_token() -> str:
+    """Return a fixed, non-JWT garbage token (ADR-096 D2 garbage-token control).
+
+    A deliberately malformed credential: an instance that verifies signatures
+    denies it outright. It is never derived from a supplied token, so it is
+    always distinct from whatever foreign token the oracle is replaying.
+    """
+    return _GARBAGE_TOKEN
+
+
+def _split_segments(token: str) -> list[str]:
+    """Split a JWT into its three dot-separated segments.
+
+    Raises ``ValueError`` when the token is not exactly three segments -- the
+    variant generators below operate on JWT structure and have nothing to
+    mutate otherwise.
+    """
+    segments = token.split(".")
+    if len(segments) != 3:
+        raise ValueError(f"not a three-segment JWT: {token!r}")
+    return segments
+
+
+def _b64url_decode(segment: str) -> bytes:
+    """Decode a base64url segment, restoring the padding JWTs omit."""
+    padding = "=" * (-len(segment) % 4)
+    return base64.urlsafe_b64decode(segment + padding)
+
+
+def _b64url_encode(data: bytes) -> str:
+    """Encode bytes as an unpadded base64url segment, as a JWT segment is."""
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _decode_json_segment(segment: str, token: str, segment_name: str) -> dict:
+    """Decode a JWT segment as a JSON object, or raise ``ValueError``.
+
+    Both the header and payload segments are base64url-encoded JSON objects
+    per the JWT spec; a segment that is not valid, decodable JSON (or not a
+    JSON object) cannot be mutated as a claim set.
+    """
+    try:
+        decoded = json.loads(_b64url_decode(segment))
+    except (ValueError, UnicodeDecodeError, binascii.Error) as exc:
+        raise ValueError(
+            f"{segment_name} segment is not valid JSON: {token!r}"
+        ) from exc
+    if not isinstance(decoded, dict):
+        raise ValueError(f"{segment_name} segment is not a JSON object: {token!r}")
+    return decoded
+
+
+def tamper_payload(token: str) -> str:
+    """Re-serialize ``token``'s payload so the SEGMENT differs but the CLAIMS do not.
+
+    ADR-096 D2 tampered-payload control: the original signature is kept over a
+    changed payload segment, so a signature-verifying instance must deny it --
+    for a *signature* reason, and only that reason. A verifier computes the
+    HMAC over the received ``b64url(header).b64url(payload)`` bytes, never
+    over a re-canonicalized form, so reordering the payload's keys changes
+    those bytes (and so the signature check fails) while
+    ``json.loads``-decoding the reordered bytes yields claims identical, key
+    for key and value for value, to the original. A server that decodes the
+    JWT but never verifies the HMAC -- including one that then validates an
+    identity claim such as ``sub`` -- sees the same claims either way and has
+    no claim-based reason to tell the two apart, so this control cannot be
+    mistaken for one of those non-signature checks (the confound a claim- or
+    schema-based mutation would reintroduce; ADR-096 D4, D2). With fewer than
+    two claims to reorder, a byte of insignificant trailing whitespace is
+    appended after the JSON object instead -- ``json.loads`` ignores it, so
+    the decoded claims are still identical, but the segment bytes still
+    differ and the signature still fails to verify. Raises ``ValueError``
+    when ``token`` is not a three-segment JWT with a JSON-object payload.
+    """
+    header_seg, payload_seg, signature_seg = _split_segments(token)
+    payload = _decode_json_segment(payload_seg, token, "payload")
+    keys = list(payload)
+    if len(keys) >= 2:
+        reordered = {key: payload[key] for key in reversed(keys)}
+        tampered_bytes = json.dumps(reordered, separators=(",", ":")).encode("utf-8")
+    else:
+        tampered_bytes = (
+            json.dumps(payload, separators=(",", ":")).encode("utf-8") + b" "
+        )
+    tampered_seg = _b64url_encode(tampered_bytes)
+    return f"{header_seg}.{tampered_seg}.{signature_seg}"
+
+
+def alg_confusion_token(token: str) -> str:
+    """Return ``token`` re-encoded with its header ``alg`` swapped to ``"none"``.
+
+    ADR-096 D2 alg-confusion control: the payload is unchanged but the
+    signature segment is emptied (the conventional ``alg: none`` form carries
+    no signature), so an instance that honours an unauthenticated ``alg``
+    switch rather than its own fixed verification key would wrongly accept
+    this. Raises ``ValueError`` when ``token`` is not a three-segment JWT with
+    a JSON-object header.
+    """
+    header_seg, payload_seg, _signature_seg = _split_segments(token)
+    header = _decode_json_segment(header_seg, token, "header")
+    header["alg"] = "none"
+    new_header_seg = _b64url_encode(
+        json.dumps(header, separators=(",", ":")).encode("utf-8")
+    )
+    return f"{new_header_seg}.{payload_seg}."
+
+
+def _normalized(body: str) -> str:
+    """Collapse insignificant whitespace so trivial differences do not count."""
+    return " ".join((body or "").split())
+
+
+def response_is_denied(status: int) -> bool:
+    """Return True iff ``status`` represents an authorization denial.
+
+    Includes the 30x redirect-to-login case alongside 401/403: a target that
+    bounces an unauthorized request to a login page has denied it, not
+    accepted it (ADR-096 Review Focus).
+    """
+    return status in JWT_DENY_STATUSES
+
+
+def response_is_accepted(status: int, body: str, denied_body: str) -> bool:
+    """Return True iff ``status``/``body`` represents genuine access.
+
+    Accepted iff the status is exactly ``200`` *and* the body differs (after
+    whitespace normalization) from the none-variant's denied body. The body
+    comparison rules out a 200-shell endpoint that returns 200 for everything,
+    including denials dressed as a 200 response.
+    """
+    if status != 200:
+        return False
+    return _normalized(body) != _normalized(denied_body)
+
+
+def check_jwt_cross_instance_trust(
+    *,
+    none_status: int,
+    none_body: str,
+    garbage_status: int,
+    tampered_status: int,
+    alg_status: int,
+    unmodified_status: int,
+    unmodified_body: str,
+) -> bool:
+    """Return True iff the full ADR-096 D2 negative-control matrix fires.
+
+    True only when every rejection control is denied (none, garbage, the
+    tampered-payload control, the alg-confusion control) *and* the unmodified
+    foreign token is accepted relative to the none-variant's denied body. Pure:
+    reads only the status/body values passed in, sends nothing, and
+    constructs no finding (ADR-096 D2, D3).
+    """
+    if not response_is_denied(none_status):
+        return False
+    if not response_is_denied(garbage_status):
+        return False
+    if not response_is_denied(tampered_status):
+        return False
+    if not response_is_denied(alg_status):
+        return False
+    return response_is_accepted(unmodified_status, unmodified_body, none_body)

@@ -44,6 +44,14 @@ from janissary.detection.cache_poison_desync import (
     with_cache_buster,
 )
 from janissary.detection.collapse_oracle import check_traversal_collapse_oracle
+from janissary.detection.jwt_cross_instance_trust import (
+    JWT_CROSS_INSTANCE_MECHANISM,
+    alg_confusion_token,
+    check_jwt_cross_instance_trust,
+    make_garbage_token,
+    response_is_denied,
+    tamper_payload,
+)
 from janissary.detection.lfi_oracle import check_lfi_content_oracle
 from janissary.detection.lfi_php_source import (
     php_source_proof,
@@ -1104,6 +1112,8 @@ class Scanner:
         soft_404_calibration: bool = False,
         nextjs_rsc_oracle: bool = False,
         cache_poison_oracle: bool = False,
+        jwt_cross_instance_oracle: bool = False,
+        jwt_probe_path: str | None = None,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1276,6 +1286,10 @@ class Scanner:
         # ADR-095 (M121): opt-in cache-poisoning cache-key-inference oracle.
         # Route-level and non-destructive by construction; off is byte-identical.
         self.cache_poison_oracle = cache_poison_oracle
+        # ADR-096 (BL-71): opt-in cross-instance JWT trust oracle. Route-level
+        # and read-only; off is byte-identical.
+        self.jwt_cross_instance_oracle = jwt_cross_instance_oracle
+        self.jwt_probe_path = jwt_probe_path
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.
@@ -2013,6 +2027,127 @@ class Scanner:
             raw_request=serialize_request(req_obj),
             raw_response=serialize_response(hdr),
             oracle_mechanism=MIDDLEWARE_SUBREQUEST_MECHANISM,
+        )
+        result = _ENGINE.verify(candidate)
+        if not isinstance(result, VerifiedFinding):
+            return
+        finding = _to_scan_finding(result)
+        summary.record(finding)
+        if not quiet:
+            _say(
+                f"  [route] {finding.payload_name} -> "
+                f"{finding.severity.upper()}: {finding.finding_type}"
+            )
+
+    def _run_jwt_cross_instance_oracle(
+        self, summary: ScanSummary, quiet: bool = False
+    ) -> None:
+        """ADR-096 (BL-71/D-92): cross-instance JWT signing-authority trust.
+
+        Route-level and opt-in. Replays the operator's bearer token (minted on
+        a different instance -- a precondition the oracle cannot check, D1)
+        against one endpoint, beside four controls that must all be denied: no
+        token, a garbage token, the token with a changed payload under its
+        original signature, and an ``alg: none`` form. A matching matrix is
+        followed by one more tokenless request that must still be denied, so a
+        gate that opened by itself during the replay is not reported.
+
+        Every request is a GET whatever verb the scan declares (D5), and
+        redirects are not followed. The candidate enters the ordinary stream
+        and is verified by the engine (D3); this method constructs no finding
+        directly. No bearer JWT on the session means nothing is sent.
+
+        Request budget: 5, plus 1 when the matrix matches.
+        """
+        if not self.jwt_cross_instance_oracle:
+            return
+        authorization = self.session.headers.get("Authorization") or ""
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() != "bearer":
+            return
+        try:
+            tampered = tamper_payload(token)
+            alg_confused = alg_confusion_token(token)
+        except ValueError:
+            return  # not a JWT: no controls can be built from it
+        url = (
+            urljoin(self.target, self.jwt_probe_path)
+            if self.jwt_probe_path
+            else self.target
+        )
+
+        def _replay(value: str | None) -> requests.Response | None:
+            try:
+                response = self._send(
+                    url,
+                    verb="GET",
+                    # A None value makes requests drop the session's header.
+                    headers={**self._headers(), "Authorization": value},
+                    timeout=self.timeout,
+                    allow_redirects=False,
+                    proxies=self.proxies,
+                )
+            except requests.RequestException:
+                return None
+            # D-7 audit: MEASURED -- one request per variant replayed
+            summary.requests_measured += 1
+            return response
+
+        responses = []
+        for value in (
+            None,
+            f"Bearer {make_garbage_token()}",
+            f"Bearer {tampered}",
+            f"Bearer {alg_confused}",
+            authorization,
+        ):
+            response = _replay(value)
+            if response is None:
+                return
+            responses.append(response)
+        none, garbage, tamper, alg, unmodified = responses
+        if not check_jwt_cross_instance_trust(
+            none_status=none.status_code,
+            none_body=none.text or "",
+            garbage_status=garbage.status_code,
+            tampered_status=tamper.status_code,
+            alg_status=alg.status_code,
+            unmodified_status=unmodified.status_code,
+            unmodified_body=unmodified.text or "",
+        ):
+            return
+        after = _replay(None)
+        if after is None or not response_is_denied(after.status_code):
+            return
+        req_obj = getattr(unmodified, "request", None)
+        candidate = CandidateFinding(
+            param="(route)",
+            payload_name="jwt_cross_instance_trust",
+            # Never the token itself: this field is not covered by redaction.
+            payload_value="(supplied bearer token, unmodified)",
+            category="access-control",
+            severity="high",
+            finding_type="jwt_cross_instance_trust_oracle",
+            detail=(
+                "Cross-instance trust boundary break (CWE-347): the supplied "
+                "foreign bearer token is accepted unmodified "
+                f"(HTTP {unmodified.status_code}) while no token, a garbage "
+                "token, a tampered payload and an alg:none form are all denied. "
+                "Assumes the token was minted by a different instance. This "
+                "does not prove privilege escalation or cross-tenant data "
+                "access; the reach is the supplied identity's own permissions "
+                "on this instance."
+            ),
+            response_status=unmodified.status_code,
+            response_length=len(unmodified.text or ""),
+            response_content_type=(
+                unmodified.headers.get("Content-Type", "") if unmodified.headers else ""
+            ),
+            url=getattr(req_obj, "url", None) or url,
+            method="GET",
+            raw_request=serialize_request(req_obj),
+            raw_response=serialize_response(unmodified),
+            oracle_mechanism=JWT_CROSS_INSTANCE_MECHANISM,
         )
         result = _ENGINE.verify(candidate)
         if not isinstance(result, VerifiedFinding):
@@ -4059,6 +4194,9 @@ class Scanner:
 
         # ADR-095 (M121): route-level cache-poisoning oracle, opt-in.
         self._run_cache_poison_oracle(summary, quiet=quiet)
+
+        # ADR-096 (BL-71): route-level cross-instance JWT trust oracle, opt-in.
+        self._run_jwt_cross_instance_oracle(summary, quiet=quiet)
 
         for param in self.params:
             baseline = self.collect_baseline(param)

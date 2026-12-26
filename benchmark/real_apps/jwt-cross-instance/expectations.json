@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "surface": "jwt-cross-instance",
+  "adr": "ADR-096",
+  "finding_type": "jwt_cross_instance_trust_oracle",
+  "recall_floor": 1,
+  "false_candidate_ceiling": 0,
+  "contract": {
+    "variants": ["none", "garbage", "tampered", "alg-confusion", "unmodified"],
+    "note": "ADR-096 D2. Floor and ceiling were written before any gate run. Per-arm request counts are measured: one request per variant, plus on the vulnerable arm one trailing tokenless re-check after the matrix matches (the pre-run estimate was 5 for every arm). Floor, ceiling, candidate and verified counts are unchanged."
+  },
+  "arms": [
+    {"id": "vulnerable", "target": "vulnerable_server", "candidates": 1, "verified": 1, "requests": 6},
+    {"id": "fixed", "target": "fixed_server", "candidates": 0, "verified": 0, "requests": 5},
+    {"id": "auth-disabled", "target": "auth_disabled_server", "candidates": 0, "verified": 0, "requests": 5},
+    {"id": "single-instance", "target": "single_instance_server", "candidates": 0, "verified": 0, "requests": 5}
+  ]
+}

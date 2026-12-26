@@ -475,6 +475,8 @@ def _build_scanner(
         soft_404_calibration=getattr(args, "soft_404_calibration", False),
         nextjs_rsc_oracle=getattr(args, "nextjs_rsc_oracle", False),
         cache_poison_oracle=getattr(args, "cache_poison_oracle", False),
+        jwt_cross_instance_oracle=getattr(args, "jwt_cross_instance_oracle", False),
+        jwt_probe_path=getattr(args, "jwt_probe_path", None),
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -2491,6 +2493,32 @@ def build_parser() -> argparse.ArgumentParser:
             "differing request proves a poisonable entry. Non-destructive by "
             "construction -- every probe rides an oracle-unique key no real "
             "client requests. Disable with --no-cache-poison-oracle."
+        ),
+    )
+    scan.add_argument(
+        "--jwt-cross-instance-oracle",
+        action="store_true",
+        default=False,
+        help=(
+            "ADR-096 D1/D8 (opt-in; ships dormant until the four gates pass): "
+            "run the JWT cross-instance signing-authority trust differential "
+            "against the target route. The foreign token is supplied via "
+            "--bearer (D1); the oracle controls the Authorization header per "
+            "request and fires only when that token, unmodified, is accepted "
+            "while every rejection control (none / garbage / "
+            "tampered-payload-original-signature / alg-confusion) is denied, "
+            "proving the instance under test trusts another instance's "
+            "signing authority (CWE-347). Non-destructive, read-only (D5). "
+            "Enable with --jwt-cross-instance-oracle."
+        ),
+    )
+    scan.add_argument(
+        "--jwt-probe-path",
+        default=None,
+        help=(
+            "ADR-096: optional path the --jwt-cross-instance-oracle probes "
+            "instead of the scan target route. No effect unless "
+            "--jwt-cross-instance-oracle is also set."
         ),
     )
     scan.add_argument(
