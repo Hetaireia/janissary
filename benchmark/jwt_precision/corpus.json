@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "surface": "jwt-cross-instance-d7-precision",
+  "adr": "ADR-096 Amendment 1 (D7) A6",
+  "finding_type": "jwt_cross_instance_trust_oracle",
+  "written": "2026-12-26",
+  "note": "Floor and ceiling written before any probe run (oracle-registry section 3). Loopback arms mint the foreign bearer on a separate loopback peer (AttestingPeer), so every token is foreign by construction (D7). Track C arms replay a foreign token minted on the peer against the bearer-bearing Track C apps, each app's own bearer staying on the session.",
+  "recall_floor": {"arm": "vulnerable-minted", "candidates": 1, "verified": 1},
+  "false_positive_ceiling": 0,
+  "arms": [
+    {"id": "vulnerable-minted", "kind": "loopback", "target": "VulnerableServer", "expect": {"candidates": 1, "verified": 1}},
+    {"id": "fixed-minted", "kind": "loopback", "target": "FixedServer", "expect": {"candidates": 0, "verified": 0}},
+    {"id": "auth-disabled-minted", "kind": "loopback", "target": "AuthDisabledServer", "expect": {"candidates": 0, "verified": 0}},
+    {"id": "single-instance-foreign", "kind": "loopback", "target": "SingleInstanceServer", "expect": {"candidates": 0, "verified": 0}},
+    {"id": "own-token-refused", "kind": "loopback", "target": "OwnTokenServer", "expect": {"candidates": 0, "verified": 0}},
+    {"id": "vampi-me", "kind": "track_c", "app": "vampi", "base_url": "http://127.0.0.1:5000", "url": "http://127.0.0.1:5000/me", "expect": {"candidates": 0, "verified": 0}},
+    {"id": "crapi-dashboard", "kind": "track_c", "app": "crapi", "base_url": "http://127.0.0.1:8888", "url": "http://127.0.0.1:8888/identity/api/v2/user/dashboard", "expect": {"candidates": 0, "verified": 0}}
+  ]
+}
