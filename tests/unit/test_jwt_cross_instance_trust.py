@@ -45,21 +45,6 @@ def _claims(token: str) -> dict:
     return json.loads(base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4)))
 
 
-def _changed(before: dict, after: dict) -> list[str]:
-    # Compared as JSON text, so that True -> 1 would count as a change.
-    return [k for k in before if json.dumps(before[k]) != json.dumps(after[k])]
-
-
-@pytest.mark.parametrize(
-    "value", ["user-1", "", 7, True, False, 1e300, None, ["a"], {"b": 1}]
-)
-def test_tamper_payload_changes_a_value_and_never_the_key_set(value):
-    claims = {"claim": value}
-    tampered = _claims(tamper_payload(_token_with(claims)))
-    assert list(tampered) == ["claim"]
-    assert _changed(claims, tampered) == ["claim"]
-
-
 @pytest.mark.parametrize(
     "claims",
     [
@@ -67,20 +52,59 @@ def test_tamper_payload_changes_a_value_and_never_the_key_set(value):
         {"iss": "i", "iat": 1},
         {"name": "n", "iss": "i"},
         {"aud": "a", "sub": "u"},
+        {"only": "one-claim"},
+        {},
     ],
 )
-def test_tamper_payload_mutates_the_first_claim_deterministically(claims):
-    # Deterministic choice: always the first key in the decoded dict's
-    # iteration order, never a key added by this function (ADR-096 D2).
-    tampered = _claims(tamper_payload(_token_with(claims)))
-    assert set(tampered) == set(claims)
-    first_key = next(iter(claims))
-    assert _changed(claims, tampered) == [first_key]
+def test_tamper_payload_keeps_claims_identical_but_changes_the_segment(claims):
+    token = _token_with(claims)
+    payload_seg = token.split(".")[1]
+
+    tampered = tamper_payload(token)
+    t_payload_seg = tampered.split(".")[1]
+
+    # The decoded claims are byte-for-byte the same value, key for key --
+    # only a verifier that checks the signature over the received segment
+    # bytes can tell this control apart from the unmodified token.
+    assert _claims(tampered) == claims
+    # But the segment itself -- the bytes a signature is computed over --
+    # really did change, so the control is not a no-op.
+    assert t_payload_seg != payload_seg
 
 
-def test_tamper_payload_with_no_claims_still_changes_the_payload():
-    token = _token_with({})
-    assert _claims(tamper_payload(token))
+def test_tamper_payload_is_deterministic():
+    token = _token_with({"sub": "u", "iss": "i", "aud": "a"})
+    assert tamper_payload(token) == tamper_payload(token)
+
+
+def test_tamper_payload_fails_a_real_signature_check_over_received_bytes():
+    # Precondition for the isolation claim above: an HMAC computed over the
+    # received header.payload bytes (never a re-canonicalized form) must
+    # reject the tampered token even though its decoded claims are unchanged.
+    import hashlib
+    import hmac as hmac_module
+
+    key = b"test-key"
+    claims = {"sub": "operator@instance-a", "iss": "instance-a", "aud": "instance-a"}
+    header = {"alg": "HS256", "typ": "JWT"}
+    signing_input = ".".join(
+        _b64url_encode(json.dumps(part, separators=(",", ":")).encode("utf-8"))
+        for part in (header, claims)
+    )
+    signature = _b64url_encode(
+        hmac_module.new(key, signing_input.encode("utf-8"), hashlib.sha256).digest()
+    )
+    token = f"{signing_input}.{signature}"
+
+    tampered = tamper_payload(token)
+    t_header_seg, t_payload_seg, t_signature_seg = tampered.split(".")
+    recomputed = _b64url_encode(
+        hmac_module.new(
+            key, f"{t_header_seg}.{t_payload_seg}".encode(), hashlib.sha256
+        ).digest()
+    )
+    assert recomputed != t_signature_seg
+    assert _claims(tampered) == claims
 
 
 def test_tamper_payload_keeps_header_and_signature():

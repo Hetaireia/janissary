@@ -335,11 +335,22 @@ supplied. Those rest on the loopback fixture above.
 
 ### Known residual
 
-The tampered-payload control changes one existing claim's value. A server that
-never verifies the signature but does check that value (for example, that the
-subject exists) would deny the control for a non-signature reason and could be
-read as verifying. The case is narrow, and the control stays behaviour-keyed
-(D4).
+An earlier form of the tampered-payload control changed one existing claim's
+value, so a server that never verifies the signature but does check that value
+(for example, that the subject exists) could deny the control and be misread as
+verifying. That confound is closed. The control now reorders the payload's
+claims (or, with fewer than two, appends trailing whitespace): the decoded
+claims equal the original's while the payload segment, the bytes the signature
+covers, differs. A verifier computes the HMAC over the received segment bytes
+and denies it; a claim, schema or identity check sees nothing to object to.
+
+What remains is a check on the token's bytes rather than its claims: a server
+that never verifies the signature but accepts only token strings it has on
+record (or only one serialization of the payload) would also deny the control.
+No replayed variant can separate that from signature verification.
+
+The fixture arms were re-run with this form of the control; candidate, verified
+and request counts are unchanged.
 
 ### Gates status
 

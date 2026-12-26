@@ -88,6 +88,23 @@ class StrictSchemaNeverVerifiesServer(DecodesNeverVerifiesServer):
         return set(claims) <= {"sub", "iss", "aud", "exp"}
 
 
+class LooksUpAccountNeverVerifiesServer(DecodesNeverVerifiesServer):
+    """Never checks the HMAC, but the identity claims must name a known account.
+
+    The confound tamper_payload's byte-only mutation closes: a tampered token
+    decodes to claims identical to the unmodified one, so an identity lookup
+    like this one cannot tell them apart either -- only a real signature
+    check (over the received segment bytes) can.
+    """
+
+    def trusts(self, token: str) -> bool:
+        if not super().trusts(token):
+            return False
+        claims = json.loads(jwt_util._unb64url(token.split(".")[1]))
+        known = jwt_util.FOREIGN_CLAIMS
+        return all(claims.get(name) == value for name, value in known.items())
+
+
 class OwnKeySameStackServer(jwt_util.LoopbackJwtServer):
     """Same code, algorithm and library as the vulnerable arm; another key."""
 
@@ -245,21 +262,25 @@ def test_f3_decodes_but_never_verifies_does_not_fire(candidates):
     _assert_silent(summary, candidates)
 
 
-def test_f3_schema_strict_non_verifier_does_not_fire(candidates):
-    """The tampered control must be refused for its signature, not a new key.
+@pytest.mark.parametrize(
+    "server_class",
+    [StrictSchemaNeverVerifiesServer, LooksUpAccountNeverVerifiesServer],
+)
+def test_f3_claim_checking_non_verifier_does_not_fire(candidates, server_class):
+    """The tampered control must be refused for its signature, or not at all.
 
-    A server that never checks the HMAC but rejects any claim it does not
-    recognise would have denied the old added-claim tampered form for a
-    schema reason, not a signature one, and wrongly looked like a trust
-    break. Mutating an existing claim's value (ADR-096 fix) keeps the same
-    key set, so this arm accepts the tampered token exactly as it accepts
-    the unmodified one: the matrix does not match, because the tampered
-    control is not denied at all.
+    A server that never checks the HMAC but denies an unrecognised claim key
+    (schema-strict) or a mismatched identity value (account lookup) must see
+    nothing to deny in the tampered control: its decoded claims are identical
+    to the unmodified token's (ADR-096 fix), key for key and value for value.
+    Both arms accept the tampered token exactly as they accept the unmodified
+    one, so the matrix does not match -- the tampered control is never denied
+    at all, let alone for a non-signature reason.
     """
     token = jwt_util.mint(
         {**jwt_util.FOREIGN_CLAIMS, "exp": 4102444800}, jwt_util.INSTANCE_A_KEY
     )
-    with StrictSchemaNeverVerifiesServer() as server:
+    with server_class() as server:
         assert server.trusts(token)
         assert server.trusts(tamper_payload(token))
         summary = _run(server.url, authorization=f"Bearer {token}")

@@ -620,7 +620,8 @@ ADR-086; src/janissary/cli.py; benchmark/real_apps/php-suffix-guard
 
 ### BL-71 -- Cross-instance / shared-key JWT trust-boundary oracle (D-92)
 
-Status: ADR Accepted (ADR-096); build in progress. Minted 2026-12-26 from an
+Status: Built, shipped dormant (opt-in `--jwt-cross-instance-oracle`, default
+off); gated in ADR-096 Measurement Amendment 1. Minted 2026-12-26 from an
 external research review (see below). ADR before code (rule 4).
 
 Vulnerability class (CWE-347, improper verification of a cryptographic signature
