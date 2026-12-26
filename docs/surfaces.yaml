@@ -159,12 +159,13 @@ frontier:
   - id: cache-poison-desync
     kind: oracle
     gate: "cache key inferred from a control pair, then a poisoned entry read back"
-    default: "off"
-    corpus_slice: tbd
-    recall_floor: null
+    default: "on"
+    corpus_slice: benchmark/real_apps/cache-poison
+    recall_floor: 1
     milestone: M121
     adr: "ADR-095"
     source: "MOD-01 F2 G2"
+    provenance: "8b8bb63 + ADR-095 Measurement Amendment 1 & Promotion Amendment 2: recall 1 on the poisonable fixture arm, ceiling 0 on five negative arms including cacheable-but-uncached (F7c, a header-honest cache-disabled origin), F5 Track-A 0 lost / 0 delta, non-destructiveness (F6) exercised on the fixture request log. Oracle path unchanged since the measured build. Promoted ADR-094 D5-style with the deferred path-desync / cache-deception half explicitly out of scope and the withdrawn M112 calibration accepted as a dead step (the two-condition cache-hit + unkeyed differential subsumes it)."
   - id: nextjs-rsc
     kind: oracle
     gate: "A Next.js framework request mutation that flips a security verdict against a stable baseline; first slice x-middleware-subrequest authorization bypass"
