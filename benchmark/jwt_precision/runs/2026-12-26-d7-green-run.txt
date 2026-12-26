@@ -1,0 +1,10 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\M5 E60\janissary-project\janissary
+configfile: pyproject.toml
+plugins: platformdirs-4.14.0, cov-7.1.0
+collected 9 items
+
+tests\unit\test_jwt_attesting_token.py .........                         [100%]
+
+============================== 9 passed in 6.58s ==============================
