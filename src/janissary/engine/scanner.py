@@ -1114,6 +1114,8 @@ class Scanner:
         cache_poison_oracle: bool = False,
         jwt_cross_instance_oracle: bool = False,
         jwt_probe_path: str | None = None,
+        jwt_attesting_token: str | None = None,
+        jwt_attesting_refused: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1290,6 +1292,14 @@ class Scanner:
         # and read-only; off is byte-identical.
         self.jwt_cross_instance_oracle = jwt_cross_instance_oracle
         self.jwt_probe_path = jwt_probe_path
+        # ADR-096 Amendment 1 (D7): bearer minted on the attesting peer. It is
+        # read only by the cross-instance oracle's replay matrix; None on the
+        # v1 path, where the session bearer stays the token source.
+        self.jwt_attesting_token = jwt_attesting_token
+        # D7/A4 refusal latch: --attesting-url named the target itself, so
+        # foreignness cannot be established. The oracle is skipped and the
+        # operator-supplied bearer is never used as a fallback.
+        self.jwt_attesting_refused = jwt_attesting_refused
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.

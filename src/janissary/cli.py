@@ -19,6 +19,13 @@ from dataclasses import dataclass
 import requests
 
 from janissary import __version__
+from janissary.attesting import (
+    AttestingConfig,
+    AttestingSameHostError,
+    add_attesting_flags,
+    mint_foreign_token,
+    resolve_attesting_config,
+)
 from janissary.auth import (
     AuthConfig,
     SessionSpec,
@@ -26,6 +33,7 @@ from janissary.auth import (
     apply_to_session,
     auth_from_args,
 )
+from janissary.auth_login import LoginError
 from janissary.engine.scanner import Scanner, ScanSummary
 from janissary.output import (
     OutputEmitter,
@@ -429,6 +437,7 @@ def _build_scanner(
     collaborator,
     auth_cfg,
     json_template,
+    attesting_cfg: AttestingConfig | None = None,
     upload_field: str | None = None,
     upload_writes: bool = False,
     upload_oracle: bool = False,
@@ -450,6 +459,18 @@ def _build_scanner(
     fields build_scan_targets varies across an operation's locations.
     Everything else comes from args or from the caller's resolved values.
     """
+    jwt_attesting_token: str | None = None
+    jwt_attesting_refused = False
+    if attesting_cfg is not None:
+        try:
+            jwt_attesting_token = mint_foreign_token(attesting_cfg, target).token
+        except AttestingSameHostError as exc:
+            # D7/A4: never fall back to the operator-supplied bearer.
+            jwt_attesting_refused = True
+            print(f"[!] attesting: {exc}", file=sys.stderr)
+        except LoginError as exc:
+            print(f"[!] attesting: {exc}", file=sys.stderr)
+            raise SystemExit(64) from None
     return Scanner(
         target=target,
         params=params,
@@ -477,6 +498,8 @@ def _build_scanner(
         cache_poison_oracle=getattr(args, "cache_poison_oracle", False),
         jwt_cross_instance_oracle=getattr(args, "jwt_cross_instance_oracle", False),
         jwt_probe_path=getattr(args, "jwt_probe_path", None),
+        jwt_attesting_token=jwt_attesting_token,
+        jwt_attesting_refused=jwt_attesting_refused,
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,
@@ -577,6 +600,7 @@ class ScanDeps:
     collaborator_client: object | None
     json_template: dict | None
     idor_alt_spec: SessionSpec | None
+    attesting_cfg: AttestingConfig | None = None
 
 
 def _resolve_scan_deps(args: argparse.Namespace) -> ScanDeps | None:
@@ -600,6 +624,12 @@ def _resolve_scan_deps(args: argparse.Namespace) -> ScanDeps | None:
     if not auth_cfg.is_empty:
         auth_session = requests.Session()
         apply_to_session(auth_session, auth_cfg)
+
+    try:
+        attesting_cfg = resolve_attesting_config(args)
+    except ValueError as exc:
+        print(f"[!] attesting: {exc}", file=sys.stderr)
+        return None
 
     idor_alt_spec = None
     if getattr(args, "idor", False):
@@ -677,6 +707,7 @@ def _resolve_scan_deps(args: argparse.Namespace) -> ScanDeps | None:
         collaborator_client=collaborator_client,
         json_template=_json_template,
         idor_alt_spec=idor_alt_spec,
+        attesting_cfg=attesting_cfg,
     )
 
 
@@ -855,6 +886,7 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
                         collaborator=deps.collaborator_client,
                         auth_cfg=deps.auth_cfg,
                         json_template=tgt["json_template"],
+                        attesting_cfg=deps.attesting_cfg,
                     )
                     summaries.append(scanner.scan(quiet=args.quiet))
                 except Exception as exc:
@@ -885,6 +917,7 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
                         collaborator=deps.collaborator_client,
                         auth_cfg=deps.auth_cfg,
                         json_template=utgt["json_template"],
+                        attesting_cfg=deps.attesting_cfg,
                         upload_field=utgt["upload_field"],
                         upload_writes=upload_writes,
                         upload_oracle=upload_oracle,
@@ -1159,6 +1192,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         collaborator=collaborator_client,
         auth_cfg=auth_cfg,
         json_template=_json_template,
+        attesting_cfg=deps.attesting_cfg,
     )
 
     if not args.quiet:
@@ -2835,6 +2869,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_output_flags(scan)
     add_scope_flags(scan)
     add_auth_flags(scan)
+    add_attesting_flags(scan)
     scan.set_defaults(func=cmd_scan)
 
     # -- creds ----------------------------------------------------
