@@ -37,6 +37,7 @@ ORACLE_TYPES = (
     "pathtraver_write_fsproof_oracle",
     "nextjs_middleware_subrequest_oracle",
     "cache_poison_desync_oracle",
+    "jwt_cross_instance_trust_oracle",
 )
 
 # (label, candidate overrides, expected status, expected reason) for every

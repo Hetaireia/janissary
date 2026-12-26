@@ -314,6 +314,10 @@ class OracleConfirmer:
             # from cache (the poison read-back), non-destructively; it enters the
             # ordinary candidate stream.
             "cache_poison_desync_oracle",
+            # ADR-096 (BL-71): cross-instance JWT trust differential. Fires only
+            # when a foreign token is accepted unmodified and every rejection
+            # control is denied; it enters the ordinary candidate stream.
+            "jwt_cross_instance_trust_oracle",
         }
     )
 
