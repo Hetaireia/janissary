@@ -230,3 +230,73 @@ real work on a cacheable route; if it is a no-op here, withdraw it in an
 amendment and record that, as ADR-093 Amendment 1 did for the Next.js oracle --
 never leave it as a silent dead step. The default-on flip stays a separate,
 later decision (the ADR-094 D5 pattern): M121 ships dormant.
+
+## Measurement Amendment 1 (2026-12-26)
+
+The first M121 slice is built opt-in and measured. The oracle ships **dormant**
+(`--cache-poison-oracle` default off, `Scanner` ctor default `False`); this
+amendment records the gate, it does not flip the default.
+
+**Scanner commit:** `2355efa0f66e1d98f94ab08ac5601ed4845de36f`
+
+### Recall and ceiling (loopback fixture, no Docker)
+
+Gate run: `python -I benchmark/real_apps/cache-poison/probe_cache_poison.py`
+(`RESULT: PASS`). Floor and ceiling were written before the run in
+`expectations.json` (recall_floor 1, false_candidate_ceiling 0).
+
+| Arm | Mode | Candidates / Verified | Requests |
+| --- | --- | --- | --- |
+| poisonable | `poisonable` | 1 / 1 | 4 |
+| keyed | `keyed` | 0 / 0 | 4 |
+| uncached | `uncached` | 0 / 0 | 4 |
+| unstable | `unstable` | 0 / 0 | 4 |
+| cacheable-but-uncached | `cacheable` | 0 / 0 | 4 |
+| static | `static` | 0 / 0 | 3 |
+
+Recall = 1: the poisonable arm (a cache keyed on path only, reflecting an unkeyed
+`X-Forwarded-Host`) fires through the full control-pair contract. Ceiling = 0 on
+every negative arm, including the cacheable-but-uncached arm (F7c: a
+header-honest, cache-disabled origin) and the static arm (F7a: the header is not
+reflected, so the oracle stops after request A at 3 requests).
+
+### M112 calibration -- withdrawn, not wired (D4)
+
+D4 reserved a soft-404 / SPA-shell calibration gate "to be wired and measured ...
+if it does not compose cleanly it will be withdrawn." It is **withdrawn**, as a
+no-op here -- the same honest move ADR-093 Amendment 1 made for the Next.js
+oracle. The control-pair differential already subsumes it: a catch-all 2xx shell
+either does not reflect the marker (request A is not reflected, so the oracle
+stops), or reflects the *current* request's value (request B reflects its own
+marker, so no fire); only a genuinely cached-and-unkeyed entry fires, and that is
+a real poisoning primitive whether or not the route is a shell. A separate
+soft-404 gate would add a request and suppress nothing, so it is not shipped.
+
+### F5 (Track A off vs on, non-interference)
+
+| Item | Value |
+| --- | --- |
+| Target image | `janissary/owasp-benchmark:20cbf3d`, digest `sha256:57693fcd11b318cbc49263392bb7e9a90e880714c11fc689d2d5f9a6aefd72f6` |
+| Image provenance | the tag is a locally-built / loaded image (RepoDigest equals config id); fresh container per pass, as `BENCHMARK.md` Amendment 45 requires |
+| Corpus | `benchmark/track_a/_pathtraver_only.csv` (268 cases) |
+| OFF | `benchmark/track_a/runs/20261225T233628Z-janissary-r1`, 82 findings |
+| ON | `benchmark/track_a/runs/20261225T235050Z-janissary-r2`, 82 findings |
+| Delta by BenchmarkTest case | 0 lost / 0 gained |
+| cache_poison findings in ON | 0 |
+
+Both passes find the identical 82 findings by case; the oracle emits no
+`cache_poison_desync_oracle` finding on the corpus, because the OWASP Benchmark
+routes carry no shared cache for an unkeyed input to poison, so the control pair
+never reaches a cache hit. F5 shows only that the oracle is additive and opt-in --
+off and on are equal by case.
+
+### Gates status
+
+All four oracle-registry §3 gates are met on the committed slice: the slice is
+committed, the recall floor (= 1) and false-candidate ceiling (= 0) were written
+before the run (`expectations.json`), the floor is met, and the ceiling is met;
+the F5 non-interference record is above. **This amendment does not flip the
+default.** M121 stays shipped-dormant -- `--cache-poison-oracle` default off,
+`docs/surfaces.yaml` `corpus_slice: tbd` / `recall_floor: null`. The default-on
+flip and the `surfaces.yaml` fill are a separate decision (the ADR-094 D5
+pattern), after this measurement is reviewed.
