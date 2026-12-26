@@ -300,3 +300,73 @@ default.** M121 stays shipped-dormant -- `--cache-poison-oracle` default off,
 `docs/surfaces.yaml` `corpus_slice: tbd` / `recall_floor: null`. The default-on
 flip and the `surfaces.yaml` fill are a separate decision (the ADR-094 D5
 pattern), after this measurement is reviewed.
+
+## Promotion Amendment 2 (2026-12-26) -- default-on
+
+This amendment is the deliberate default-on promotion (D5 step 6, the ADR-094
+pattern), made after a read-only review of the Measurement Amendment 1 evidence.
+It flips the CLI default and fills the register row; it changes no oracle code.
+
+**Scanner commit (measured) / shipping commit:** the oracle path
+(`src/janissary/detection/cache_poison_desync.py`, its scanner wiring, and the
+fixture) is **unchanged since the measured build** -- the only commit touching it
+since `2355efa` is that build's own squash-merge `8b8bb63` (#109). The promoted
+floor therefore resolves to the code that ships default-on; there is no
+measured-vs-shipping drift (the provenance discipline that governed M112 and
+M122).
+
+### The four gates (oracle registry §3), re-confirmed
+
+Measured on the purpose-built loopback fixture (`benchmark/real_apps/cache-poison`),
+because the OWASP Benchmark carries no shared cache for this class -- the same
+basis on which M122's floor was measured.
+
+1. **Slice committed** -- `benchmark/real_apps/cache-poison` (fixture +
+   `expectations.json` + probe), committed.
+2. **Floor written before the run** -- `expectations.json` `recall_floor: 1`,
+   `false_candidate_ceiling: 0`, authored before the gate run.
+3. **Floor met** -- recall 1 on the `poisonable` arm.
+4. **Ceiling met** -- 0 on every negative arm (`keyed`, `uncached`, `unstable`,
+   `cacheable-but-uncached`, `static`). Re-run `RESULT: PASS` at the shipping
+   HEAD.
+
+### Residuals accepted in the open
+
+The promotion is made with these bounds stated, not hidden. None is a measurement
+gap; each is a scope edge:
+
+- **Deferred half.** Default-on covers the **unkeyed-input poisoning** mechanism
+  only. The path-desync / cache-deception half stays deferred (Context, D1): the
+  flip must not be read as "cache poisoning fully covered." The register `gate`
+  wording keeps the slice boundary.
+- **Firing preconditions.** The oracle needs a candidate reflected input **and** a
+  demonstrated cache hit to fire; a poisonable entry with no observable
+  reflection, or no hit signal, is out of this slice.
+- **Calibration absent by design.** M112 soft-404 / SPA-shell calibration was
+  withdrawn in Measurement Amendment 1 as a dead step, and that is accepted here
+  on the firing-code basis: the two-condition differential (a demonstrated cache
+  **hit** via `cache_hit()`, plus the input proven **unkeyed** by request B being
+  served A's cached value) is what a shell check would contribute. A catch-all 2xx
+  shell either does not reflect the marker (the oracle stops) or reflects request
+  B's own value (no fire); only a genuinely cached-and-unkeyed entry fires.
+  Non-destructiveness (F6) holds against the real request log: every
+  marker-bearing probe rides the oracle-unique `jnr_cb` key and nothing on the
+  route's real key ever carries a marker.
+
+### The flip
+
+- `src/janissary/cli.py`: `--cache-poison-oracle` default `False -> True`
+  (`BooleanOptionalAction`; disable with `--no-cache-poison-oracle`).
+- `src/janissary/engine/scanner.py`: the `Scanner` constructor default stays
+  `False` for Python-API back-compat (the ADR-091 / ADR-094 D5 pattern); the CLI
+  layer owns the user-facing default.
+- `docs/surfaces.yaml` `cache-poison-desync`: `default: on`, `corpus_slice:
+  benchmark/real_apps/cache-poison`, `recall_floor: 1`, with a `provenance` line
+  pinning `8b8bb63` + Measurement Amendment 1 + this amendment and naming the
+  deferred-half boundary.
+- `tests/unit/test_cli_cache_poison_oracle.py`: falsifiers flipped to assert the
+  CLI default is on, the opt-out turns it off, the Scanner ctor default stays
+  off, and no sibling default moved.
+
+Off remains available via `--no-cache-poison-oracle`, byte-identical to the
+dormant behaviour.

@@ -2479,18 +2479,18 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--cache-poison-oracle",
         action=argparse.BooleanOptionalAction,
-        default=False,
+        default=True,
         help=(
-            "ADR-095 M121 (opt-in oracle): run the cache-poisoning "
-            "cache-key-inference differential against the target route (+3 "
-            "requests when the origin does not reflect the probe; +4 when it "
-            "reaches the read-back). Fetches the route plain (twice, for "
-            "baseline stability), then sends a control pair on one random "
-            "cache-busting key: an unkeyed X-Forwarded-Host marker that is "
-            "reflected and then served back from cache to a differing request "
-            "proves a poisonable entry. Non-destructive by construction -- every "
-            "probe rides an oracle-unique key no real client requests. Enable "
-            "with --cache-poison-oracle."
+            "ADR-095 M121 (default-on by ADR-095 Promotion Amendment 2; was "
+            "opt-in): run the cache-poisoning cache-key-inference differential "
+            "against the target route (+3 requests when the origin does not "
+            "reflect the probe; +4 when it reaches the read-back). Fetches the "
+            "route plain (twice, for baseline stability), then sends a control "
+            "pair on one random cache-busting key: an unkeyed X-Forwarded-Host "
+            "marker that is reflected and then served back from cache to a "
+            "differing request proves a poisonable entry. Non-destructive by "
+            "construction -- every probe rides an oracle-unique key no real "
+            "client requests. Disable with --no-cache-poison-oracle."
         ),
     )
     scan.add_argument(
