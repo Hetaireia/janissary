@@ -36,6 +36,7 @@ ORACLE_TYPES = (
     "ssti_computed_echo_oracle",
     "pathtraver_write_fsproof_oracle",
     "nextjs_middleware_subrequest_oracle",
+    "cache_poison_desync_oracle",
 )
 
 # (label, candidate overrides, expected status, expected reason) for every
