@@ -30,6 +30,7 @@ __all__ = [
     "add_attesting_flags",
     "mint_foreign_token",
     "resolve_attesting_config",
+    "resolve_oracle_activation",
 ]
 
 ENV_PASSWORD = "JANISSARY_ATTESTING_PASSWORD"
@@ -73,8 +74,8 @@ def add_attesting_flags(parser: argparse.ArgumentParser) -> None:
         metavar="URL",
         help=(
             "ADR-096 D7: peer instance to log in to and mint the foreign bearer on "
-            "(requires --jwt-cross-instance-oracle). Both --url and --attesting-url "
-            "must be operator-authorised targets."
+            "(implies the cross-instance oracle on the minted-token path). Both "
+            "--url and --attesting-url must be operator-authorised targets."
         ),
     )
     parser.add_argument("--attesting-username", default=None)
@@ -115,8 +116,8 @@ def resolve_attesting_config(args: argparse.Namespace) -> AttestingConfig | None
         ):
             raise ValueError("--attesting-* options require --attesting-url")
         return None
-    if not getattr(args, "jwt_cross_instance_oracle", False):
-        raise ValueError("--attesting-url requires --jwt-cross-instance-oracle")
+    # Approach A: --attesting-url implies activation; it no longer requires the
+    # explicit --jwt-cross-instance-oracle flag.
     password = password or os.environ.get(ENV_PASSWORD)
     if not username or not password:
         raise ValueError(
@@ -133,3 +134,20 @@ def resolve_attesting_config(args: argparse.Namespace) -> AttestingConfig | None
     return AttestingConfig(
         url=url, username=username, password=password, login_config=login_config
     )
+
+
+def resolve_oracle_activation(
+    args: argparse.Namespace, attesting_cfg: AttestingConfig | None
+) -> tuple[bool, bool]:
+    """ADR-096 Promotion (Approach A): return (oracle_active, own_token_opt_in).
+
+    --attesting-url (attesting_cfg present) implies activation on the minted-
+    token path. The explicit --jwt-cross-instance-oracle flag opts the own-token
+    (session-bearer) path in, and only when no attesting peer is configured --
+    when both are supplied the minted token wins and the own-token path does not
+    run.
+    """
+    flag = bool(getattr(args, "jwt_cross_instance_oracle", False))
+    oracle_active = flag or attesting_cfg is not None
+    own_token_opt_in = flag and attesting_cfg is None
+    return oracle_active, own_token_opt_in

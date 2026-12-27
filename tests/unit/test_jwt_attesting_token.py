@@ -135,11 +135,13 @@ def test_d7_same_origin_refused_before_any_login_request():
 
 # ---------------------------------------------------------------- D7-3
 def test_v1_own_token_still_fires_without_d7(candidates):
-    """ADR-096 D1's documented limit, unchanged: an instance handed its own
-    token satisfies the whole matrix. This is the false positive D7 removes."""
+    """ADR-096 D1's documented limit on the explicit own-token opt-in path: an
+    instance handed its own token satisfies the whole matrix. This is the false
+    positive the attesting (minted-token) path removes; it is why the own-token
+    path is an explicit opt-in, never a default (Approach A)."""
     with OwnTokenServer() as server:
         own = server.login_token
-        scanner = _d7_scanner(server.url)
+        scanner = _d7_scanner(server.url, jwt_cross_instance_own_token_opt_in=True)
         scanner.session.headers["Authorization"] = f"Bearer {own}"
         summary = _oracle(scanner)
         assert server.requests == 6
@@ -148,8 +150,9 @@ def test_v1_own_token_still_fires_without_d7(candidates):
 
 # ---------------------------------------------------------------- D7-4
 def test_d7_v1_path_uses_the_session_bearer_when_no_token_was_minted(candidates):
+    # Approach A: the session-bearer source is the explicit own-token opt-in path.
     with VulnerableServer() as server:
-        scanner = _d7_scanner(server.url)
+        scanner = _d7_scanner(server.url, jwt_cross_instance_own_token_opt_in=True)
         scanner.session.headers["Authorization"] = f"Bearer {jwt_util.foreign_token()}"
         summary = _oracle(scanner)
         assert server.requests == 6
@@ -179,5 +182,56 @@ def test_d7_non_jwt_minted_bearer_keeps_the_early_return(candidates):
         summary = _oracle(
             _d7_scanner(server.url, jwt_attesting_token="opaque-session-token")
         )
+        assert server.requests == 0
+    _assert_silent(summary, candidates)
+
+
+# -------------------------------------------- Approach A: scoped activation
+# ADR-096 Promotion (A): the own-token (session-bearer) path runs only under an
+# explicit opt-in. Attesting-implied activation with no minted token abstains;
+# it must never read the operator's session bearer.
+def test_scoped_no_token_no_optin_abstains(candidates):
+    with VulnerableServer() as server:
+        scanner = _d7_scanner(server.url)  # oracle active, opt_in defaults False
+        scanner.session.headers["Authorization"] = f"Bearer {jwt_util.foreign_token()}"
+        summary = _oracle(scanner)
+        assert server.requests == 0
+    _assert_silent(summary, candidates)
+
+
+def test_scoped_optin_uses_session_bearer_when_no_token(candidates):
+    with VulnerableServer() as server:
+        scanner = _d7_scanner(server.url, jwt_cross_instance_own_token_opt_in=True)
+        scanner.session.headers["Authorization"] = f"Bearer {jwt_util.foreign_token()}"
+        summary = _oracle(scanner)
+        assert server.requests == 6
+    assert [f.finding_type for f in summary.findings] == [FINDING]
+
+
+def test_scoped_minted_token_wins_over_optin(candidates):
+    with AttestingPeer() as peer, VulnerableServer() as target:
+        minted = mint_foreign_token(_cfg(peer.root), target.url)
+        scanner = _d7_scanner(
+            target.url,
+            jwt_attesting_token=minted.token,
+            jwt_cross_instance_own_token_opt_in=True,
+        )
+        # A different, non-JWT session bearer: if the own-token path were taken
+        # it would hit the non-JWT early return and send nothing.
+        scanner.session.headers["Authorization"] = "Bearer not-a-jwt-own-token"
+        summary = _oracle(scanner)
+        assert target.requests == 6
+    assert [f.finding_type for f in summary.findings] == [FINDING]
+
+
+def test_scoped_refused_beats_optin(candidates):
+    with VulnerableServer() as server:
+        scanner = _d7_scanner(
+            server.url,
+            jwt_attesting_refused=True,
+            jwt_cross_instance_own_token_opt_in=True,
+        )
+        scanner.session.headers["Authorization"] = f"Bearer {jwt_util.foreign_token()}"
+        summary = _oracle(scanner)
         assert server.requests == 0
     _assert_silent(summary, candidates)

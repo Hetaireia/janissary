@@ -25,6 +25,7 @@ from janissary.attesting import (
     add_attesting_flags,
     mint_foreign_token,
     resolve_attesting_config,
+    resolve_oracle_activation,
 )
 from janissary.auth import (
     AuthConfig,
@@ -471,6 +472,9 @@ def _build_scanner(
         except LoginError as exc:
             print(f"[!] attesting: {exc}", file=sys.stderr)
             raise SystemExit(64) from None
+    # ADR-096 Promotion (Approach A): --attesting-url implies activation on the
+    # minted-token path; the own-token path runs only under the explicit flag.
+    oracle_active, own_token_opt_in = resolve_oracle_activation(args, attesting_cfg)
     return Scanner(
         target=target,
         params=params,
@@ -496,10 +500,11 @@ def _build_scanner(
         soft_404_calibration=getattr(args, "soft_404_calibration", False),
         nextjs_rsc_oracle=getattr(args, "nextjs_rsc_oracle", False),
         cache_poison_oracle=getattr(args, "cache_poison_oracle", False),
-        jwt_cross_instance_oracle=getattr(args, "jwt_cross_instance_oracle", False),
+        jwt_cross_instance_oracle=oracle_active,
         jwt_probe_path=getattr(args, "jwt_probe_path", None),
         jwt_attesting_token=jwt_attesting_token,
         jwt_attesting_refused=jwt_attesting_refused,
+        jwt_cross_instance_own_token_opt_in=own_token_opt_in,
         auth_configured=not auth_cfg.is_empty,
         auth_sessions=auth_cfg.sessions,
         collaborator=collaborator,

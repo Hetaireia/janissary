@@ -1116,6 +1116,7 @@ class Scanner:
         jwt_probe_path: str | None = None,
         jwt_attesting_token: str | None = None,
         jwt_attesting_refused: bool = False,
+        jwt_cross_instance_own_token_opt_in: bool = False,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1300,6 +1301,10 @@ class Scanner:
         # foreignness cannot be established. The oracle is skipped and the
         # operator-supplied bearer is never used as a fallback.
         self.jwt_attesting_refused = jwt_attesting_refused
+        # ADR-096 Promotion (Approach A): the own-token (session-bearer) path
+        # runs only under this explicit opt-in. Attesting-implied activation
+        # (a minted token, or none) never reads the operator's session bearer.
+        self.jwt_cross_instance_own_token_opt_in = jwt_cross_instance_own_token_opt_in
         # ADR-073 decision 3: a shadow annotation sink so a payload bound to
         # a later path placeholder never disappears silently. Callers may
         # assign a callable taking (name, payload) as a single 2-tuple.
@@ -2078,8 +2083,13 @@ class Scanner:
         if self.jwt_attesting_token is not None:
             # D7: the minted bearer replaces the token source, only that.
             authorization = f"Bearer {self.jwt_attesting_token}"
-        else:
+        elif self.jwt_cross_instance_own_token_opt_in:
+            # Approach A: own-token path runs only under the explicit opt-in.
             authorization = self.session.headers.get("Authorization") or ""
+        else:
+            # Attesting-implied activation with no minted token: abstain.
+            # Never read the operator's session bearer under a default-on policy.
+            return
         scheme, _, token = authorization.partition(" ")
         if scheme.lower() != "bearer":
             return
