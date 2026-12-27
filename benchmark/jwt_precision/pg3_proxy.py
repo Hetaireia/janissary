@@ -120,6 +120,7 @@ class RecordingProxy:
             conn.close()
             handler.send_response(502)
             handler.send_header("Content-Length", "0")
+            handler.send_header("Connection", "close")
             handler.end_headers()
             return
         finally:
@@ -142,6 +143,13 @@ class RecordingProxy:
                 continue
             handler.send_header(key, value)
         handler.send_header("Content-Length", str(len(resp_body)))
+        # Close the client connection after each response. A persistent client
+        # (the oracle's requests.Session) reusing this socket is what triggers
+        # the BaseHTTPRequestHandler keep-alive reset race that intermittently
+        # truncates the oracle's probe matrix; a fresh connection per probe
+        # removes it. send_header("Connection","close") also sets the handler's
+        # close_connection flag, so the server stops serving this socket.
+        handler.send_header("Connection", "close")
         handler.end_headers()
         if handler.command != "HEAD":
             handler.wfile.write(resp_body)

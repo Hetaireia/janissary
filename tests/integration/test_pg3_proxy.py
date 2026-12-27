@@ -273,3 +273,50 @@ def test_proxy_generated_response_not_counted():
         _send(proxy.url, "GET", "/x", headers={"Authorization": f"Bearer {base}"})
     assert proxy.records == []  # nothing recorded
     assert proxy.oracle_replay_requests == 0
+
+
+# --- client-connection lifecycle (reliability) ----------------------------
+
+
+def test_client_connection_closed_after_each_response():
+    """The proxy must not keep the client connection alive across requests.
+
+    A persistent client that reuses the socket (the oracle's ``requests.Session``)
+    is what triggers the keep-alive reset race: ``BaseHTTPRequestHandler`` with
+    ``protocol_version = "HTTP/1.1"`` occasionally resets a kept-alive connection
+    between requests, so the client's next probe fails with ``ConnectionError``
+    and the oracle's remaining matrix is never sent. The proxy therefore closes
+    each client connection after its response (``Connection: close``), forcing
+    every oracle probe onto a fresh connection. This pins the handler-lifecycle
+    mechanism deterministically, not just the probabilistic regression.
+    """
+    base = jwt_util.foreign_token()
+    with _Echo() as up, pg3_proxy.RecordingProxy(up.base, _matcher(base)) as proxy:
+        host, _, port = proxy.url.split("://", 1)[1].partition(":")
+        sock = socket.create_connection((host, int(port)), timeout=5)
+        try:
+            sock.sendall(
+                f"GET /x HTTP/1.1\r\nHost: {host}:{port}\r\n"
+                f"Authorization: Bearer {base}\r\n\r\n".encode()
+            )
+            sock.settimeout(3)
+            raw = b""
+            while b"\r\n\r\n" not in raw:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                raw += chunk
+            head = raw.split(b"\r\n\r\n", 1)[0].decode("latin-1").lower()
+            assert "connection: close" in head  # server advertises close
+
+            # And it actually closes: draining to EOF must terminate, not block
+            # on a kept-alive socket awaiting a second request.
+            try:
+                while sock.recv(4096):
+                    pass
+            except TimeoutError as exc:
+                msg = "proxy kept the client connection alive (no close)"
+                raise AssertionError(msg) from exc
+        finally:
+            sock.close()
+    assert proxy.oracle_replay_requests == 1  # the request still completed upstream
