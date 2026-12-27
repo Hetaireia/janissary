@@ -357,6 +357,63 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - live/Docke
     return 0 if result.passed else 1
 
 
+# --------------------------------------------------------------------------
+# Two-pass stability driver (Task 9).
+# --------------------------------------------------------------------------
+
+STABLE_PASS = 0
+STABLE_FAIL_BINDING = 1
+STABLE_ENV_UNSTABLE = 2
+
+
+class RunInterruptedError(Exception):
+    """A pass that did not COMPLETE (infrastructure interruption). Discardable
+    but bounded and recorded -- never a pass, never silently retried forever."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def run_stable(
+    *,
+    n_consecutive: int = 2,
+    max_interruptions: int = 3,
+    run_pass: Callable[[int], Any],
+    fresh_container: Callable[[], Any] | None = None,
+    interruptions_log: list[dict] | None = None,
+) -> int:
+    """Require ``n_consecutive`` COMPLETED passes that all PASS, fresh container
+    each. A completed FAIL binds immediately (no retry). A ``RunInterruptedError`` is
+    discarded and recorded; once interruptions reach ``max_interruptions`` the
+    driver stops with ``STABLE_ENV_UNSTABLE`` -- never a silent PASS, never an
+    unbounded loop.
+    """
+    log = interruptions_log if interruptions_log is not None else []
+    consecutive = 0
+    interruptions = 0
+    attempt = 0
+
+    while consecutive < n_consecutive:
+        attempt += 1
+        if fresh_container is not None:
+            fresh_container()
+        try:
+            result = run_pass(attempt)
+        except RunInterruptedError as exc:
+            interruptions += 1
+            log.append({"pass_attempt": attempt, "reason": exc.reason})
+            if interruptions >= max_interruptions:
+                return STABLE_ENV_UNSTABLE
+            continue
+
+        if not result.passed:
+            return STABLE_FAIL_BINDING  # completed FAIL: binding, never retried
+        consecutive += 1
+
+    return STABLE_PASS
+
+
 def _docker_running_crapi() -> dict | None:  # pragma: no cover - live/Docker
     """Best-effort: map each crAPI Compose service to its container's image
     identity via `docker inspect`. Returns None if Docker is unreachable."""
