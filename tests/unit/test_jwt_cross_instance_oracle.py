@@ -160,6 +160,9 @@ def _run(
     if authorization is None:
         authorization = f"Bearer {jwt_util.foreign_token()}"
     scanner_kwargs.setdefault("jwt_cross_instance_oracle", True)
+    # ADR-096 Promotion (Approach A): these exercise the matrix via the session
+    # bearer, i.e. the explicit --jwt-cross-instance-oracle opt-in path.
+    scanner_kwargs.setdefault("jwt_cross_instance_own_token_opt_in", True)
     scanner = Scanner(target=url, params=["x"], **scanner_kwargs)
     if authorization:
         scanner.session.headers["Authorization"] = authorization
@@ -217,7 +220,10 @@ def test_f1_finding_states_the_scope_bound_and_omits_the_token(candidates):
 def test_scan_runs_the_oracle_when_enabled():
     with VulnerableServer() as server:
         scanner = Scanner(
-            target=server.url, params=["x"], jwt_cross_instance_oracle=True
+            target=server.url,
+            params=["x"],
+            jwt_cross_instance_oracle=True,
+            jwt_cross_instance_own_token_opt_in=True,
         )
         scanner.session.headers["Authorization"] = f"Bearer {jwt_util.foreign_token()}"
         summary = scanner.scan(quiet=True)
