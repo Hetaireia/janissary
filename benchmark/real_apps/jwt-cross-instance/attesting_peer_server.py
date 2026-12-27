@@ -12,7 +12,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from jwt_util import INSTANCE_A_KEY, LoopbackJwtServer, foreign_token, verify
+from jwt_util import (
+    INSTANCE_A_KEY,
+    LoopbackJwtServer,
+    expired_foreign_token,
+    foreign_token,
+    verify,
+)
 
 PEER_USERNAME = "operator"
 PEER_PASSWORD = "s3cret"
@@ -25,3 +31,25 @@ class AttestingPeer(LoopbackJwtServer):
 
     def trusts(self, token: str) -> bool:
         return verify(token, INSTANCE_A_KEY) is not None
+
+
+class InvalidTokenPeer(AttestingPeer):
+    """ADR-096 blocker 2: a peer whose POST /login returns a non-JWT bearer.
+
+    The mint path rejects it (LoginTokenNotJWTError) before any replay.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.login_token = "not-a-jwt"
+
+
+class ExpiredTokenPeer(AttestingPeer):
+    """ADR-096 blocker 2: a peer that mints a well-formed but expired foreign token.
+
+    The mint succeeds (nothing checks `exp`); the token is replayed and declined.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.login_token = expired_foreign_token()
