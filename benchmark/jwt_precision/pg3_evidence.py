@@ -539,3 +539,59 @@ def measure_track_c(arm: dict, apps: dict, peer: Any) -> ArmResult:
             "replayed": oracle_replay_requests > 0,
         },
     )
+
+
+# --------------------------------------------------------------------------
+# Scoped-activation arm (Task 7, D4): proven through the REAL CLI entry point.
+# --------------------------------------------------------------------------
+
+
+def measure_activation(arm: dict, server: Any, operator_token: str) -> ArmResult:
+    """D4: an ordinary ``--bearer`` scan through ``cli.main`` must NOT activate
+    the oracle or replay the operator bearer as a cross-instance probe, while
+    ordinary authenticated scanning is present and permitted.
+
+    Evidence is the real product path (``cli.main`` + command dispatch). The
+    operator bearer's own tamper/alg variants would be classified ``variant`` if
+    the oracle had run; their absence proves no replay. Ordinary operator-bearer
+    requests classify ``session`` (not a replay) and are permitted.
+    """
+    import contextlib
+    from collections import Counter
+
+    from janissary import cli
+
+    argv = [
+        "scan",
+        "--url",
+        server.url,
+        "--bearer",
+        operator_token,
+        "--no-waf",
+    ]
+    with capture_oracle_input() as cap, contextlib.suppress(SystemExit):
+        cli.main(argv)
+
+    matcher = ReplayMatcher(base_token=operator_token, own_bearer=operator_token)
+    counts = Counter(matcher.classify(auth) for _, auth in server.seen)
+    oracle_replay_requests = counts["minted"] + counts["variant"]
+
+    # Supplementary only (NOT the D4 evidence): the resolver's own verdict.
+    from janissary.attesting import resolve_oracle_activation
+
+    resolved = list(
+        resolve_oracle_activation(cli.build_parser().parse_args(argv), None)
+    )
+
+    return ArmResult(
+        id=arm["id"],
+        candidates=0,
+        verified=0,
+        oracle_replay_requests=oracle_replay_requests,
+        target_requests=len(server.seen),
+        extra={
+            "resolve_oracle_activation": resolved,
+            "oracle_ran": cap.token is not None,
+            "operator_bearer_replayed": counts["variant"] > 0,
+        },
+    )
