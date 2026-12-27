@@ -1,0 +1,36 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\M5 E60\janissary-project\janissary
+configfile: pyproject.toml
+plugins: platformdirs-4.14.0, cov-7.1.0
+collected 9 items
+
+tests\unit\test_jwt_attesting_token.py FFF...F..                         [100%]
+
+================================== FAILURES ===================================
+____________ test_d7_vulnerable_instance_fires_on_the_minted_token ____________
+tests\unit\test_jwt_attesting_token.py:101: in test_d7_vulnerable_instance_fires_on_the_minted_token
+    assert target.requests == 6
+E   assert 0 == 6
+E    +  where 0 = <vulnerable_server.VulnerableServer object at 0x00000181BBC678C0>.requests
+___________ test_d7_minted_token_appears_in_no_candidate_text_field ___________
+tests\unit\test_jwt_attesting_token.py:110: in test_d7_minted_token_appears_in_no_candidate_text_field
+    (candidate,) = candidates
+    ^^^^^^^^^^^^
+E   ValueError: not enough values to unpack (expected 1, got 0)
+_______________________ test_d7_own_token_arm_is_silent _______________________
+tests\unit\test_jwt_attesting_token.py:124: in test_d7_own_token_arm_is_silent
+    assert server.requests == 0
+E   assert 6 == 0
+E    +  where 6 = <own_token_server.OwnTokenServer object at 0x00000181BBD51E80>.requests
+__________ test_d7_refused_sends_nothing_even_with_a_session_bearer ___________
+tests\unit\test_jwt_attesting_token.py:164: in test_d7_refused_sends_nothing_even_with_a_session_bearer
+    assert server.requests == 0
+E   assert 6 == 0
+E    +  where 6 = <vulnerable_server.VulnerableServer object at 0x00000181BBD902B0>.requests
+=========================== short test summary info ===========================
+FAILED tests/unit/test_jwt_attesting_token.py::test_d7_vulnerable_instance_fires_on_the_minted_token
+FAILED tests/unit/test_jwt_attesting_token.py::test_d7_minted_token_appears_in_no_candidate_text_field
+FAILED tests/unit/test_jwt_attesting_token.py::test_d7_own_token_arm_is_silent
+FAILED tests/unit/test_jwt_attesting_token.py::test_d7_refused_sends_nothing_even_with_a_session_bearer
+========================= 4 failed, 5 passed in 6.10s =========================

@@ -94,11 +94,17 @@ class LoopbackJwtServer:
     ``requests`` counts what it was sent and ``seen`` records each request as
     ``(method, Authorization header or None)``. A trusted token gets the
     protected page on GET/HEAD; other methods are recorded and answered 405.
+
+    A subclass that sets ``login_token`` answers ``POST /login`` with
+    ``{"access_token": ...}`` and records the raw body in ``logins``
+    (ADR-096 Amendment 1 / D7: the peer that mints the foreign token).
     """
 
     def __init__(self) -> None:
         self.requests = 0
         self.seen: list[tuple[str, str | None]] = []
+        self.logins: list[str] = []
+        self.login_token: str | None = None
         lock = threading.Lock()
         outer = self
 
@@ -108,7 +114,15 @@ class LoopbackJwtServer:
                 with lock:
                     outer.requests += 1
                     outer.seen.append((self.command, authorization))
-                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                if self.command == "POST" and self.path == "/login":
+                    outer.logins.append(raw.decode("utf-8", "replace"))
+                    if outer.login_token is None:
+                        self._send(405, "text/plain", b"")
+                    else:
+                        payload = json.dumps({"access_token": outer.login_token})
+                        self._send(200, "application/json", payload.encode("utf-8"))
+                    return
                 scheme, _, token = (authorization or "").partition(" ")
                 if self.command not in ("GET", "HEAD"):
                     status, body = 405, b""
@@ -116,8 +130,11 @@ class LoopbackJwtServer:
                     status, body = 200, GRANTED
                 else:
                     status, body = 401, DENIED
+                self._send(status, "text/html;charset=utf-8", body)
+
+            def _send(self, status: int, content_type: str, body: bytes) -> None:
                 self.send_response(status)
-                self.send_header("Content-Type", "text/html;charset=utf-8")
+                self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 if self.command != "HEAD":
@@ -130,7 +147,8 @@ class LoopbackJwtServer:
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{self._server.server_address[1]}/account"
+        self.root = f"http://127.0.0.1:{self._server.server_address[1]}"
+        self.url = f"{self.root}/account"
 
     def trusts(self, token: str) -> bool:
         raise NotImplementedError
