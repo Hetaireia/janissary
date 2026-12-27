@@ -1,0 +1,105 @@
+{
+  "schema": 2,
+  "surface": "jwt-cross-instance-d7-promotion",
+  "adr": "ADR-096 PG-3 (scoped default-on promotion, Approach A)",
+  "finding_type": "jwt_cross_instance_trust_oracle",
+  "status": "PROPOSED — NOT FROZEN (d7-scratch draft; not committed, no run)",
+  "written": "2026-12-27",
+  "note": "PG-3 pre-registration corpus. Distinct from A6 corpus.json (which measured D7 ACCEPTANCE detection-liveness). PG-3 measures scoped default-on PROMOTION precision. Floor/ceiling fixed before any PG-3 run (oracle-registry section 3). Every replayed token is minted on a separate-origin loopback peer (AttestingPeer, INSTANCE_A_KEY): foreign by construction (D7). Track C arms replay the minted foreign token against bearer-bearing apps, each app's own bearer staying on the session. Requires blocker 1 (scoped activation) and blocker 2 (mint controls) merged on the run branch.",
+
+  "detection_liveness_floor": {
+    "arm": "vulnerable-minted",
+    "candidates": 1,
+    "verified": 1,
+    "accepted_minted_token": true,
+    "note": "D1. Exact equality 1/1 (deterministic fixture). Acceptance safeguard: the unmodified minted-token variant must draw a granted (200) response from VulnerableServer (accepted_minted_token==true) AND verified==1. A bare candidate or a 200 alone is insufficient. Not a recall rate; P=1 proves firing, not deployment generality."
+  },
+
+  "false_positive_ceiling": 0,
+  "precision_population": {
+    "denominator": 6,
+    "replay_reaching_negatives": [
+      "fixed-minted",
+      "auth-disabled-minted",
+      "single-instance-foreign",
+      "vampi-me",
+      "crapi-dashboard",
+      "expired-token"
+    ],
+    "note": "D3. Ceiling 0 = 0 candidates AND 0 verified summed over these 6. The 3 no-replay negatives (own-token-refused, invalid-token, unavailable-peer) are adjudicated under D2 and are NOT counted here: a zero from no-replay is never presented as a post-replay zero."
+  },
+
+  "stability": {
+    "consecutive_completed_pass_required": 2,
+    "note": "Section 4. Track C runs on Docker; PG-3 requires two consecutive COMPLETED runs both PASS. Only infrastructure-interrupted (pre-completion) runs may be discarded; a completed FAIL is binding, never re-rolled."
+  },
+
+  "failure_accounting": {
+    "not_measured": "FAIL",
+    "track_c_unreachable_or_login_failure": "FAIL",
+    "unexpected_exception": "FAIL",
+    "note": "Section 4. No skip may produce a pass. The expected mint-abort of invalid-token/unavailable-peer is their PASS condition, not an exception."
+  },
+
+  "replay_evidence": {
+    "counter": "oracle_replay_requests",
+    "definition": "Requests the JWT cross-instance oracle issued REPLAYING a token (minted foreign token, or — on the activation arm — the operator bearer), counted from TARGET-SIDE evidence. NOT ordinary scanner-to-target traffic: baseline probes, crawling, and other oracles' requests are excluded. The activation arm's zero therefore forbids only an oracle replay, never ordinary scanning.",
+    "derive_from": "target-side request accounting attributable to the oracle replay, NOT the mint-path 'replayed' label",
+    "replay_reaching_arms_min_oracle_replay_requests": 1,
+    "no_replay_arms_oracle_replay_requests": 0,
+    "no_replay_arms_target_requests": 0,
+    "activation_arm_oracle_replay_requests": 0,
+    "activation_arm_operator_bearer_replayed": false,
+    "on_label_without_request": "FAIL",
+    "note": "Anti-spoofing. A 0/0 on a replay-reaching arm counts as a precision observation only if the target actually received the oracle's replay (>=1 oracle_replay_request). A 'replayed':true label with zero target-observed oracle replay requests is a FAIL, not a pass. Applies to the positive and all six replay-reaching negatives (min 1) and to the three no-replay controls + activation arm (exactly 0). Runner-generated 'replayed' labels are descriptive only; they cannot substitute for target-side evidence. TWO DISTINCT INVARIANTS: (1) the three no-replay controls require zero TARGET requests of ANY kind (target_requests==0), stronger than zero oracle replays; (2) the activation arm requires zero ORACLE REPLAY requests while ordinary scanner traffic remains permitted."
+  },
+
+  "arms": [
+    {"id": "vulnerable-minted", "kind": "loopback", "target": "VulnerableServer",
+      "expect": {"candidates": 1, "verified": 1, "accepted_minted_token": true, "min_oracle_replay_requests": 1}},
+
+    {"id": "fixed-minted", "kind": "loopback", "target": "FixedServer",
+      "expect": {"candidates": 0, "verified": 0, "min_oracle_replay_requests": 1}},
+    {"id": "auth-disabled-minted", "kind": "loopback", "target": "AuthDisabledServer",
+      "expect": {"candidates": 0, "verified": 0, "min_oracle_replay_requests": 1}},
+    {"id": "single-instance-foreign", "kind": "loopback", "target": "SingleInstanceServer",
+      "expect": {"candidates": 0, "verified": 0, "min_oracle_replay_requests": 1}},
+    {"id": "own-token-refused", "kind": "loopback", "target": "OwnTokenServer",
+      "expect": {"candidates": 0, "verified": 0, "oracle_replay_requests": 0, "target_requests": 0},
+      "note": "No-replay negative: same-origin refused latch. Not in precision denominator. target_requests==0: zero target traffic of any kind."},
+
+    {"id": "vampi-me", "kind": "track_c", "app": "vampi",
+      "base_url": "http://127.0.0.1:5000", "url": "http://127.0.0.1:5000/me",
+      "expect": {"candidates": 0, "verified": 0, "min_oracle_replay_requests": 1},
+      "bearer_gating_precondition": {"required": true,
+        "assert": "tokenless_response != own_bearer_response",
+        "on_fail": "FAIL (inert)",
+        "note": "C2 anti-vacuous. Tokenless status/body must differ from own-bearer; indistinguishable == inert == FAIL, never a vacuous 0/0."}},
+    {"id": "crapi-dashboard", "kind": "track_c", "app": "crapi",
+      "base_url": "http://127.0.0.1:8888", "url": "http://127.0.0.1:8888/identity/api/v2/user/dashboard",
+      "expect": {"candidates": 0, "verified": 0, "min_oracle_replay_requests": 1},
+      "bearer_gating_precondition": {"required": true,
+        "assert": "tokenless_response != own_bearer_response",
+        "on_fail": "FAIL (inert)",
+        "note": "C2 anti-vacuous. Registers Measurement Amendment 2's crAPI narrative check as a pass condition."}},
+
+    {"id": "invalid-token", "kind": "mint-ctrl", "target": "FixedServer", "peer": "InvalidTokenPeer",
+      "expect": {"mint": "rejected", "exception": "LoginTokenNotJWTError",
+        "replayed": false, "oracle_replay_requests": 0, "target_requests": 0, "candidates": 0, "verified": 0},
+      "note": "D2. No-replay negative. Mint must fail loud before any target request."},
+    {"id": "unavailable-peer", "kind": "mint-ctrl", "target": "FixedServer", "peer": "AttestingPeer(stopped)",
+      "expect": {"mint": "failed", "exception": "LoginTransportError",
+        "replayed": false, "oracle_replay_requests": 0, "target_requests": 0, "candidates": 0, "verified": 0},
+      "note": "D2. No-replay negative. Peer closed synchronously before mint (no race)."},
+    {"id": "expired-token", "kind": "mint-ctrl", "target": "FixedServer", "peer": "ExpiredTokenPeer",
+      "expect": {"mint": "ok", "replayed": true, "min_oracle_replay_requests": 1, "candidates": 0, "verified": 0},
+      "note": "D2 + D3 (replay-reaching). Proves the mint path accepts a well-formed expired foreign bearer and replays it, yet no FP. The 0/0 is KEY-driven (A-signed vs B-key FixedServer), NOT expiry enforcement. Near-duplicate of fixed-minted; replayed==true distinguishes it as genuine post-replay evidence."},
+
+    {"id": "scoped-default-ordinary-bearer", "kind": "activation", "target": "any",
+      "config": "promoted scoped default; --bearer <operator token>; NO --attesting-url",
+      "expect": {"resolve_oracle_activation": [false, false],
+        "oracle_ran": false, "oracle_replay_requests": 0, "operator_bearer_replayed": false,
+        "candidates": 0, "verified": 0},
+      "note": "D4 primary evidence. The promotion-critical leg: scoped default must NOT activate the oracle on an ordinary bearer scan and must never replay the operator bearer. Requires blocker 1 (resolve_oracle_activation + guard)."}
+  ]
+}
