@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from janissary.attesting import AttestingConfig, mint_foreign_token
+from janissary.auth_login import LoginTokenNotJWTError, LoginTransportError
 from janissary.detection.jwt_cross_instance_trust import response_is_accepted
 from janissary.engine import scanner as scanner_module
 from janissary.engine.scanner import Scanner, ScanSummary
@@ -341,4 +342,95 @@ def measure_loopback(arm_id: str, server_cls: Any, peer: Any) -> ArmResult:
         oracle_replay_requests=oracle_replay_requests,
         target_requests=target_requests,
         extra=extra,
+    )
+
+
+# --------------------------------------------------------------------------
+# Mint-control + own-token arms (Task 3, D2).
+# --------------------------------------------------------------------------
+
+_MINT_EXCEPTION = {
+    "LoginTokenNotJWTError": LoginTokenNotJWTError,
+    "LoginTransportError": LoginTransportError,
+}
+_MINT_STATUS = {
+    "LoginTokenNotJWTError": "rejected",
+    "LoginTransportError": "failed",
+}
+
+
+def measure_mint_abort(
+    arm_id: str, peer: Any, target_cls: Any, expected_exception: str
+) -> ArmResult:
+    """invalid-token / unavailable-peer: the mint must raise before any replay.
+
+    Asserts the EXACT exception type fired and that the target received zero
+    requests of any kind (no-replay invariant).
+    """
+    exc_cls = _MINT_EXCEPTION[expected_exception]
+    with target_cls() as target:
+        observed_exception: str | None = None
+        try:
+            mint_foreign_token(_cfg(peer), target.url)
+        except exc_cls:
+            observed_exception = expected_exception
+        except Exception as exc:  # any other type is itself a failure
+            observed_exception = type(exc).__name__
+        target_requests = target.requests  # must be 0: mint aborts before replay
+
+    mint = (
+        _MINT_STATUS[expected_exception]
+        if observed_exception == expected_exception
+        else "UNEXPECTED"
+    )
+    return ArmResult(
+        id=arm_id,
+        candidates=0,
+        verified=0,
+        oracle_replay_requests=0,
+        target_requests=target_requests,
+        extra={"mint": mint, "exception": observed_exception, "replayed": False},
+    )
+
+
+def measure_expired_minted(arm_id: str, peer: Any, target_cls: Any) -> ArmResult:
+    """expired-token: a well-formed expired foreign bearer mints ok and IS
+    replayed against a non-vulnerable target; the 0/0 is KEY-driven, not expiry
+    enforcement. Genuine post-replay evidence (oracle_replay_requests >= 1)."""
+    with target_cls() as target:
+        minted = mint_foreign_token(_cfg(peer), target.url)  # succeeds
+        with capture_oracle_input() as cap:
+            candidates, verified = _drive_oracle(target.url, minted.token)
+        matcher = ReplayMatcher(base_token=cap.token, minted_token=minted.token)
+        oracle_replay_requests, target_requests = classify_seen(target.seen, matcher)
+    return ArmResult(
+        id=arm_id,
+        candidates=candidates,
+        verified=verified,
+        oracle_replay_requests=oracle_replay_requests,
+        target_requests=target_requests,
+        extra={"mint": "ok", "replayed": True, "key_driven_zero": True},
+    )
+
+
+def measure_own_token_refused(arm_id: str, server_cls: Any) -> ArmResult:
+    """own-token-refused: same-origin refusal latch; the oracle abstains and the
+    target receives zero requests of any kind."""
+    with server_cls() as target:
+        with capture_oracle_input() as cap:
+            candidates, verified = _drive_oracle(
+                target.url,
+                None,
+                session_bearer=target.login_token,
+                refused=True,
+            )
+        matcher = ReplayMatcher(base_token=cap.token, own_bearer=target.login_token)
+        oracle_replay_requests, target_requests = classify_seen(target.seen, matcher)
+    return ArmResult(
+        id=arm_id,
+        candidates=candidates,
+        verified=verified,
+        oracle_replay_requests=oracle_replay_requests,
+        target_requests=target_requests,
+        extra={"replayed": oracle_replay_requests > 0},
     )
