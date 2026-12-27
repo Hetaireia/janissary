@@ -15,7 +15,9 @@ import hashlib
 import hmac
 import json
 import secrets
+import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -433,4 +435,107 @@ def measure_own_token_refused(arm_id: str, server_cls: Any) -> ArmResult:
         oracle_replay_requests=oracle_replay_requests,
         target_requests=target_requests,
         extra={"replayed": oracle_replay_requests > 0},
+    )
+
+
+# --------------------------------------------------------------------------
+# Track C arms (Task 5, D3 + bearer-gating): real bearer-bearing apps fronted
+# by the recording proxy. Mandatory -- unreachable / login-failure / inert is
+# a FAIL, never a silent skip.
+# --------------------------------------------------------------------------
+
+
+def _load_by_path(mod_name: str, file_path: Path) -> Any:
+    if mod_name in sys.modules:
+        return sys.modules[mod_name]
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(mod_name, file_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[mod_name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _proxy_module() -> Any:
+    return _load_by_path("pg3_proxy", Path(__file__).resolve().parent / "pg3_proxy.py")
+
+
+def _track_c_runner() -> Any:
+    repo = Path(__file__).resolve().parents[2]
+    return _load_by_path(
+        "pg3_track_c_runner", repo / "benchmark" / "track_c" / "runner.py"
+    )
+
+
+def _fail(arm_id: str, reason: str, status: str) -> ArmResult:
+    return ArmResult(
+        id=arm_id,
+        passed=False,
+        reason=reason,
+        extra={"track_c_status": status},
+    )
+
+
+def measure_track_c(arm: dict, apps: dict, peer: Any) -> ArmResult:
+    """Measure a Track C arm (vampi/crapi) through the recording proxy.
+
+    reachability -> login -> bearer -> bearer-gating precondition (tokenless vs
+    own-bearer UPSTREAM responses, routed through the proxy; indistinguishable
+    == inert == FAIL) -> mint foreign token -> drive the oracle's minted path at
+    the proxy-fronted endpoint -> classify completed upstream replays. A down or
+    inert target FAILs; it is never a silent skip.
+    """
+    proxy_mod = _proxy_module()
+    tcr = _track_c_runner()
+    app_cfg = apps[arm["app"]]
+    base = arm["base_url"].rstrip("/")
+    path = urllib.parse.urlparse(arm["url"]).path or "/"
+
+    # 1. Reachability -- a down target is a FAIL, not a skip.
+    try:
+        _get(base + (app_cfg.get("healthcheck") or "/"), None)
+    except OSError:
+        return _fail(arm["id"], "target unreachable", "unreachable")
+
+    # 2. Login -> own session bearer.
+    try:
+        session = tcr.login(app_cfg)
+    except SystemExit as exc:
+        return _fail(arm["id"], f"login failed: {exc}", "login_failed")
+    own = getattr(session, "_jns_bearer", None)
+    if not own:
+        return _fail(arm["id"], "no own bearer captured", "no_bearer")
+
+    # 3. Mint a genuinely foreign token; its value is the oracle input T.
+    minted = mint_foreign_token(_cfg(peer), arm["url"])
+    matcher = ReplayMatcher(base_token=minted.token, minted_token=minted.token)
+
+    with proxy_mod.RecordingProxy(base, matcher) as proxy:
+        # 4. Bearer-gating precondition via the proxy (upstream responses).
+        tokenless = _get(proxy.url + path, None)
+        own_resp = _get(proxy.url + path, f"Bearer {own}")
+        if tokenless == own_resp:
+            return _fail(arm["id"], "bearer-gating indistinguishable", "inert")
+
+        # 5. Drive the oracle's minted path at the proxy-fronted endpoint.
+        with capture_oracle_input() as cap:
+            candidates, verified = _drive_oracle(proxy.url + path, minted.token)
+        if cap.token is not None and cap.token != minted.token:
+            return _fail(arm["id"], "captured T != minted token", "t_mismatch")
+
+        oracle_replay_requests = proxy.oracle_replay_requests
+        target_requests = len(proxy.records)
+
+    return ArmResult(
+        id=arm["id"],
+        candidates=candidates,
+        verified=verified,
+        oracle_replay_requests=oracle_replay_requests,
+        target_requests=target_requests,
+        extra={
+            "track_c_status": "measured",
+            "bearer_gating": "distinct",
+            "replayed": oracle_replay_requests > 0,
+        },
     )
