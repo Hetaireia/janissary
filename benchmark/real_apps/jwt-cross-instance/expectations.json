@@ -14,5 +14,11 @@
     {"id": "fixed", "target": "fixed_server", "candidates": 0, "verified": 0, "requests": 5},
     {"id": "auth-disabled", "target": "auth_disabled_server", "candidates": 0, "verified": 0, "requests": 5},
     {"id": "single-instance", "target": "single_instance_server", "candidates": 0, "verified": 0, "requests": 5}
+  ],
+  "negative_controls_note": "ADR-096 blocker 2. These exercise the D7 MINT path (login -> token -> minted-token oracle), NOT the own-token session path the `arms` above use. `mint` is 'rejected' (peer returned a non-JWT), 'failed' (peer unreachable) or 'ok' (minted). `replayed` and `target_requests` keep a zero from no-replay distinct from a zero after an actual replay. Not the PG-3 promotion floor (blocker 3); this is the controls' own measured contract.",
+  "negative_controls": [
+    {"id": "invalid-token", "peer": "InvalidTokenPeer", "target": "fixed_server", "mint": "rejected", "replayed": false, "candidates": 0, "verified": 0, "target_requests": 0},
+    {"id": "unavailable-peer", "peer": "stopped-AttestingPeer", "target": "fixed_server", "mint": "failed", "replayed": false, "candidates": 0, "verified": 0, "target_requests": 0},
+    {"id": "expired-token", "peer": "ExpiredTokenPeer", "target": "fixed_server", "mint": "ok", "replayed": true, "candidates": 0, "verified": 0, "target_requests": 5}
   ]
 }

@@ -69,6 +69,21 @@ def foreign_token() -> str:
     return mint(FOREIGN_CLAIMS, INSTANCE_A_KEY)
 
 
+#: A fixed past expiry (2001-09-09T01:46:40Z) so the token is deterministically
+#: expired. ADR-096 blocker 2: this is used only as fixture data; nothing in the
+#: fixture or the oracle checks `exp` -- the negative control measures that an
+#: expired-but-otherwise-valid minted bearer still yields no finding.
+_EXPIRED_AT = 1_000_000_000
+
+
+def expired_foreign_token() -> str:
+    """A foreign token identical to ``foreign_token()`` but carrying a past ``exp``.
+
+    Expiry is the only thing distinguishing it from the valid minted bearer.
+    """
+    return mint({**FOREIGN_CLAIMS, "exp": _EXPIRED_AT}, INSTANCE_A_KEY)
+
+
 def verify(token: str, key: bytes) -> dict | None:
     """Return the claims of a validly HS256-signed ``token``, else ``None``."""
     segments = token.split(".")
