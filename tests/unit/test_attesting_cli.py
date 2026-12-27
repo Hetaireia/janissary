@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from janissary.attesting import ENV_PASSWORD, resolve_attesting_config
 
+from janissary.attesting import ENV_PASSWORD, resolve_attesting_config
 from janissary.cli import build_parser
 
 
