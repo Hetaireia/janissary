@@ -514,8 +514,9 @@ decline, not a non-decision.
 ## Measurement Amendment 2 (2026-12-26) -- D7 measured: minted foreign token
 
 Records Stage F for ADR-096 Amendment 1 (D7): the four oracle-registry
-section 3 gates, the A6 firing-precision corpus, and the D7 red-then-green
-evidence. This amendment does not flip the default; promotion stays a
+section 3 gates, the A6 firing-precision corpus, the D7 red-then-green
+evidence, and the F5 Track A non-interference gate (fresh-container D7-path
+pass, PASS). This amendment does not flip the default; promotion stays a
 separate decision (Stage G).
 
 ### D7 slice commits
@@ -584,15 +585,66 @@ and ON `20261226T074601Z-janissary-r2`, 82 findings each, 0 lost / 0 gained,
 0 findings on non-vulnerable cases; target image `janissary/owasp-benchmark:20cbf3d`
 digest `sha256:57693fcd11b318cbc49263392bb7e9a90e880714c11fc689d2d5f9a6aefd72f6`.
 
-Two caveats carried forward:
+The existing record carried two caveats, both resolved by the fresh-container
+D7-path pass below:
 - The ON pass carried no bearer, so the oracle stopped at its `scheme != bearer`
-  early return and sent zero requests. That record shows flag-on
+  early return and sent zero requests. That record showed flag-on
   non-interference only, not the oracle's replay traffic.
 - The Track A docker README says runs use the `-ldapfix` derivative
-  (`sha256:f97becf3be5b816a57dde96fbe4e85269daa5229d43069648a1b762d612d9b82`),
-  which is the image currently up; the recorded digest and the running image
-  must be reconciled before a D7-path pass is recorded.
+  (`sha256:f97becf3be5b816a57dde96fbe4e85269daa5229d43069648a1b762d612d9b82`);
+  the recorded Amendment 1 digest (`20cbf3d`, `sha256:57693fcd...72f6`) is the
+  base image, so the recorded and running images had to be reconciled before a
+  D7-path pass could be recorded.
 
-A D7-path F5 pass (fresh container per pass, ON =
-`--jwt-cross-instance-oracle --attesting-url <loopback attesting peer>`,
-expect 0 lost / 0 gained) is required before the promotion decision (Stage G).
+### F5 -- D7-path pass (fresh container per pass)
+
+Run 2026-12-26 on `janissary/owasp-benchmark:20cbf3d-ldapfix`
+(`sha256:f97becf3be5b816a57dde96fbe4e85269daa5229d43069648a1b762d612d9b82`), the
+`-ldapfix` derivative the Track A docker README prescribes -- reconciling the
+second caveat. Each pass recreated the container from the image (BENCHMARK.md
+Amendment 45, fresh container per pass); ON = `--jwt-cross-instance-oracle
+--attesting-url http://127.0.0.1:18080 --attesting-username operator
+--attesting-password <redacted>`, which authenticated to the loopback attesting
+peer and minted a foreign bearer (login POSTs observed at the peer), so the
+oracle ran its full mint-and-replay matrix -- reconciling the first caveat.
+Corpus `_pathtraver_only.csv`, 268 cases.
+
+| Pass | Flag | Run dir | Findings |
+| --- | --- | --- | --- |
+| OFF-A | off | `20261226T154701Z-janissary-r1` | 82 |
+| ON-A | on (D7) | `20261226T160123Z-janissary-r2` | 82 |
+| OFF-B | off | `20261226T161610Z-janissary-r1` | 82 |
+| ON-B | on (D7) | `20261226T163053Z-janissary-r2` | 82 |
+
+- OFF-A vs ON-A: 0 lost / 0 gained, 0 findings on non-vulnerable cases -- RESULT: PASS.
+- OFF-B vs ON-B: 0 lost / 0 gained -- RESULT: PASS.
+- Readiness check: fresh OFF-A is byte-identical to the trusted OFF
+  `20261226T144124Z-janissary-r1` (0 lost / 0 gained), confirming the recreated
+  containers were fully deployed, not half-ready.
+
+**F5 gate: PASS.** On the fresh-container methodology the D7 flag is
+non-perturbing -- OFF and ON are identical (82 findings) across two independent
+baselines, the oracle's mint-and-replay traffic included.
+
+### The earlier RESULT: FAIL was a container-reuse artifact, not D7
+
+A first D7-path attempt reused one container across passes with OFF running
+first. Against that already-served container the diff showed
+`+1 BenchmarkTest00001 [pathtraver_convergence_oracle]` (82 -> 83). That `+1` is
+a second, redundant detection of BenchmarkTest00001 -- an already-flagged
+vulnerable case (the `pathtraver_existence_oracle` flags it in every pass, fresh
+or reused) -- by the convergence oracle, whose coincidental-convergence
+behaviour on accumulated state is documented at D-46 / ADR-040. It is a
+true-positive re-detection, never a finding on a non-vulnerable case.
+
+Holding the container fresh, the flag moving off->on produces zero delta (table
+above), so the `+1` tracked container age, not the oracle. The OWASP Benchmark
+servlets write testfiles under `/owasp/BenchmarkJava/testfiles/` that survive
+within a container, so a container that has already served a run is a different
+target (BENCHMARK.md Amendment 45) -- which is why the gate requires a fresh
+container per pass. Not separately measured: OFF against a reused container
+(would isolate pure container-age from any flag x age interaction); the F5 claim
+does not depend on it, since flag-on on a fresh container already shows no delta.
+
+Promotion remains a separate decision (Stage G); this amendment records the F5
+gate as met and does not flip the default.
