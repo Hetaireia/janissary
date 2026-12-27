@@ -12,6 +12,10 @@ self.params and self.inject_in.
 import argparse
 from types import SimpleNamespace
 
+import pytest
+
+from janissary import cli
+from janissary.auth_login import LoginError
 from janissary.cli import _build_scanner
 from janissary.importers.dispatch import build_scan_targets
 from janissary.importers.openapi import Operation
@@ -99,3 +103,73 @@ def test_build_scanner_parameterless_target():
         s = _build(t)
         assert s.inject_in == "auto"
         assert s.params == []
+
+
+# ---- ADR-096 Promotion (Approach A): scoped activation wiring ----
+
+_TARGET = {
+    "url": "http://target.test/",
+    "params": ["x"],
+    "method": "GET",
+    "inject_in": "query",
+    "json_template": None,
+}
+
+
+def _cfg():
+    from janissary.attesting import AttestingConfig
+
+    return AttestingConfig(url="http://peer.test/", username="u", password="p")
+
+
+def test_build_scanner_explicit_flag_sets_own_token_opt_in():
+    args = _args(jwt_cross_instance_oracle=True)
+    s = _build(_TARGET, args)
+    assert s.jwt_cross_instance_oracle is True
+    assert s.jwt_cross_instance_own_token_opt_in is True
+
+
+def test_build_scanner_attesting_implies_activation_minted_only(monkeypatch):
+    monkeypatch.setattr(
+        cli, "mint_foreign_token", lambda cfg, target: SimpleNamespace(token="minted")
+    )
+    args = _args(jwt_cross_instance_oracle=False)
+    s = _build_scanner(
+        args,
+        target=_TARGET["url"],
+        params=_TARGET["params"],
+        method="GET",
+        inject_in="query",
+        proxies=None,
+        session=None,
+        collaborator=None,
+        auth_cfg=_auth_cfg(),
+        json_template=None,
+        attesting_cfg=_cfg(),
+    )
+    assert s.jwt_cross_instance_oracle is True
+    assert s.jwt_cross_instance_own_token_opt_in is False
+    assert s.jwt_attesting_token == "minted"
+
+
+def test_build_scanner_mint_failure_exits_64_no_fallback(monkeypatch):
+    def _raise(cfg, target):
+        raise LoginError("peer rejected the login")
+
+    monkeypatch.setattr(cli, "mint_foreign_token", _raise)
+    args = _args(jwt_cross_instance_oracle=True)
+    with pytest.raises(SystemExit) as exc:
+        _build_scanner(
+            args,
+            target=_TARGET["url"],
+            params=_TARGET["params"],
+            method="GET",
+            inject_in="query",
+            proxies=None,
+            session=None,
+            collaborator=None,
+            auth_cfg=_auth_cfg(),
+            json_template=None,
+            attesting_cfg=_cfg(),
+        )
+    assert exc.value.code == 64

@@ -201,9 +201,7 @@ def test_scoped_no_token_no_optin_abstains(candidates):
 
 def test_scoped_optin_uses_session_bearer_when_no_token(candidates):
     with VulnerableServer() as server:
-        scanner = _d7_scanner(
-            server.url, jwt_cross_instance_own_token_opt_in=True
-        )
+        scanner = _d7_scanner(server.url, jwt_cross_instance_own_token_opt_in=True)
         scanner.session.headers["Authorization"] = f"Bearer {jwt_util.foreign_token()}"
         summary = _oracle(scanner)
         assert server.requests == 6

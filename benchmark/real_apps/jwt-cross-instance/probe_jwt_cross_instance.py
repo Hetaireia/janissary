@@ -92,7 +92,13 @@ def measure(url: str, token: str, finding_type: str) -> dict[str, int]:
     engine.verify = lambda c: (candidates.append(c), verify(c))[1]
     try:
         summary = ScanSummary(target=url, params=["x"], method="GET")
-        scanner = Scanner(target=url, params=["x"], jwt_cross_instance_oracle=True)
+        scanner = Scanner(
+            target=url,
+            params=["x"],
+            jwt_cross_instance_oracle=True,
+            # Approach A: the session-bearer source is the explicit opt-in path.
+            jwt_cross_instance_own_token_opt_in=True,
+        )
         # What --bearer does: the foreign token rides on the session.
         scanner.session.headers["Authorization"] = f"Bearer {token}"
         scanner._run_jwt_cross_instance_oracle(summary, quiet=True)

@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from janissary.attesting import ENV_PASSWORD, resolve_attesting_config
+from janissary.attesting import (
+    ENV_PASSWORD,
+    resolve_attesting_config,
+    resolve_oracle_activation,
+)
 from janissary.cli import build_parser
 
 
@@ -18,7 +22,8 @@ def test_attesting_absent_by_default():
     assert resolve_attesting_config(ns) is None
 
 
-def test_attesting_url_requires_the_oracle_flag():
+def test_attesting_url_alone_is_valid():
+    # Approach A: --attesting-url implies activation; no longer requires the flag.
     ns = _scan_args(
         "--attesting-url",
         "http://peer/",
@@ -27,8 +32,24 @@ def test_attesting_url_requires_the_oracle_flag():
         "--attesting-password",
         "p",
     )
-    with pytest.raises(ValueError, match="--jwt-cross-instance-oracle"):
-        resolve_attesting_config(ns)
+    cfg = resolve_attesting_config(ns)
+    assert cfg is not None
+    assert cfg.url == "http://peer/"
+
+
+@pytest.mark.parametrize(
+    "flag,has_cfg,expected",
+    [
+        (False, True, (True, False)),  # attesting alone -> active, minted-only
+        (False, False, (False, False)),  # neither -> off
+        (True, False, (True, True)),  # explicit flag alone -> active, own-token opt-in
+        (True, True, (True, False)),  # both -> active, minted wins (no own-token)
+    ],
+)
+def test_oracle_activation_signals(flag, has_cfg, expected):
+    ns = _scan_args("--jwt-cross-instance-oracle") if flag else _scan_args()
+    cfg = object() if has_cfg else None
+    assert resolve_oracle_activation(ns, cfg) == expected
 
 
 def test_attesting_url_requires_credentials():
