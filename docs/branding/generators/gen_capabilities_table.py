@@ -26,6 +26,12 @@ VERDICT = {
     "reported": ("#DCC9A0", "#2A2518", "#9A8666"),
 }
 
+# status chips (fill, stroke, text) — slate for shipped, gold for partial
+STATUS_CHIP = {
+    "shipped": ("#20242A", "#4A4C4F", "#BFBBB2"),
+    "partial": ("#241F14", "#7A6A42", "#E4D2A6"),
+}
+
 MONT = "Montserrat, Arial, sans-serif"
 SANS = "Inter, 'Segoe UI', Arial, sans-serif"
 
@@ -153,17 +159,17 @@ DATA = [
                     "poisoned entry read back (ADR-095)",
                 ],
                 "verified",
-                ["shipped · default-on (M121)"],
+                ["shipped"],
             ),
             (
-                "Next.js middleware-subrequest",
+                ["Next.js", "middleware-subrequest"],
                 [
                     "A framework request mutation that flips a security",
                     "verdict against a stable baseline; x-middleware-",
                     "subrequest authorization bypass (ADR-094)",
                 ],
                 "verified",
-                ["shipped · default-on (M122)"],
+                ["shipped"],
             ),
         ],
     ),
@@ -233,6 +239,23 @@ MECH_LH = 27
 STAT_FS = 15.5
 STAT_LH = 22
 CLASS_FS = 21
+CLASS_LH = 26
+
+# Guard against a CLASS label that would overflow its column and collide with
+# the DETECTS WITH text (as "Next.js middleware-subrequest" did on one line).
+# A label wider than the column must be wrapped by passing a list of lines.
+CLASS_COL_W = X_MECH - X_CLASS
+
+
+def _assert_class_fits(text):
+    # Conservative average glyph advance for Inter 600 at CLASS_FS.
+    approx_px = len(text) * CLASS_FS * 0.56
+    if approx_px > CLASS_COL_W - 12:
+        raise ValueError(
+            f"CLASS label {text!r} (~{approx_px:.0f}px) exceeds the "
+            f"{CLASS_COL_W}px column; wrap it by passing a list of lines in DATA."
+        )
+
 
 for group, rows in DATA:
     # group header
@@ -248,14 +271,26 @@ for group, rows in DATA:
     )
     y += 8
     for cls, mech, verdict, status in rows:
-        nlines = max(len(mech), len(status), 1)
-        row_h = max(nlines * MECH_LH, nlines * STAT_LH) + 22
+        cls_lines = cls if isinstance(cls, list) else [cls]
+        for cline in cls_lines:
+            _assert_class_fits(cline)
+        # status: chip the leading word (shipped/partial); notes render below it
+        sword = status[0].split(" · ", 1)[0]
+        snotes = []
+        rest0 = status[0][len(sword) :].lstrip(" ·")
+        if rest0:
+            snotes.append(rest0)
+        snotes.extend(status[1:])
+        status_lines = 1 + len(snotes)
+        nlines = max(len(cls_lines), len(mech), status_lines, 1)
+        row_h = max(nlines * MECH_LH, nlines * STAT_LH, nlines * CLASS_LH) + 22
         ry = y + 26
-        # class
-        body.append(
-            f'<text x="{X_CLASS}" y="{ry}" font-family="{SANS}" font-size="{CLASS_FS}" '
-            f'font-weight="600" fill="{TEXT}">{esc(cls)}</text>'
-        )
+        # class (wrapped)
+        for i, cline in enumerate(cls_lines):
+            body.append(
+                f'<text x="{X_CLASS}" y="{ry + i * CLASS_LH}" font-family="{SANS}" '
+                f'font-size="{CLASS_FS}" font-weight="600" fill="{TEXT}">{esc(cline)}</text>'
+            )
         # mechanism (wrapped)
         for i, ln in enumerate(mech):
             body.append(
@@ -273,12 +308,21 @@ for group, rows in DATA:
             f'<text x="{X_RESULT + chip_w / 2:.0f}" y="{ry - 1}" font-family="{SANS}" '
             f'font-size="15" font-weight="600" fill="{tc}" text-anchor="middle">{esc(verdict)}</text>'
         )
-        # status (wrapped) — first line brighter, rest muted
-        for i, ln in enumerate(status):
-            col = SILVER if i == 0 else SILVER_MUT
+        # status chip (leading word) + muted notes below
+        sbg, sbd, stc = STATUS_CHIP.get(sword, STATUS_CHIP["shipped"])
+        schip_w = 18 + len(sword) * 9.5
+        body.append(
+            f'<rect x="{X_STATUS}" y="{ry - 20}" width="{schip_w:.0f}" height="28" rx="14" '
+            f'fill="{sbg}" stroke="{sbd}" stroke-width="1.2"/>'
+        )
+        body.append(
+            f'<text x="{X_STATUS + schip_w / 2:.0f}" y="{ry - 1}" font-family="{SANS}" '
+            f'font-size="15" font-weight="600" fill="{stc}" text-anchor="middle">{esc(sword)}</text>'
+        )
+        for i, ln in enumerate(snotes):
             body.append(
-                f'<text x="{X_STATUS}" y="{ry + i * STAT_LH}" font-family="{SANS}" '
-                f'font-size="{STAT_FS}" fill="{col}">{esc(ln)}</text>'
+                f'<text x="{X_STATUS}" y="{ry + (i + 1) * STAT_LH}" font-family="{SANS}" '
+                f'font-size="{STAT_FS}" fill="{SILVER_MUT}">{esc(ln)}</text>'
             )
         y += row_h
     y += 6
