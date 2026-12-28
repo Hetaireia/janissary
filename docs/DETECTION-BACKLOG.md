@@ -1030,3 +1030,42 @@ Not adopted:
 - Wholesale semsec rule import.
 - Execution-oriented wrappers or destructive examples.
 - Browser-mediated CSRF as a server-side detection claim.
+
+### External research review — strix (2026-12-28) (considered, not minted)
+
+Source: https://github.com/usestrix/strix (usestrix/strix). Retrieved 2026-12-28. Licence Apache-2.0. Static review of the published README only; no repository archive, source, prompts, agent architecture, or proof-of-concept code was imported or executed (WORKFLOW section 9).
+
+strix is an LLM-agent autonomous penetration-testing framework: multi-agent orchestration, an automated browser, a shell and a Python exploit runtime, combined SAST and DAST, a vulnerability knowledge base with CVSS/OWASP tagging, and a commercial cloud/enterprise tier. Measured against JANISSARY's deterministic black-box differential model — one emitter, two streams, with VerificationEngine the sole producer of VerifiedFinding — most of the tool is a category mismatch. The dispositions below are research leads only; none carries a backlog ID and none is approved for implementation.
+
+Research candidates (no backlog ID; must pass fixture acceptance and the 2026/2027 relevance gate before any mint):
+
+- **Postman collection import.** Deterministic input import in the spirit of the shipped OpenAPI/Swagger importer (BL-5, ADR-030): seed scan targets from a declared collection, no crawl, no browser, precision-neutral. The gap is already recorded — ADR-030 scopes it out ("a separate format, a separate ADR if pursued") and the OpenAPI note states "Postman collection import remains separate and is not included." Prefer extending that existing record. Next gate: its own separate ADR (not an ADR-030 amendment), then the evidence and relevance gates. ADR-097 class: public (bounty-hunter CLI).
+
+- **`--target-list` multi-target input.** A file of one target per line, to scan several hosts in one invocation. Confirmed absent today — the CLI accepts a single `-u`/`--url`. Minor convenience. Next gate: establish genuine value over the single-target flow, then pass the evidence and relevance gates. ADR-097 class: public (bounty-hunter CLI).
+
+Insufficient evidence (needs design adjudication before it can become a candidate):
+
+- **Diff-scoped CI scanning** — scanning only what a change touches. Two materially different capabilities hide behind one phrase, and the choice decides whether it stays inside the black-box boundary:
+  - (a) accept an externally supplied list of changed routes or endpoints and scope the scan to them — thin, deterministic, stays pure black-box;
+  - (b) inspect source diffs and infer runtime endpoints from changed code — this requires reading the target's source and mapping code to endpoints, which is source analysis (SAST-adjacent) and sits outside the black-box model.
+
+  Adjudicate (a) versus (b) before this is reconsidered. As stated it is not a candidate.
+
+Not adopted (ADR-097 classification where applicable):
+
+- Automated-browser exploitation (XSS, CSRF, clickjacking, auth-bypass flows) — ADR-097 tripwire 1 (browser / CDP engine): enterprise, withheld from the public CLI. The browser-crawl surface is already parked as Tier 3 under ADR-021.
+- Multi-agent orchestration, parallel fleet execution, and cloud continuous pentesting — ADR-097 tripwire 3 (orchestration / fleet / scale): enterprise.
+- Compliance-ready pentest reports built for sale (SOC 2, ISO 27001, PCI DSS) — ADR-097 tripwire 4 (compliance / reporting-for-sale): enterprise.
+- LLM-driven exploit generation, an arbitrary Python exploit runtime, and shell/command execution against the target — out of scope. JANISSARY is non-exploitative black-box detection; generating and running exploits is neither deterministic nor evidence-gated and contradicts the measured zero-false-positive brand.
+- Static / source-code analysis (SAST) — out of scope. JANISSARY is pure black-box and does not read the target's source.
+- ML-based "continuous learning to reduce false positives over time" — not adopted (anti-brand). JANISSARY's precision is established by construction and measurement — the confirmer chain and the evidence grades — not by model drift over time.
+
+Already covered (strix affirms the thesis; nothing to add):
+
+- A working proof-of-concept as the bar for a finding — the confirmer chain and the P1/P3 evidence grades already enforce a stronger, reproducible standard.
+- Nuclei integration — shipped.
+- OpenAPI/Swagger-first target seeding — shipped (ADR-030, BL-5).
+- An intercepting proxy as a capture/transport layer — present internally (the PG-3 transparent proxy).
+- A second identity for authorization/IDOR differentials — covered by the tri-session auth work and the IDOR candidate probe, with a multi-session BOLA/IDOR oracle on the MOD-01 frontier.
+
+No implementation, milestone, ADR change, or dashboard change is authorized by this review. Priority remains with the PG-3 live-run apex and the existing Tier-1 backlog.
