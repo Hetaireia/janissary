@@ -1,0 +1,53 @@
+{
+  "_contract": [
+    "Image-identity pins for the crAPI Compose deployment (PG-3 Task 6).",
+    "Pinned identity is the REGISTRY REPOSITORY digest repo@sha256:...; a local",
+    "image ID (config digest) can never by itself satisfy a pin. Source of truth:",
+    "benchmark/track_c/apps.json crapi.image_digests. Preflight is fail-closed:",
+    "missing/extra service, bare tag, no RepoDigests, digest/repo mismatch, or",
+    "platform mismatch -> FAIL. A locally cached image must not fake reproducibility."
+  ],
+  "platform_default": "linux/amd64",
+  "services": {
+    "crapi/crapi-chatbot": {
+      "repo_digest": "crapi/crapi-chatbot@sha256:36d274d54182a8baddba7ede17282035bb43ab9cb9cf87927e1fe7109901e0aa",
+      "platform": "linux/amd64"
+    },
+    "crapi/crapi-web": {
+      "repo_digest": "crapi/crapi-web@sha256:b27d246c646bd33898e7d1d2095b6e7576c0993a7b81a73aa7386929493d7151",
+      "platform": "linux/amd64"
+    },
+    "crapi/crapi-workshop": {
+      "repo_digest": "crapi/crapi-workshop@sha256:d4d2d94d35a31e211b04d5a771881f5ae13e358e8fa0804463ae3bace05dd815",
+      "platform": "linux/amd64"
+    },
+    "crapi/crapi-community": {
+      "repo_digest": "crapi/crapi-community@sha256:8ba0c7eda86ae065a673f1fa554d0109a24f25c5a8d65097ae024e5ee715c54e",
+      "platform": "linux/amd64"
+    },
+    "crapi/crapi-identity": {
+      "repo_digest": "crapi/crapi-identity@sha256:5d1db5b3ba8e02bc68711ec6fc4e35ed7cd8b87e63785ece9e7ff5b5e36c5260",
+      "platform": "linux/amd64"
+    },
+    "crapi/gateway-service": {
+      "repo_digest": "crapi/gateway-service@sha256:97dade9daf0e758547b1686e2d3303c8c9b79838167f728a9211f0ee1f4622b0",
+      "platform": "linux/amd64"
+    },
+    "crapi/mailhog": {
+      "repo_digest": "crapi/mailhog@sha256:015c23f79d40c9dc1800cd0a458503b89aeda3b585a12c37d53829d6c7d61fdd",
+      "platform": "linux/amd64"
+    },
+    "postgres": {
+      "repo_digest": "postgres@sha256:0472f5295d05c211cc42b3daa5e84a128e390c5267b60ced9fe044bcf4edfdb8",
+      "platform": "linux/amd64"
+    },
+    "mongo": {
+      "repo_digest": "mongo@sha256:4be76f674fc4b27859816811b8baa3c51830eb1dbf4ca81a51e26b79edd662ef",
+      "platform": "linux/amd64"
+    },
+    "chromadb/chroma": {
+      "repo_digest": "chromadb/chroma@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6",
+      "platform": "linux/amd64"
+    }
+  }
+}
