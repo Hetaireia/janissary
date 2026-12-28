@@ -277,6 +277,32 @@ def test_acceptance_6_and_9_archive_failure_not_stable_pass(tmp_path):
     assert res.verdict == gate.VERDICT_ARCHIVE_FAILED
 
 
+def test_manifest_missing_run_result_binds_fail_not_keyerror(tmp_path):
+    # A present-but-malformed manifest (no run_result) classifies COMPLETED_FAIL;
+    # run_gate must return a binding FAIL verdict, never leak KeyError and never
+    # a PASS. (Unreachable via the real runner, which always writes run_result.)
+    def governed_pass(attempt, run_dir):
+        (Path(run_dir) / "manifest.json").write_text(
+            json.dumps({"pass_index": attempt}), encoding="utf-8"
+        )
+        return {"pass_index": attempt}  # truthy, but no run_result key
+
+    res = gate.run_gate(
+        archive_dir=Path(tempfile.mkdtemp(prefix="pg3-gate-m1-")),
+        repo_root=REPO,
+        readiness=lambda: [],
+        governed_pass=governed_pass,
+        fresh_container=lambda: _ev("a"),
+        run_dir_for=lambda a: tmp_path / "runs" / f"pass{a}",
+        run_id="m1",
+        archive_fn=lambda dest, artifacts: gate._archive.ArchiveResult(
+            ok=True, dest=dest
+        ),
+        validate_archive=False,
+    )
+    assert res.verdict == gate.VERDICT_FAIL_BINDING
+
+
 def test_acceptance_8_invalid_archive_dir_no_governed_pass(tmp_path):
     # archive-dir validation ON; an inside-Git-tree dir is invalid -> pre-pass
     # interruption -> governed pass never starts (no start.json), bounded ->

@@ -367,15 +367,22 @@ def run_gate(
                 f"pass {attempt} started ({run_dir / 'start.json'}) but wrote no "
                 f"valid manifest -- manual adjudication required"
             )
+        # Derive the result label once, fail-closed: a completed manifest is a
+        # PASS only if it explicitly says so; anything else (incl. a manifest
+        # missing run_result, which classify_attempt already treats as
+        # COMPLETED_FAIL) binds as FAIL rather than leaking a KeyError.
+        result_label = (
+            "PASS" if (manifest or {}).get("run_result") == "PASS" else "FAIL"
+        )
         completed.append(
             {
                 "attempt": attempt,
                 "lifecycle_id": lifecycle_id,
-                "run_result": manifest["run_result"],
+                "run_result": result_label,
                 "run_dir": str(run_dir),
             }
         )
-        return _Passed(passed=(manifest["run_result"] == "PASS"))
+        return _Passed(passed=(result_label == "PASS"))
 
     # Drive run_stable; InPassIncompleteError is NOT caught by it and halts here.
     incomplete = False
