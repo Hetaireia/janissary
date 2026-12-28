@@ -144,6 +144,30 @@ DATA = [
         ],
     ),
     (
+        "Edge & framework",
+        [
+            (
+                "Cache poisoning",
+                [
+                    "A cache key inferred from a control pair, then a",
+                    "poisoned entry read back (ADR-095)",
+                ],
+                "verified",
+                ["shipped · default-on (M121)"],
+            ),
+            (
+                "Next.js middleware-subrequest",
+                [
+                    "A framework request mutation that flips a security",
+                    "verdict against a stable baseline; x-middleware-",
+                    "subrequest authorization bypass (ADR-094)",
+                ],
+                "verified",
+                ["shipped · default-on (M122)"],
+            ),
+        ],
+    ),
+    (
         "Protocol & recon",
         [
             (
@@ -300,7 +324,7 @@ svg.append(
 )
 svg.append(
     f'<text x="{cx}" y="206" text-anchor="middle" font-family="{SANS}" font-size="20" '
-    f'fill="#EDEDED">Thirteen baseline-gated oracle functions plus protocol, identity and recon probes · '
+    f'fill="#EDEDED">Fifteen baseline-gated oracle functions plus protocol, identity and recon probes · '
     f"Result is what the confirmer chain does with a hit</text>"
 )
 # column headers

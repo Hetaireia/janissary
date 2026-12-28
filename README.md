@@ -23,9 +23,9 @@
 
 The map below is the whole product in one view: entry points, the differential scanner and its oracles, the confirmer chain that gates what gets emitted, and the two streams it produces.
 
-<p align="center"><a href="https://raw.githubusercontent.com/Hetaireia/janissary/main/docs/branding/janissary-architecture-diagram.svg" title="Open the full-size diagram"><img src="docs/branding/janissary-architecture-diagram.svg" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its ten-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/Hetaireia/janissary/main/docs/branding/janissary-architecture-diagram.svg" title="Open the full-size diagram"><img src="docs/branding/janissary-architecture-diagram.svg" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 15 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its ten-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></a></p>
 
-- **Baseline-gated detection.** Thirteen oracle functions use baseline comparisons or paired controls; separately graded out-of-band evidence follows its own confirmation rules. A single anomalous response is not sufficient.
+- **Baseline-gated detection.** Fifteen oracle functions use baseline comparisons or paired controls; separately graded out-of-band evidence follows its own confirmation rules. A single anomalous response is not sufficient.
 - **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream, never dropped and never promoted. Both carry an evidence grade from P1 to P4.
 - **Measured, with the limits stated.** Precision 1.000 and F1 0.967 on the OWASP Benchmark, alongside what those figures do not show.
 
@@ -118,11 +118,11 @@ Each confirmer and the reason behind its decision: [docs/ARCHITECTURE.md](docs/A
 
 ## Capabilities
 
-Thirteen baseline-gated oracle functions plus protocol, identity and recon probes. *Result* is what the confirmer chain does with a hit. *Status*: shipped means implemented and tested; partial means a measured gap remains.
+Fifteen baseline-gated oracle functions plus protocol, identity and recon probes. *Result* is what the confirmer chain does with a hit. *Status*: shipped means implemented and tested; partial means a measured gap remains.
 
 How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-mechanisms).
 
-<p align="center"><img src="docs/branding/janissary-capabilities-table.svg" alt="Capabilities table: detection classes grouped by Injection, Path traversal, SSRF, Session and state, Access and identity, and Protocol and recon; each row lists the class, the mechanism it detects with, the confirmer verdict (verified, candidate, informational or reported), and status (shipped or partial). SQL, XSS, command, XPath, LDAP, LFI and template injection are verified and shipped; path traversal is verified with a partial 0.541 read recall on Track A; SSRF is verified on an HTTP callback; weak randomness, trust boundary and insecure cookie are verified; host-header ACL bypass, IDOR, GraphQL, WebSocket and heuristic discovery are candidates; XML-RPC is reported; recon is informational" width="100%"></p>
+<p align="center"><img src="docs/branding/janissary-capabilities-table.svg" alt="Capabilities table: detection classes grouped by Injection, Path traversal, SSRF, Session and state, Access and identity, Edge and framework, and Protocol and recon; each row lists the class, the mechanism it detects with, the confirmer verdict (verified, candidate, informational or reported), and status (shipped or partial). SQL, XSS, command, XPath, LDAP, LFI and template injection are verified and shipped; path traversal is verified with a partial 0.541 read recall on Track A; SSRF is verified on an HTTP callback; weak randomness, trust boundary and insecure cookie are verified; cache poisoning and the Next.js middleware-subrequest oracle are verified and shipped default-on; host-header ACL bypass, IDOR, GraphQL, WebSocket and heuristic discovery are candidates; XML-RPC is reported; recon is informational" width="100%"></p>
 
 - **Verified** means the confirmer chain proved the finding; **candidate** means it is kept but unproven; **informational** and **reported** are the recon and legacy-protocol outcomes.
 - **Status** is implementation state, not a detection rate. **Shipped** is implemented and tested; **partial** marks a measured gap (path traversal's read recall, stated in [Limitations](#limitations)).

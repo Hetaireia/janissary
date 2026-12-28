@@ -1,18 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1984" viewBox="0 0 1600 1984">
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="2223" viewBox="0 0 1600 2223">
 <defs>
   <radialGradient id="bg" cx="50%" cy="0%" r="75%"><stop offset="0" stop-color="#17191B"/><stop offset="1" stop-color="#07080A"/></radialGradient>
   <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="0.85" fill="#2C302F"/></pattern>
   <linearGradient id="title" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8C7A5A"/><stop offset=".5" stop-color="#D7C8A8"/><stop offset="1" stop-color="#8C7A5A"/></linearGradient>
   <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7D989"/><stop offset=".48" stop-color="#D4AF37"/><stop offset="1" stop-color="#A8791D"/></linearGradient>
 </defs>
-<rect x="0" y="0" width="1600" height="1984" fill="url(#bg)"/>
-<rect x="0" y="0" width="1600" height="1984" fill="url(#dots)"/>
-<rect x="20" y="20" width="1560" height="1944" fill="none" stroke="#262A31" stroke-width="1"/>
-<rect x="26" y="26" width="1548" height="1932" fill="none" stroke="#9A8666" stroke-width="1" opacity="0.35"/>
+<rect x="0" y="0" width="1600" height="2223" fill="url(#bg)"/>
+<rect x="0" y="0" width="1600" height="2223" fill="url(#dots)"/>
+<rect x="20" y="20" width="1560" height="2183" fill="none" stroke="#262A31" stroke-width="1"/>
+<rect x="26" y="26" width="1548" height="2171" fill="none" stroke="#9A8666" stroke-width="1" opacity="0.35"/>
 <text x="800.0" y="134" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="54" font-weight="700" letter-spacing="0.5" fill="url(#title)">JANISSARY CAPABILITIES</text>
 <text x="800.0" y="172" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-size="27" font-weight="400" fill="#A19D94">Detection Classes &amp; Confirmer Verdicts</text>
 <path d="M500,164 H556 M1044,164 H1100" stroke="#8F8A80" stroke-width="1.4"/>
-<text x="800.0" y="206" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="20" fill="#EDEDED">Thirteen baseline-gated oracle functions plus protocol, identity and recon probes · Result is what the confirmer chain does with a hit</text>
+<text x="800.0" y="206" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="20" fill="#EDEDED">Fifteen baseline-gated oracle functions plus protocol, identity and recon probes · Result is what the confirmer chain does with a hit</text>
 <text x="72" y="264" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2.5" fill="#D4AF37">CLASS</text>
 <text x="372" y="264" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2.5" fill="#D4AF37">DETECTS WITH</text>
 <text x="1052" y="264" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2.5" fill="#D4AF37">RESULT</text>
@@ -110,36 +110,51 @@
 <rect x="1052" y="1453" width="112" height="28" rx="14" fill="#17303F" stroke="#2F6E92" stroke-width="1.2"/>
 <text x="1108" y="1472" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#86C9F0" text-anchor="middle">candidate</text>
 <text x="1252" y="1473" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped</text>
-<text x="72" y="1536" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="3" fill="#E8D9A8">PROTOCOL &amp; RECON</text>
+<text x="72" y="1536" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="3" fill="#E8D9A8">EDGE &amp; FRAMEWORK</text>
 <line x1="72" y1="1548" x2="1528" y2="1548" stroke="#9A8666" stroke-width="1" opacity="0.55"/>
-<text x="72" y="1582" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">GraphQL</text>
-<text x="372" y="1582" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">Introspection · suggestions · depth · alias · batching</text>
-<rect x="1052" y="1562" width="112" height="28" rx="14" fill="#17303F" stroke="#2F6E92" stroke-width="1.2"/>
-<text x="1108" y="1581" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#86C9F0" text-anchor="middle">candidate</text>
-<text x="1252" y="1582" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped</text>
-<text x="72" y="1631" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">WebSocket</text>
-<text x="372" y="1631" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">Wire-format learning · field mutation</text>
-<rect x="1052" y="1611" width="112" height="28" rx="14" fill="#17303F" stroke="#2F6E92" stroke-width="1.2"/>
-<text x="1108" y="1630" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#86C9F0" text-anchor="middle">candidate</text>
-<text x="1252" y="1631" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped</text>
-<text x="72" y="1680" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">XML-RPC</text>
-<text x="372" y="1680" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">Multicall and pingback probes; retained legacy compatibility,</text>
-<text x="372" y="1707" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">not a forward-looking platform target</text>
-<rect x="1052" y="1660" width="102" height="28" rx="14" fill="#2A2518" stroke="#9A8666" stroke-width="1.2"/>
-<text x="1103" y="1679" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#DCC9A0" text-anchor="middle">reported</text>
-<text x="1252" y="1680" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped · by the agent</text>
-<text x="1252" y="1702" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#80858F">no expansion planned</text>
-<text x="72" y="1756" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">Heuristic discovery</text>
-<text x="372" y="1756" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">Signature engine</text>
-<rect x="1052" y="1736" width="112" height="28" rx="14" fill="#17303F" stroke="#2F6E92" stroke-width="1.2"/>
-<text x="1108" y="1755" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#86C9F0" text-anchor="middle">candidate</text>
-<text x="1252" y="1756" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped</text>
-<text x="72" y="1805" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">Recon</text>
-<text x="372" y="1805" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">WAF detection and pacing · fingerprint · admin probe</text>
-<rect x="1052" y="1785" width="154" height="28" rx="14" fill="#262046" stroke="#5E4F97" stroke-width="1.2"/>
-<text x="1129" y="1804" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#BBA4EC" text-anchor="middle">informational</text>
-<text x="1252" y="1805" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped</text>
-<line x1="72" y1="1850" x2="1528" y2="1850" stroke="#262A31" stroke-width="1"/>
-<text x="72" y="1878" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" fill="#80858F">A row means the mechanism is implemented and tested. Detection rates are measured only by the OWASP Benchmark, and only for the classes it scores.</text>
-<text x="800.0" y="1930" font-family="Montserrat, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="5" fill="url(#title)" text-anchor="middle">SIGNAL OVER NOISE.</text>
+<text x="72" y="1582" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">Cache poisoning</text>
+<text x="372" y="1582" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">A cache key inferred from a control pair, then a</text>
+<text x="372" y="1609" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">poisoned entry read back (ADR-095)</text>
+<rect x="1052" y="1562" width="102" height="28" rx="14" fill="#1E3A2C" stroke="#2E7D52" stroke-width="1.2"/>
+<text x="1103" y="1581" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#7FE0AE" text-anchor="middle">verified</text>
+<text x="1252" y="1582" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped · default-on (M121)</text>
+<text x="72" y="1658" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">Next.js middleware-subrequest</text>
+<text x="372" y="1658" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">A framework request mutation that flips a security</text>
+<text x="372" y="1685" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">verdict against a stable baseline; x-middleware-</text>
+<text x="372" y="1712" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">subrequest authorization bypass (ADR-094)</text>
+<rect x="1052" y="1638" width="102" height="28" rx="14" fill="#1E3A2C" stroke="#2E7D52" stroke-width="1.2"/>
+<text x="1103" y="1657" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#7FE0AE" text-anchor="middle">verified</text>
+<text x="1252" y="1658" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped · default-on (M122)</text>
+<text x="72" y="1775" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="3" fill="#E8D9A8">PROTOCOL &amp; RECON</text>
+<line x1="72" y1="1787" x2="1528" y2="1787" stroke="#9A8666" stroke-width="1" opacity="0.55"/>
+<text x="72" y="1821" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">GraphQL</text>
+<text x="372" y="1821" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">Introspection · suggestions · depth · alias · batching</text>
+<rect x="1052" y="1801" width="112" height="28" rx="14" fill="#17303F" stroke="#2F6E92" stroke-width="1.2"/>
+<text x="1108" y="1820" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#86C9F0" text-anchor="middle">candidate</text>
+<text x="1252" y="1821" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped</text>
+<text x="72" y="1870" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">WebSocket</text>
+<text x="372" y="1870" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">Wire-format learning · field mutation</text>
+<rect x="1052" y="1850" width="112" height="28" rx="14" fill="#17303F" stroke="#2F6E92" stroke-width="1.2"/>
+<text x="1108" y="1869" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#86C9F0" text-anchor="middle">candidate</text>
+<text x="1252" y="1870" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped</text>
+<text x="72" y="1919" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">XML-RPC</text>
+<text x="372" y="1919" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">Multicall and pingback probes; retained legacy compatibility,</text>
+<text x="372" y="1946" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">not a forward-looking platform target</text>
+<rect x="1052" y="1899" width="102" height="28" rx="14" fill="#2A2518" stroke="#9A8666" stroke-width="1.2"/>
+<text x="1103" y="1918" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#DCC9A0" text-anchor="middle">reported</text>
+<text x="1252" y="1919" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped · by the agent</text>
+<text x="1252" y="1941" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#80858F">no expansion planned</text>
+<text x="72" y="1995" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">Heuristic discovery</text>
+<text x="372" y="1995" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">Signature engine</text>
+<rect x="1052" y="1975" width="112" height="28" rx="14" fill="#17303F" stroke="#2F6E92" stroke-width="1.2"/>
+<text x="1108" y="1994" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#86C9F0" text-anchor="middle">candidate</text>
+<text x="1252" y="1995" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped</text>
+<text x="72" y="2044" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="600" fill="#ECECEC">Recon</text>
+<text x="372" y="2044" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="19" fill="#BFC3CB">WAF detection and pacing · fingerprint · admin probe</text>
+<rect x="1052" y="2024" width="154" height="28" rx="14" fill="#262046" stroke="#5E4F97" stroke-width="1.2"/>
+<text x="1129" y="2043" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#BBA4EC" text-anchor="middle">informational</text>
+<text x="1252" y="2044" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.5" fill="#BFC3CB">shipped</text>
+<line x1="72" y1="2089" x2="1528" y2="2089" stroke="#262A31" stroke-width="1"/>
+<text x="72" y="2117" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" fill="#80858F">A row means the mechanism is implemented and tested. Detection rates are measured only by the OWASP Benchmark, and only for the classes it scores.</text>
+<text x="800.0" y="2169" font-family="Montserrat, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="5" fill="url(#title)" text-anchor="middle">SIGNAL OVER NOISE.</text>
 </svg>
