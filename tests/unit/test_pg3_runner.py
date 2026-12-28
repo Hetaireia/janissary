@@ -73,6 +73,85 @@ def _run(arm_runner, **kw):
     )
 
 
+def test_on_arm_called_once_per_arm_after_adjudication_in_order():
+    seen = []
+
+    def on_arm(res):
+        # adjudication already ran: passed/reason are set, not defaults.
+        assert res.reason != ""
+        seen.append((res.id, res.passed))
+
+    result = _run(_golden_runner, on_arm=on_arm)
+    # exactly once per arm, in contract order, with the real adjudicated result.
+    assert [sid for sid, _ in seen] == list(CONTRACT.arms.keys())
+    assert len(seen) == len(result.arms)
+    for sid, passed in seen:
+        assert result.arms[sid].passed is passed  # the real ArmResult
+
+
+def test_on_arm_exception_propagates_not_swallowed():
+    def on_arm(res):
+        raise RuntimeError("persistence down")
+
+    # must surface (never swallowed, never converted into a PASS).
+    with_raises = False
+    try:
+        _run(_golden_runner, on_arm=on_arm)
+    except RuntimeError as exc:
+        with_raises = "persistence down" in str(exc)
+    assert with_raises
+
+
+def test_acceptance_7_callback_failure_after_binding_fail_preserves_it():
+    # fixed-minted is a denominator negative; force it to FAIL, then have the
+    # callback raise on the NEXT arm. The established FAIL must survive in the
+    # durable log the callback already wrote; the exception still propagates.
+    recorded = {}
+
+    def runner_fn(arm):
+        if arm["id"] == "fixed-minted":
+            # emit a candidate -> ceiling breach -> judged FAIL (binding)
+            r = _golden(arm)
+            r.candidates = 1
+            return r
+        return _golden(arm)
+
+    order = list(CONTRACT.arms.keys())
+    after_fixed = order[order.index("fixed-minted") + 1]
+
+    def on_arm(res):
+        recorded[res.id] = res.passed
+        if res.id == after_fixed:
+            raise RuntimeError("persistence failed after the FAIL was recorded")
+
+    raised = False
+    try:
+        _run(runner_fn, on_arm=on_arm)
+    except RuntimeError:
+        raised = True
+    assert raised
+    # the binding FAIL was recorded (established) before the callback failure:
+    assert recorded.get("fixed-minted") is False
+
+
+def test_on_arm_none_is_behaviourally_equivalent():
+    base = _run(_golden_runner)
+    with_noop = _run(_golden_runner, on_arm=lambda res: None)
+    # results and manifest identical (behavioural equivalence, not byte internals)
+    assert base.passed == with_noop.passed
+    assert {k: v.passed for k, v in base.arms.items()} == {
+        k: v.passed for k, v in with_noop.arms.items()
+    }
+
+    # manifest arms/precision identical modulo volatile provenance fields
+    def _stable(m):
+        m = dict(m)
+        m.pop("pass_identity", None)
+        return m
+
+    assert _stable(base.manifest) == _stable(with_noop.manifest)
+
+
 def test_all_arms_pass():
     result = _run(_golden_runner)
     assert result.passed is True

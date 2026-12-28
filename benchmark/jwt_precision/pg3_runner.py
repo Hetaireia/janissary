@@ -190,6 +190,7 @@ def run_once(
     preflight_problems: list[str] | None = None,
     crapi_inventory: dict | None = None,
     discarded: list[dict] | None = None,
+    on_arm: Callable[[Any], None] | None = None,
 ) -> RunResult:
     """Dispatch each arm to ``arm_runner``, adjudicate, and aggregate.
 
@@ -197,6 +198,12 @@ def run_once(
     arm's listed ``expect.exception`` is that arm's PASS; any other exception is
     an unexpected-exception FAIL. Overall PASS requires a clean preflight and
     every arm passing.
+
+    ``on_arm``, if given, is invoked EXACTLY ONCE per arm with that arm's real
+    adjudicated ``ArmResult`` -- after adjudication (``passed``/``reason`` set)
+    and before the next arm. Its exception is NOT swallowed: it propagates, so a
+    failed persistence makes the pass incomplete (no manifest) rather than a
+    false success. With ``on_arm=None`` behaviour is unchanged.
     """
     preflight_problems = list(preflight_problems or [])
     results: dict[str, Any] = {}
@@ -219,17 +226,17 @@ def run_once(
                     passed=False,
                     reason=f"unexpected exception: {type(exc).__name__}: {exc}",
                 )
-            results[aid] = res
-            continue
+        else:
+            if res is None:
+                res = ArmResult(id=aid, passed=False, reason="not measured")
+            else:
+                passed, reason = judge(arm, res)
+                res.passed = passed
+                res.reason = reason
 
-        if res is None:
-            results[aid] = ArmResult(id=aid, passed=False, reason="not measured")
-            continue
-
-        passed, reason = judge(arm, res)
-        res.passed = passed
-        res.reason = reason
         results[aid] = res
+        if on_arm is not None:
+            on_arm(res)
 
     overall = not preflight_problems and all(r.passed for r in results.values())
     manifest = build_manifest(
