@@ -124,6 +124,7 @@ def build_manifest(
     source_commit: str,
     peer_identity: str,
     pass_index: int,
+    run_result: str,
     preflight_problems: list[str],
     crapi_inventory: dict,
     discarded: list[dict],
@@ -158,7 +159,12 @@ def build_manifest(
         "frozen_corpus_blob_sha1": FROZEN_CORPUS_BLOB_SHA1,
         "runner_source_commit": source_commit,
         "pass_identity": f"{pass_index} of {contract.stability}",
-        "completion_status": "completed",
+        # Completion and result are independent: a FAILed run still reaches the
+        # end (an interrupted run does not and is discarded upstream, never
+        # producing a manifest). run_result is derived from the per-arm verdicts
+        # and preflight, not from any acceptance-threshold change.
+        "run_reached_end": True,
+        "run_result": run_result,
         "attesting_peer": peer_identity,
         "preflight_problems": preflight_problems,
         "crapi_images": crapi_inventory,
@@ -232,6 +238,7 @@ def run_once(
         source_commit=source_commit,
         peer_identity=peer_identity,
         pass_index=pass_index,
+        run_result="PASS" if overall else "FAIL",
         preflight_problems=preflight_problems,
         crapi_inventory=crapi_inventory or {},
         discarded=list(discarded or []),

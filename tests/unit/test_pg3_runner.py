@@ -115,7 +115,8 @@ def test_manifest_has_required_fields():
         "frozen_corpus_commit",
         "runner_source_commit",
         "pass_identity",
-        "completion_status",
+        "run_reached_end",
+        "run_result",
         "attesting_peer",
         "crapi_images",
         "discarded_interruptions",
@@ -125,11 +126,41 @@ def test_manifest_has_required_fields():
         assert field in m, f"manifest missing {field}"
     assert m["frozen_corpus_commit"] == "7e3067e"
     assert m["precision"]["denominator"] == 6
+    # completion and result are now two independent fields; the conflated
+    # single "completion_status" string is gone.
+    assert "completion_status" not in m
+    assert m["run_reached_end"] is True
+    assert m["run_result"] == "PASS"
     # every arm records its evidence source + replay counts
     for entry in m["arms"]:
         assert "evidence_source" in entry
         assert "oracle_replay_requests" in entry
         assert "target_requests" in entry
+
+
+def test_manifest_run_result_reflects_fail_but_still_reached_end():
+    # A failed run legitimately reaches the end; the two fields must be
+    # independent so a FAIL run is never mislabelled as a clean "completed".
+    def runner_fn(arm):
+        if arm["id"] == "fixed-minted":
+            return None  # not measured -> run FAILs
+        return _golden(arm)
+
+    result = _run(runner_fn)
+    assert result.passed is False
+    m = result.manifest
+    assert m["run_reached_end"] is True
+    assert m["run_result"] == "FAIL"
+
+
+def test_manifest_run_result_fail_on_preflight_problem():
+    # A preflight problem sinks the run; run_result must say FAIL even though
+    # every measured arm passed and the run reached its end.
+    result = _run(_golden_runner, preflight_problems=["crapi image digest mismatch"])
+    assert result.passed is False
+    m = result.manifest
+    assert m["run_reached_end"] is True
+    assert m["run_result"] == "FAIL"
 
 
 def test_manifest_excludes_secrets():
