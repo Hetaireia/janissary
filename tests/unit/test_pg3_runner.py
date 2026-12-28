@@ -258,3 +258,17 @@ def test_manifest_excludes_secrets():
     assert secret_salt not in blob
     # and no 64-hex raw-key-looking field under a key named like a secret
     assert "hmac_key" not in blob and "salt" not in blob
+
+
+def test_utc_run_stamp_works_without_datetime_utc(monkeypatch):
+    """Regression: the run-directory timestamp must not depend on
+    ``datetime.UTC`` (Python 3.11+). On Python 3.10 the live ``main()`` path
+    (``pg3_runner.py`` run-dir stamp) raised ``AttributeError: module
+    'datetime' has no attribute 'UTC'``. Simulate 3.10 by removing the
+    attribute and confirm the stamp is still produced; CI's real py3.10 shard
+    is the authoritative check.
+    """
+    monkeypatch.delattr(runner._dt, "UTC", raising=False)
+    stamp = runner._utc_run_stamp()
+    assert stamp.endswith("Z")
+    assert len(stamp) == 16  # YYYYMMDDTHHMMSSZ
