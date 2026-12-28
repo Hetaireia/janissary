@@ -88,6 +88,27 @@ def test_start_marker_has_required_schema(tmp_path):
     assert data["container_lifecycle_id"] == "lc:deadbeef"
 
 
+def test_start_marker_default_timestamp_is_py310_compatible(tmp_path, monkeypatch):
+    # datetime.UTC is Python 3.11+. The repo's CI matrix includes py3.10, so the
+    # default started_at must not use it. Simulate a 3.10 datetime (no UTC attr)
+    # and confirm write_start_marker still produces a valid Zulu timestamp.
+    import datetime as real_dt
+
+    class _NoUTC:
+        timezone = real_dt.timezone
+        datetime = real_dt.datetime
+
+        def __getattr__(self, name):
+            if name == "UTC":
+                raise AttributeError("module 'datetime' has no attribute 'UTC'")
+            return getattr(real_dt, name)
+
+    monkeypatch.setattr(gate, "_dt", _NoUTC())
+    p = gate.write_start_marker(tmp_path / "p1", **_marker_kwargs())  # no started_at
+    data = json.loads(p.read_text(encoding="utf-8"))
+    assert data["started_at"].endswith("Z") and "T" in data["started_at"]
+
+
 def test_start_marker_write_is_atomic_no_tmp_left(tmp_path):
     rd = tmp_path / "p1"
     gate.write_start_marker(rd, **_marker_kwargs())

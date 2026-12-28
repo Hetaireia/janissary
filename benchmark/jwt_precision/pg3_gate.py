@@ -143,7 +143,7 @@ def write_start_marker(
         "run_id": run_id,
         "pass_index": pass_index,
         "started_at": started_at
-        or _dt.datetime.now(_dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        or _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "frozen_corpus": frozen_corpus,
         "resolved_image_digests": resolved_image_digests,
         "container_lifecycle_id": container_lifecycle_id,
