@@ -2,11 +2,11 @@
 
 JANISSARY separates finding a signal from proving it. Discovery components (the HTTP scanner and its oracles, the protocol and identity probes, the heuristic engine) produce candidates. Only `VerificationEngine` can turn a candidate into a verified finding, and anything it cannot prove is kept in a separate candidate stream rather than dropped or promoted.
 
-<p align="center"><img src="branding/janissary-architecture-diagram.svg" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 13 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its ten-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></p>
+<p align="center"><img src="branding/janissary-architecture-diagram.svg" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 15 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its ten-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></p>
 
 ## Detection mechanisms
 
-Thirteen oracle functions in `src/janissary/detection/`, each gated by a baseline comparison or a paired control probe, plus protocol, identity and recon probes. *Result* is what the confirmer chain below does with a hit.
+Fifteen oracle functions in `src/janissary/detection/`, each gated by a baseline comparison or a paired control probe, plus protocol, identity and recon probes. *Result* is what the confirmer chain below does with a hit.
 
 | Class | Mechanism | Result | Status |
 |---|---|---|---|
@@ -22,6 +22,8 @@ Thirteen oracle functions in `src/janissary/detection/`, each gated by a baselin
 | Weak randomness | Weak RNG class leaked into the response | verified | shipped |
 | Trust boundary | Injected marker echoed into a session sink | verified | shipped |
 | Insecure cookie | Reflected marker in a cookie set without `Secure` | verified | shipped |
+| Cache poisoning | A cache key inferred from a control pair, then a poisoned entry read back (ADR-095, M121); promoted default-on against a recorded recall floor and false-candidate ceiling | verified | shipped |
+| Next.js middleware-subrequest | A Next.js framework request mutation that flips a security verdict against a stable baseline; first slice is the `x-middleware-subrequest` authorization bypass (ADR-094, M122) | verified | shipped |
 | Host-header ACL bypass | Host-header variation against access controls | candidate | shipped |
 | IDOR | Tri-session (A / B / C) cross-identity comparison | candidate | shipped |
 | GraphQL | Endpoint detection, introspection, field-suggestion leakage, accepted query depth and alias count, batching | candidate | shipped |

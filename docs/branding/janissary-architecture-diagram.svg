@@ -93,8 +93,8 @@
 <rect x="740" y="398" width="232" height="34" rx="6" fill="none" stroke="#C9A45C" stroke-width="3" opacity=".55" filter="url(#glow)"/>
 <rect x="740" y="398" width="232" height="34" rx="6" fill="url(#hfill)" stroke="#C9A45C" stroke-width="1.8"/>
 <text x="856" y="421" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.1" font-weight="700" fill="#DCC9A0">VerificationEngine</text>
-<rect x="218" y="400" width="470" height="314" rx="6" fill="url(#fill)" stroke="#8A7658" stroke-width="1.5"/>
-<text x="453" y="426" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" font-weight="700" fill="#DCC9A0">Specialised signals · 13 baseline-gated oracles</text>
+<rect x="218" y="400" width="470" height="352" rx="6" fill="url(#fill)" stroke="#8A7658" stroke-width="1.5"/>
+<text x="453" y="426" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" font-weight="700" fill="#DCC9A0">Specialised signals · 15 baseline-gated oracles</text>
 <text x="234" y="444" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.8" font-weight="600" fill="#EDEDED">Path traversal</text>
 <text x="234" y="464" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.0" font-weight="400" fill="#B3AFA6">existence · path echo · collapse · convergence · static asset ·</text>
 <text x="234" y="481" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.0" font-weight="400" fill="#B3AFA6">self-referential normalisation · reflection guard ·</text>
@@ -110,6 +110,8 @@
 <text x="234" y="666" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.8" font-weight="600" fill="#EDEDED">SSRF</text>
 <text x="234" y="686" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.0" font-weight="400" fill="#B3AFA6">response-body oracle · out-of-band</text>
 <text x="234" y="703" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.0" font-weight="400" fill="#B3AFA6">collaborator, DNS vs HTTP (ADR-034)</text>
+<text x="234" y="723" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="15.8" font-weight="600" fill="#EDEDED">Edge &amp; framework</text>
+<text x="234" y="743" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14.0" font-weight="400" fill="#B3AFA6">cache-key poisoning · Next.js middleware-subrequest</text>
 <rect x="700" y="456" width="312" height="272" rx="6" fill="url(#fill)" stroke="#8A7658" stroke-width="1.5"/>
 <text x="856" y="480" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="17.5" font-weight="600" fill="#EDEDED">Ordered confirmer chain</text>
 <text x="856" y="497" text-anchor="middle" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="500" fill="#B3AFA6">first match decides</text>

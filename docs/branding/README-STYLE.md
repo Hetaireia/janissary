@@ -83,8 +83,11 @@ The README is precision-first; the writing must not outrun the measurement.
 
 - Every number cites a benchmark amendment (`BENCHMARK.md`) or an ADR. No
   unmeasured or estimated figure appears on the page.
-- The **"thirteen baseline-gated oracles"** headline is load-bearing; change it
-  only with a measured basis, not because code was added.
+- The **"fifteen baseline-gated oracles"** headline is load-bearing; change it
+  only with a measured basis, not because code was added. (It moved from
+  thirteen to fifteen when the cache-poison (M121, ADR-095) and Next.js
+  middleware-subrequest (M122, ADR-094) oracles were each promoted default-on
+  with a recorded recall floor and false-candidate ceiling.)
 - A **frontier / dormant oracle** (default off) is not a headline capability.
   It joins the capabilities table and the count only when it is promoted
   default-on by its own ADR, with recall and ceiling recorded.
