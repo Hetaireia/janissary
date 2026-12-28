@@ -277,6 +277,41 @@ def test_acceptance_6_and_9_archive_failure_not_stable_pass(tmp_path):
     assert res.verdict == gate.VERDICT_ARCHIVE_FAILED
 
 
+def test_pre_start_bad_evidence_bounds_not_crashes(tmp_path):
+    # Malformed/empty Docker lifecycle evidence arises BEFORE start.json (step 2).
+    # It is a pre-pass readiness failure: it must enter the bounded interruption
+    # path (never crash the orchestrator), consume the interruption budget, make
+    # no governed pass start (no start.json), and never yield STABLE_PASS.
+    calls = {"gp": 0}
+
+    def governed_pass(attempt, run_dir):
+        calls["gp"] += 1
+        (Path(run_dir) / "manifest.json").write_text(
+            json.dumps({"run_result": "PASS"}), encoding="utf-8"
+        )
+        return {"run_result": "PASS"}
+
+    run_dir_for = lambda a: tmp_path / "runs" / f"pass{a}"  # noqa: E731
+    res = gate.run_gate(
+        archive_dir=Path(tempfile.mkdtemp(prefix="pg3-gate-minev-")),
+        repo_root=REPO,
+        readiness=lambda: [],
+        governed_pass=governed_pass,
+        fresh_container=lambda: [],  # empty -> LifecycleEvidenceError pre-start
+        run_dir_for=run_dir_for,
+        run_id="minev",
+        archive_fn=lambda dest, artifacts: gate._archive.ArchiveResult(
+            ok=True, dest=dest
+        ),
+        validate_archive=False,
+        max_interruptions=3,
+    )
+    assert res.verdict == gate.VERDICT_ENV_UNSTABLE  # bounded, never STABLE_PASS
+    assert calls["gp"] == 0  # no governed pass ever started
+    assert not (run_dir_for(1) / "start.json").exists()  # no start marker
+    assert len(res.interruptions) >= 1  # the interruption consumed budget
+
+
 def test_manifest_missing_run_result_binds_fail_not_keyerror(tmp_path):
     # A present-but-malformed manifest (no run_result) classifies COMPLETED_FAIL;
     # run_gate must return a binding FAIL verdict, never leak KeyError and never

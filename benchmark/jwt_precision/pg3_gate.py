@@ -318,6 +318,12 @@ def run_gate(
     The final verdict is three-part (``final_verdict``): STABLE_PASS requires
     run_stable PASS AND two distinct evidence-backed lifecycle ids AND a verified
     archive.
+
+    ``validate_archive`` MUST be True for any live PG-3 run. The fail-closed
+    off-the-Git-tree archive-dir guard lives only in the pre-pass
+    ``validate_archive_dir`` path; passing False skips it (tests use False for
+    injected archive fakes). ``archive_bundle`` does not re-validate the
+    destination, so a live run that disabled this would lose the guard.
     """
     archive_fn = archive_fn or _archive.archive_bundle
     completed: list[dict] = []
@@ -341,7 +347,17 @@ def run_gate(
             raise _runner.RunInterruptedError("; ".join(problems))
 
         # 2. lifecycle id from the actual container evidence (raises if unbacked).
-        lifecycle_id = lifecycle_id_from_evidence(state["evidence"])
+        # This is still PRE-START (before start.json): missing/malformed docker
+        # evidence is a pre-pass readiness failure, so convert it to a bounded
+        # interruption rather than crashing. The handler is scoped to exactly
+        # this one call and this one exception type, so it cannot reclassify any
+        # in-pass failure (there is no lifecycle derivation after the marker).
+        try:
+            lifecycle_id = lifecycle_id_from_evidence(state["evidence"])
+        except LifecycleEvidenceError as exc:
+            raise _runner.RunInterruptedError(
+                f"pre-start container evidence invalid: {exc}"
+            ) from exc
 
         # 3. persist start.json atomically -> the governed pass STARTS here.
         run_dir = Path(run_dir_for(attempt))

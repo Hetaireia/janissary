@@ -104,6 +104,15 @@ def _sha256(path: Path) -> str:
 
 
 def _contains_secret(path: Path) -> bool:
+    """Backstop only: matches secret-bearing KEY NAMES, not credential VALUES.
+
+    This does NOT scan for a raw credential value (e.g. a JWT) that landed in a
+    free-text field such as an ArmResult.reason. The PRIMARY secret exclusion is
+    DurablePerArmLog.append filtering ArmResult.extra to pg3_runner._SAFE_EXTRA_KEYS
+    (and the manifest built via the runner's own _SAFE_EXTRA_KEYS path); this
+    key-name grep is a second line only. Do not treat a clean result as proof the
+    artifact is value-clean.
+    """
     try:
         text = path.read_text(encoding="utf-8")
     except Exception:
