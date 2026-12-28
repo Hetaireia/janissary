@@ -63,13 +63,19 @@ def validate_archive_dir(path, *, repo_root: Path | None = None) -> Path:
         raise ArchiveConfigError("archive destination is required (no default)")
     dest = Path(path).resolve()
 
+    # Fail closed: the inside-Git-tree guard must be PROVEN, never skipped. If
+    # the repo root cannot be determined (git absent / not a repo), we cannot
+    # show the destination is off-tree, so we refuse rather than fall through.
     root = _repo_root(repo_root)
-    if root is not None:
-        try:
-            dest.relative_to(root)
-            raise ArchiveConfigError(f"archive dir is inside the Git tree: {dest}")
-        except ValueError:
-            pass  # outside the repo -- good
+    if root is None:
+        raise ArchiveConfigError(
+            "cannot determine repo root to prove archive dir is off the Git tree"
+        )
+    try:
+        dest.relative_to(root)
+        raise ArchiveConfigError(f"archive dir is inside the Git tree: {dest}")
+    except ValueError:
+        pass  # outside the repo -- good
 
     # write-access + durability probe (create, fsync, read-back, delete).
     try:

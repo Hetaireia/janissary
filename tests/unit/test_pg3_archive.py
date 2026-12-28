@@ -42,6 +42,19 @@ def test_archive_dir_inside_git_tree_rejected():
         arch.validate_archive_dir(inside, repo_root=REPO)
 
 
+def test_unresolvable_repo_root_fails_closed(monkeypatch):
+    # If the repo root cannot be determined (git absent / not a repo), the
+    # inside-Git-tree guard cannot be proven, so validation must REFUSE rather
+    # than skip the check and fall through to the durability probe.
+    base = Path(tempfile.mkdtemp(prefix="pg3-archive-norepo-"))
+    try:
+        monkeypatch.setattr(arch, "_repo_root", lambda explicit: None)
+        with pytest.raises(arch.ArchiveConfigError, match="repo root"):
+            arch.validate_archive_dir(base / "archive", repo_root=None)
+    finally:
+        __import__("shutil").rmtree(base, ignore_errors=True)
+
+
 def test_valid_external_dir_passes_write_probe():
     # a genuinely OUTSIDE-repo dir (OS temp) passes; probe leaves nothing behind.
     base = Path(tempfile.mkdtemp(prefix="pg3-archive-ok-"))
