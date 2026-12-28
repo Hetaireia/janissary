@@ -3,22 +3,18 @@
 **Status:** Proposed
 
 **Date:** 2026-12-28 (codifies the agreement of 2026-12-27)
-**Related:**
-- `docs/strategy/ENTERPRISE-DOSSIER.md` -- the open-core commercial strategy
-  this ADR governs the *engineering boundary* for (Part 7 tiering; Part 8 §3
-  "Keep Public / Keep Private", which already names the private
-  `janissary-enterprise` repo). The dossier is strategy; this ADR is the
-  governed, proposal-time routing decision that implements its boundary.
-- `docs/DETECTION-BACKLOG.md` Tier-3 addendum (2026-11-23): "Browser CSPT /
-  client path sink (enterprise): open-core future engine; not Apache CLI
-  default," and the Tier-3 out-of-scope entries for agent/CDP-dependent work.
-- ADR-021 (Crawler placement -- defer until enterprise demand): the existing
-  precedent that a browser/CDP-dependent capability is routed to the enterprise
-  side rather than the public CLI.
-- `docs/ROADMAP.md`, `docs/FUTURE-STATE-PLAN.md`, `README.md` (§ "open-core").
-- WORKFLOW.md rule 4 (ADR-before-code / proposal discipline) and the oracle
-  registry (`docs/architecture/oracle-registry.md` §3 precision gates) -- both
-  **orthogonal** to this lens (see D3).
+**Related (tracked, public records only):**
+- `docs/DETECTION-BACKLOG.md`: the Tier-3 addendum (2026-11-23) -- "Browser CSPT
+  / client path sink (enterprise): open-core future engine; not Apache CLI
+  default" -- and the standing Tier-3 ruling that IAST / agent-on-target work is
+  out of scope (the pure-black-box principle).
+- `docs/decisions/ADR-021-crawler-placement.md` (Crawler placement -- defer until
+  enterprise demand): the existing precedent that a browser/CDP-dependent
+  capability is routed to the enterprise side rather than the public CLI.
+- `README.md` (§ "open-core"): the public statement of the open-core model.
+- `docs/WORKFLOW.md` rule 4 (ADR-before-code / proposal discipline) and the
+  oracle registry (`docs/architecture/oracle-registry.md` §3 precision gates) --
+  both **orthogonal** to this lens (see D3).
 
 ## Context
 
@@ -26,11 +22,11 @@
 **merged == publicly released**. The project runs an open-core model in which a
 public *bounty-hunter* tier (the precision-first, black-box, single-operator
 differential DAST CLI) sits beside a withheld *enterprise* tier (browser/CDP
-engine, multi-tenant control plane, compliance features). The commercial shape
-of that split is already documented in `ENTERPRISE-DOSSIER.md`, and individual
-rulings already apply it (ADR-021 defers the crawler to enterprise demand; the
-DETECTION-BACKLOG Tier-3 addendum marks browser CSPT as an enterprise future
-engine).
+engine, multi-tenant control plane, compliance features). Individual rulings in
+the public repository already apply this split: ADR-021 defers the crawler to
+enterprise demand, and the DETECTION-BACKLOG Tier-3 addendum marks browser CSPT
+as an enterprise future engine while keeping IAST / agent-on-target work out of
+scope.
 
 What the repository lacks is a **governed, enumerable, proposal-time test** for
 which side of that boundary a *new component* falls on, applied *before*
@@ -97,6 +93,12 @@ implementation**, using the D1 checklist. The proposal (its ADR, backlog entry,
 or SDD brief) records: the tier, which tripwire(s) it trips (if any), and -- for
 a split under D2 -- which component is withheld and which core stays public.
 
+This checklist is **mandatory proposal-time governance, enforced through
+documented reviewer acceptance**: the reviewer confirms and records the tier
+classification as part of accepting the proposal. It is **not** an automated
+mechanism -- no CI check or tooling enforces the routing unless such enforcement
+is separately designed, specified, and implemented.
+
 This gate runs **alongside**, and does not replace:
 - the WORKFLOW ADR-before-code rule (rule 4), and
 - the oracle-registry §3 precision gates.
@@ -131,9 +133,10 @@ it supersedes none of them:
   addendum marking browser CSPT as an enterprise future engine. Routing such a
   component to `janissary-enterprise` is the existing posture, now made general.
 - **Tripwire #2 (agent-on-target / IAST / eBPF)** aligns with, and does **not**
-  override, the existing Tier-3 out-of-scope ruling for gray-box / agent-on-
-  target work (DETECTION-BACKLOG Tier-3 addendum; the gray-box/IAST path-
-  traversal idea is recorded **not-adopted**). Classifying such a capability
+  override, the standing Tier-3 ruling that IAST / agent-on-target work is out of
+  scope -- the pure-black-box principle (`docs/DETECTION-BACKLOG.md` Tier-3,
+  including the gray-box / IAST / eBPF sidecar recorded there as a note against
+  that ruling rather than as a backlog item). Classifying such a capability
   "enterprise" here does **not** authorize building it -- in either repository --
   while it remains out of scope. Admitting it into scope requires a **separate
   ADR amending that ruling**; only then does this lens route it.
@@ -157,6 +160,16 @@ This ADR applies to components **proposed from its acceptance onward**. It does
 **not** reclassify any already-shipped or in-flight component, and nothing in it
 is to be read as moving existing work off the public repository.
 
+### D7 -- Amending this boundary
+
+Any change to this classification boundary -- the four tripwires (D1), the
+component-level rule (D2), the proposal-time gate (D3), the enterprise
+destination (D4), the scope-admission relationship (D5), or the current-scope
+protection (D6) -- requires a **subsequent governed ADR** that amends or
+supersedes this one. The boundary is not changed by edit, by convention, by a
+strategy note, or by a one-off ruling; it changes only through the same ADR
+review discipline that established it.
+
 ## Worked examples (classification boundaries)
 
 | Candidate component | Tripwire? | Tier | Notes |
@@ -164,7 +177,7 @@ is to be read as moving existing work off the public repository.
 | Pure black-box HTTP differential oracle (e.g. a new header/param oracle) | none | **Public** | The default shape of Janissary detection. |
 | Optional rendered-DOM confirmation signal inside an otherwise black-box oracle | #1 | **Enterprise (component only)** | D2: the oracle core stays public; only the DOM signal is withheld. |
 | Authenticated crawler / SPA state graph | #1 | **Enterprise** | Matches ADR-021 (crawler deferred to enterprise demand). |
-| OAuth2 / SAML multi-step login + token-refresh state machine | #3 (and session scale) | **Enterprise** | Beyond single-operator one-shot; dossier Keep-Private. |
+| OAuth2 / SAML multi-step login + token-refresh, run by the single-operator CLI over HTTP | none | **Public** | Multi-step authentication alone is not scale/orchestration (#3); classify by architecture, not step count. It is Enterprise only if a *component* needs a browser for an IdP's client-side consent flow (#1, that component) or is wired into multi-tenant / fleet machinery (#3). |
 | On-target IAST / eBPF sensor | #2 | **out of scope** | D5: out of scope under the Tier-3 ruling; classification does not admit it. Needs a scope-amending ADR first. |
 | PCI/HIPAA PDF compliance report templates | #4 | **Enterprise** | Built for sale, not for a hunter's own triage. |
 | Hosted control plane UI / RBAC / fleet scheduling | #3 | **Enterprise** | Multi-tenant orchestration. |
@@ -196,10 +209,9 @@ implementation.
 
 ## Alternatives considered
 
-1. **Keep the lens as strategy prose only (`ENTERPRISE-DOSSIER.md`).** Rejected:
-   the dossier describes the commercial boundary but is not a governed,
-   proposal-time gate; it is re-interpreted at each margin and is not enforced by
-   the ADR review discipline.
+1. **Keep the lens as strategy prose or working notes only.** Rejected: prose
+   that is not a governed, proposal-time gate is re-interpreted at each margin and
+   is not enforced by the ADR review discipline.
 2. **Capability-level classification (whole feature public or whole feature
    enterprise).** Rejected: over-classifies -- a single browser-dependent signal
    would exile an otherwise-public oracle, hollowing out the public CLI. D2's
@@ -207,15 +219,16 @@ implementation.
 3. **Two tier labels without an enumerable tripwire list.** Rejected: that is the
    status quo, a judgment call at every margin. The four written tripwires
    replace the judgment with a check.
-4. **A lighter ADR that only points at the dossier.** Rejected: the user's
-   direction is to codify the exact 27-December agreement (tripwires,
+4. **A lighter ADR that only points at external strategy notes.** Rejected: the
+   agreed direction is to codify the exact 27-December agreement (tripwires,
    component-level rule, proposal-time gate, enterprise destination, current-
-   scope protection) as a first-class decision.
+   scope protection) as a first-class, self-contained decision.
 
 ## Falsifiers / review focus
 
 - **F1.** A future proposal that trips a tripwire but is routed to the public
-  repo would falsify D1/D4 adherence -- the gate must block it at proposal time.
+  repo would falsify D1/D4 adherence -- reviewer acceptance must reject it at
+  proposal time.
 - **F2.** A whole capability pushed to enterprise because one component tripped a
   wire would violate D2 -- the reviewer checks that only the tripped component is
   withheld.
