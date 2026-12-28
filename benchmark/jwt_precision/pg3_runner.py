@@ -267,6 +267,11 @@ def _git_head() -> str:
         return "unknown"
 
 
+def _utc_run_stamp() -> str:
+    # datetime.timezone.utc works on Python 3.10; datetime.UTC is 3.11+.
+    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
 def _import_by_path(mod: str, path: Path):  # pragma: no cover - thin helper
     spec = importlib.util.spec_from_file_location(mod, path)
     m = importlib.util.module_from_spec(spec)
@@ -355,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - live/Docke
             crapi_inventory=inventory,
         )
 
-    run_dir = HERE / "pg3-runs" / _dt.datetime.now(_dt.UTC).strftime("%Y%m%dT%H%M%SZ")
+    run_dir = HERE / "pg3-runs" / _utc_run_stamp()
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "manifest.json").write_text(
         json.dumps(result.manifest, indent=2), encoding="utf-8"
