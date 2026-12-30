@@ -692,4 +692,4 @@ attempted case via --attesting-url.
 - Limitation (unchanged): measures non-interference on the Benchmark path-traversal corpus with the
   minted-bearer path live; not proof of production-grade cross-instance detection. Default-on (Stage G)
   remains a separate decision.
-- Evidence: d7-scratch/d7-f5-diff-r3.json, d7-scratch/d7-f5-diff.txt, d7-scratch/d7-peer-on.log.
+- Evidence: d7-scratch/d7-f5-diff-r3.json, d7-scratch/d7-f5-diff-r3.txt, d7-scratch/d7-peer-on.log.
