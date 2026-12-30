@@ -498,7 +498,7 @@ promotion valid, the flip would be:
 
 - `src/janissary/cli.py` (currently lines 2499--2501): `--jwt-cross-instance-oracle`
   `action="store_true", default=False` -> `action=argparse.BooleanOptionalAction,
-  default=True`, help gaining "Disable with `--no-jwt-cross-instance-oracle`" (the
+  default=True`, help gaining "REJECTED proposal - disable with `--no-jwt-cross-instance-oracle`" (the
   ADR-095 Promotion Amendment 2 shape).
 - `src/janissary/engine/scanner.py` (currently line 1115): the `Scanner`
   constructor default stays `False` for Python-API back-compat (the ADR-091 /
