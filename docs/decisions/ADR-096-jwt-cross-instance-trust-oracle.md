@@ -693,3 +693,42 @@ attempted case via --attesting-url.
   minted-bearer path live; not proof of production-grade cross-instance detection. Default-on (Stage G)
   remains a separate decision.
 - Evidence: d7-scratch/d7-f5-diff-r3.json, d7-scratch/d7-f5-diff-r3.txt, d7-scratch/d7-peer-on.log.
+
+## Measurement Amendment 4 (Promotion -- Stage G, 2026-12-30) -- post-flip F5 pair: the oracle is reached without a flag
+
+Stage G is settled by measurement: the JWT cross-instance oracle now runs on a scan that names an
+attesting peer (--attesting-url) without --jwt-cross-instance-oracle. The positive flag
+(--jwt-cross-instance-oracle) still selects the oracle on its own; it is a
+store_true opt-in (default off) with no --no- form. Activation is therefore
+SCOPED, not globally default-on: with no --attesting-url the oracle stays dormant, so the own-token
+false positive accepted in Promotion Amendment 2 stays unreachable (a fire still requires a token
+minted against a named peer, foreign by construction).
+
+- Image: janissary/owasp-benchmark:20cbf3d-ldapfix (the pinned digest of Amendment 3); one fresh
+  container per pass.
+- OFF: 20261230T121104Z-janissary-r1 -- 82 findings (findings.jsonl, 82 rows). No peer
+  process running: the flagless default is exercised as dormant.
+- ON:  20261230T122648Z-janissary-r2 -- 82 findings (findings.jsonl, 82 rows). ON env carries
+  --attesting-url http://127.0.0.1:18080 --attesting-username operator --attesting-password s3cret and
+  NOT --jwt-cross-instance-oracle. This is the difference from the Amendment 3 pair, which still
+  passed the explicit flag.
+- Differential keyed on (BenchmarkTest case, finding_type, parameter):
+  lost = 0   gained = 0   jwt_cross_instance_trust_oracle in ON = 0
+- Liveness: 241 POST /login at the attesting peer during the ON pass (242 lines in d7-peer-postflip.log
+  minus the 1 pre-pass smoke line; attempted cases 241 from case_attempts.jsonl), inside the
+  240-280 band (True); attesting-warning lines in the runner log: 0.
+- Activation controls: a flagless smoke exits 0 with 1 peer login (attesting-url alone activates).
+  The control attempted with --no-jwt-cross-instance-oracle exits 64 (argparse rejects the
+  flag: no such option; --jwt-cross-instance-oracle is a store_true opt-in, default off).
+  Dormancy is evidenced instead by the OFF pass: no attesting peer named, 82 findings, no jwt.
+- Cost: with a peer named, each scanned route runs the oracle GET-only matrix (at most 6 requests,
+  fixture arms); this pair shows no interference (lost 0 / gained 0).
+- RESULT: PASS
+- D8 ("opt-in, default off") is superseded by scoped activation as stated above; the flag semantics
+  are the only part of D8 that changes, and D1-D7 and D9 stand.
+- Code pin: the flip commit is recorded in the evidence json (2026-12-30-stage-g-postflip-pair.json); no hex ref is written in
+  this ADR (D-12).
+- Limitation (unchanged): non-interference and liveness on the Benchmark path-traversal corpus, not
+  proof of production-grade cross-instance detection.
+- Evidence: benchmark/jwt_precision/runs/2026-12-30-stage-g-postflip-pair.txt and benchmark/jwt_precision/runs/2026-12-30-stage-g-postflip-pair.json
+
