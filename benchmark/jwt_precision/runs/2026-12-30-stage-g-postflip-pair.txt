@@ -5,7 +5,7 @@ OFF run: 20261230T121104Z-janissary-r1  findings=82  rows=82  (no peer running)
 ON  run: 20261230T122648Z-janissary-r2  findings=82  rows=82  (flagless activation)
 differential: lost=0 gained=0 jwt_cross_instance_trust_oracle_in_on=0 verdict=PASS
 liveness: peer log d7-peer-postflip.log POST /login lines=242  attempted=241  derived smoke baseline=1  on-pass=241  band240-280=True
-flip commit: a7cf885  (committed by this run: False)  last commit touching cli.py: ba3ee0a
+flip commit: ba3ee0a  (scoped activation on main; not produced by this run)  last commit touching cli.py: ba3ee0a
 runner log: f5-postflip-on.log   attesting-warning lines: 0   safe-abort lines: 1
 kill-switch control: control attempt with --no-jwt-cross-instance-oracle exits 64: argparse rejects the flag (no negative form exists; --jwt-cross-instance-oracle is store_true, default off). Dormancy evidenced by the OFF pass: no attesting peer named, 82 findings, no jwt.
 ON env file: tools-d7-on-flagless.env

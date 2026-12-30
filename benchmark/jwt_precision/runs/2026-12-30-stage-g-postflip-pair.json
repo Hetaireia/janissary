@@ -24,6 +24,6 @@
     "attesting_warnings":  0,
     "safe_abort_lines":  1,
     "kill_switch_control":  "control attempt with --no-jwt-cross-instance-oracle exits 64: argparse rejects the flag (no negative form exists; --jwt-cross-instance-oracle is store_true, default off). Dormancy evidenced by the OFF pass: no attesting peer named, 82 findings, no jwt.",
-    "activation":  "flagless: --attesting-url alone activates; --no-jwt-cross-instance-oracle suppresses",
+    "activation":  "scoped activation: --attesting-url alone runs the oracle (shipped on main; not added by this branch); --jwt-cross-instance-oracle stays store_true opt-in (default off) with no --no- form (argparse exit 64); without --attesting-url the oracle is dormant (OFF pass)",
     "kill_switch_exit_code":  64
 }
