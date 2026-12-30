@@ -717,8 +717,10 @@ minted against a named peer, foreign by construction).
 - Liveness: 241 POST /login at the attesting peer during the ON pass (242 lines in d7-peer-postflip.log
   minus the 1 pre-pass smoke line; attempted cases 241 from case_attempts.jsonl), inside the
   240-280 band (True); attesting-warning lines in the runner log: 0.
-- Activation controls: a flagless smoke exits 0 with 1 peer login (attesting-url alone activates).
-  The control attempted with --no-jwt-cross-instance-oracle exits 64 (argparse rejects the
+- Activation controls: a flagless smoke exits 0 with 1 peer login (--attesting-url alone activates).
+  The control attempted with --no-jwt-cross-instance-oracle exits 64 (argparse rejects the flag:
+  no such option; --jwt-cross-instance-oracle is a store_true opt-in, default off). Dormancy is
+  evidenced by the OFF pass: no attesting peer named, 82 findings, no jwt finding.
   flag: no such option; --jwt-cross-instance-oracle is a store_true opt-in, default off).
   Dormancy is evidenced instead by the OFF pass: no attesting peer named, 82 findings, no jwt.
 - Cost: with a peer named, each scanned route runs the oracle GET-only matrix (at most 6 requests,
