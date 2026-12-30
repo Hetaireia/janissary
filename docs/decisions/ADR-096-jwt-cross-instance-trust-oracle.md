@@ -667,13 +667,23 @@ attempted case via --attesting-url.
 - Differential keyed on (BenchmarkTest case, finding_type, parameter):
   lost = 0   gained = 0   jwt_cross_instance_trust_oracle in ON = 0
   ON findings on non-vulnerable cases = 0   (vulnerable column: vulnerable; 268 CSV rows)
-- Liveness: 241 POST /login at the peer during the ON pass (one per attempted case).
-  Denomination: 268 CSV rows, 241 attempted (case_attempts.jsonl: 482 events =
-  241 case_ids x 2), 27 not attempted and recorded in the run dir: skipped.jsonl 27 / case_missing.jsonl 27 / case_zero_observations.jsonl 2;
-  the three id sets are disjoint (overlap 27) and their union equals CSV-minus-attempted exactly.
-  Raw peer log: 242 '[peer] POST /login' lines = 1 pre-pass smoke + 241 in-pass
-  (substring 'POST /login' also matches 1 banner line, which is why a naive count reads 243).
-- ON runner log: UTF-16LE (PS 5.1 Tee-Object); decoded, 0 attesting warnings, 0 aborts, findings written 82.
+- Liveness: 241 POST /login at the peer during the ON pass -- one mint per attempted case.
+  Denominator: 268 CSV rows = 27 not attempted + 241 attempted (268 = 27 + 241 exactly).
+  case_attempts.jsonl holds 482 events = 241 distinct case_ids x 2 (one attempt_started +
+  one attempt_finished per id; per-id histogram {2: 241}).
+  The 27 not-attempted cases are ONE category reported over TWO channels: skipped.jsonl (27)
+  and case_missing.jsonl (27, reason not_reached) are identical id sets (overlap 27) and equal
+  CSV-minus-attempted exactly. Duplicate reporting channels, not two categories, not counted twice.
+  case_zero_observations.jsonl holds 2 DIFFERENT cases (BenchmarkTest00134, BenchmarkTest00135; rc=2,
+  abort_reason empty body) that WERE attempted: they sit INSIDE the 241, disjoint from the 27.
+  Set arithmetic: skipped = case_missing = not-attempted (27); zero-obs (2) is a subset of
+  attempted; overlap of skipped/case_missing with zero-obs = 0; union of the three files = 29 ids
+  = 27 not-attempted + 2 attempted-with-zero-observations. 27 + 241 + 2 = 270 is wrong.
+  The runner log's '2 safe-case aborts (rc=2; expected, not failures)' is exactly those two.
+  Raw peer log: 242 '[peer] POST /login' lines = 1 pre-pass smoke + 241 in-pass (substring
+  'POST /login' also matches 1 banner line, which is why a naive count reads 243).
+- ON runner log: UTF-16LE (PS 5.1 Tee-Object); decoded, 0 attesting warnings, 2 safe-case aborts
+  (rc=2, expected, not failures), findings written 82.
 - RESULT: PASS
 - D-12 note: scripts/doc_reference_baseline.txt gains two entries (23 -> 25) via
   check_doc_references.py --write-baseline: 20cbf3d (a Docker tag in this ADR, not a commit) and
