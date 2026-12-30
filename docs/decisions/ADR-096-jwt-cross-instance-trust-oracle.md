@@ -648,3 +648,38 @@ does not depend on it, since flag-on on a fresh container already shows no delta
 
 Promotion remains a separate decision (Stage G); this amendment records the F5
 gate as met and does not flip the default.
+
+## Measurement Amendment 3 (2026-12-30) -- D7-path F5 pair: ON pass carries a minted foreign bearer
+
+Closes the F5 gap left open by Measurement Amendment 2 (its ON pass carried no bearer and stopped
+at the oracle's scheme != bearer early return). This pair runs the oracle's replay matrix on each
+attempted case via --attesting-url.
+
+- Image: janissary/owasp-benchmark:20cbf3d-ldapfix
+  (sha256:f97becf3be5b816a57dde96fbe4e85269daa5229d43069648a1b762d612d9b82); one fresh container
+  per pass (rm -f + run between passes; ports 10389/8080 OPEN and curl 200 on BenchmarkTest00021 first).
+- OFF: 20261226T144124Z-janissary-r1 -- 82 findings (findings.jsonl, 82 distinct keys)
+- ON:  20261230T064253Z-janissary-r3 -- 82 findings (findings.jsonl, 82 distinct keys)
+  ON env: tools-d7-on.env (d7-scratch) = tools.env + JANISSARY_SCAN_EXTRA=--jwt-cross-instance-oracle
+  --attesting-url http://127.0.0.1:18080 --attesting-username operator --attesting-password s3cret
+  Peer: benchmark/jwt_precision/attesting_peer_serve.py (POST /login -> fixture foreign JWT);
+  origin_key 127.0.0.1:18080 != 127.0.0.1:8080, so the token is foreign by construction.
+- Differential keyed on (BenchmarkTest case, finding_type, parameter):
+  lost = 0   gained = 0   jwt_cross_instance_trust_oracle in ON = 0
+  ON findings on non-vulnerable cases = 0   (vulnerable column: vulnerable; 268 CSV rows)
+- Liveness: 241 POST /login at the peer during the ON pass (one per attempted case).
+  Denomination: 268 CSV rows, 241 attempted (case_attempts.jsonl: 482 events =
+  241 case_ids x 2), 27 not attempted and recorded in the run dir: skipped.jsonl 27 / case_missing.jsonl 27 / case_zero_observations.jsonl 2;
+  the three id sets are disjoint (overlap 27) and their union equals CSV-minus-attempted exactly.
+  Raw peer log: 242 '[peer] POST /login' lines = 1 pre-pass smoke + 241 in-pass
+  (substring 'POST /login' also matches 1 banner line, which is why a naive count reads 243).
+- ON runner log: UTF-16LE (PS 5.1 Tee-Object); decoded, 0 attesting warnings, 0 aborts, findings written 82.
+- RESULT: PASS
+- D-12 note: scripts/doc_reference_baseline.txt gains two entries (23 -> 25) via
+  check_doc_references.py --write-baseline: 20cbf3d (a Docker tag in this ADR, not a commit) and
+  ad125a2d (ADR-099:282, pre-existing at 1a0a288). The baseline header says entries are normally
+  removed, never added -- recorded here as a deliberate exception.
+- Limitation (unchanged): measures non-interference on the Benchmark path-traversal corpus with the
+  minted-bearer path live; not proof of production-grade cross-instance detection. Default-on (Stage G)
+  remains a separate decision.
+- Evidence: d7-scratch/d7-f5-diff-r3.json, d7-scratch/d7-f5-diff.txt, d7-scratch/d7-peer-on.log.
