@@ -2,7 +2,7 @@
 
 **Status:** Proposed
 
-**Date:** 2027-01-01 (revised same day after two reviews: D2-D6, F2-F8)
+**Date:** 2027-01-01 (revised same day after review: D2-D6, F2-F8, Stage B gates)
 
 **Related (tracked, public records only):**
 - `benchmark/fp_floor/` -- the four existing negative-corpus arms this ADR
@@ -294,11 +294,16 @@ squash merge.
 the gate must hold at merge. The release workflow's own green-CI requirement
 protects only the published packages and comes too late.
 
-- `main` is protected by a branch rule or repository ruleset that requires a
-  pull request and all five `pytest (py3.10)` to `pytest (py3.14)` checks, with
-  no bypass, administrators included.
-- As of 2027-01-01 `main` has no such rule. Enabling it is a maintainer action
-  and is **a precondition: no D-99..D-103 code merges before it is active**.
+- `main` is protected by a repository ruleset that requires a pull request, a
+  branch up to date with `main`, and all five `pytest (py3.10)` to
+  `pytest (py3.14)` checks from GitHub Actions, with no bypass, administrators
+  included.
+- The maintainer enabled it on 2027-01-01 (ruleset 30982341). The GitHub API
+  reads it back as active on `main` with an empty bypass list. An open pull
+  request with its checks still running reported `BLOCKED`.
+- It must stay active: **no D-99..D-103 code merges while it is off or
+  weakened**. An emergency exception is an explicit, recorded change to the
+  rule, never a bypass.
 - Each promotion ADR records the active rule as read back from the GitHub API,
   not as assumed.
 
@@ -335,6 +340,26 @@ its timing check never armed. The WAF page did not finish: the scanner detected
 a WAF, started at a 3 s delay and was stopped at 100 s. Those two results are
 why D4 requires validity as well as a zero, and why `waf-interstitial` must
 bound its pacing, for example through the pacer's injectable `sleep`.
+
+## Stage B acceptance gates
+
+Accepting this ADR accepts a design. Every gate below is **hard**: D-98 Stage B
+is not accepted, and no D-99..D-103 code merges, until all of them pass on the
+exact commit proposed for merge, with CI green on that commit.
+
+| Gate | Proof required |
+|---|---|
+| **G1 defaults** (F4) | One failing case per condition 1-6 of enforcement point 1, with the default conditions shown separately for the CLI, the `Scanner` constructor and another in-package caller |
+| **G2 module changes** (F7) | One failing case each for a missing declaration, an invalid `switched`, an invalid `promotion`, a new uncovered module and an exclusion with no reason |
+| **G3 inventory** | Covered plus excluded modules equal the modules on disk under `src/janissary`; every exclusion and its reason is listed for the reviewer |
+| **G4 validity** (F3) | Each way a run can be invalid is broken on purpose and reports `invalid`, never `valid_zero` |
+| **G5 seed** (D6) | `escaped-reflection` is `valid_zero` and its control fired in the same run |
+| **G6 protection** (F8) | The effective rules on `main` are read back from the GitHub API at that time and match D5 |
+
+G1 and G2 are separate guarantees; neither substitutes for the other. A gate
+is met by a test or readback that can be re-run, not by a statement that it was
+done. A failing case means the check was seen to fail when the fault was
+introduced. A gate that cannot be met reopens this ADR; it is not waived.
 
 ## Falsifiers
 
