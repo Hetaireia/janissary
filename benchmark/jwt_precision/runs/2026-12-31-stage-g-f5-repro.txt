@@ -1,0 +1,33 @@
+Stage G F5 pair - independent re-run with a validated peer instrument
+ADR-096 Measurement Amendment 6 evidence
+written 2026-12-31
+
+Purpose: re-execute the Stage G / D7 F5 non-interference pair on main to confirm
+Measurement Amendment 4 reproduces. Same slice (_pathtraver_only.csv, 268 cases),
+same pinned image, flagless activation (--attesting-url alone).
+
+OFF run: 20261231T091816Z-janissary-r1  findings=82  rows=82  (no peer running)
+ON  run: 20261231T112859Z-janissary-r2  findings=82  rows=82  (flagless activation)
+type split both passes: pathtraver_existence_oracle=72  pathtraver_convergence_oracle=10
+differential keyed on (parameter=BenchmarkTest case, finding_type):
+  lost=0  gained=0  jwt_cross_instance_trust_oracle_in_on=0  verdict=PASS
+liveness: 241 POST /login at the attesting peer during the ON pass (anchored count
+  on a single validated peer: 244 total minus a 3-request pre-pass baseline =
+  241 on-pass logins), inside the 240-280 band (True). attempted cases 241.
+image: janissary/owasp-benchmark:20cbf3d-ldapfix (the pinned digest of Amendment 3/4);
+  one fresh container per pass.
+activation micro-test (one case, before the ON pass): --attesting-url alone (flagless)
+  moved the anchored peer counter by +1 (eager mint, one POST per janissary process);
+  adding --jwt-cross-instance-oracle also +1. Confirms Amendment 4's flagless wording.
+
+Instrument note: an earlier re-run attempt this day read 0 logins. That was an
+instrument artifact, not scanner behaviour: two orphaned attesting-peer processes
+contended on the port and their stdout was not captured, and a login counter had
+matched the peer's ready-banner line. The run above uses a single peer on a fresh
+port, python -u, one log, and a counter anchored to '^[peer] POST /login' with a
+self-test (a direct POST must move it) before the pass. The eager per-process mint
+(cli.py build-scanner path) is why 268 attempted cases yield ~241 logins.
+
+Limitation (unchanged from Amendment 4): non-interference and liveness on the
+Benchmark path-traversal corpus, not proof of production-grade cross-instance
+detection.
