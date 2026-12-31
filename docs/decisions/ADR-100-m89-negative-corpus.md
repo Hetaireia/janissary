@@ -2,7 +2,7 @@
 
 **Status:** Proposed
 
-**Date:** 2027-01-01 (revised same day after review: D2-D6, F2-F6)
+**Date:** 2027-01-01 (revised same day after two reviews: D2-D6, F2-F8)
 
 **Related (tracked, public records only):**
 - `benchmark/fp_floor/` -- the four existing negative-corpus arms this ADR
@@ -33,7 +33,8 @@
   corpus supplies the ceiling half of.
 - `docs/decisions/ADR-097-tooling-classification-lens.md` (Proposed) -- the
   public-vs-withheld lens. It classifies tooling and states no rule for
-  corpora; D2 makes that decision here.
+  corpora; D2 makes that decision here. It also records that in this repository
+  merged == publicly released, which D5 relies on.
 - `benchmark/jwt_precision/corpus.json` -- the single-manifest shape
   considered and rejected for this purpose in D1.
 - ADR-040 and ADR-046 -- their oracle-removal triggers key off "the first
@@ -133,7 +134,7 @@ fields for every arm, including the four that already exist:
 | `scope` | `oracle` (only the listed finding types) or `scan` (the whole default scan) |
 | `finding_types` | the types held to the ceiling; `*` when `scope` is `scan` |
 | `ceiling` | verified and candidate counts, both `0` |
-| `positive_control` | the route that must fire in the same run (family arms) |
+| `control` | the route that proves the arm was armed in the same run (family arms), and its kind: `finding` or `observation` (D4) |
 | `state` | see D4 |
 
 `scope: scan` is the stronger claim and is chosen deliberately per arm. The
@@ -185,9 +186,19 @@ benchmark container.
 
 - the server received the baseline and payload requests;
 - the scan finished normally inside its time limit;
-- for a family arm, its positive control fired in the same run, through the
-  same entry point and configuration. This proves the oracle was armed, so the
+- for a family arm, its control succeeded in the same run, through the same
+  entry point and configuration. This proves the mechanism was armed, so the
   zero is a decision and not a gate that never opened.
+
+**There are two kinds of control:**
+
+- **`finding`** (D-99, D-100, D-101, D-103): a vulnerable twin route on which
+  the oracle must fire.
+- **`observation`** (D-102): D-102 is pacing and health state, not a detection
+  oracle, so its control never expects a finding. A route that serves a known
+  sequence of blocked and 5xx responses must appear in the pacer's recorded
+  events with matching counts, and a healthy twin route must record no backoff
+  and no degraded state. Both routes expect zero findings.
 
 **Every arm run resolves to exactly one state:**
 
@@ -195,7 +206,7 @@ benchmark container.
 |---|---|---|
 | `known_failing` | not implemented, or implemented and failing for a recorded reason | no |
 | `valid_zero` | measurement valid, zero findings in scope | **yes** |
-| `invalid` | harness or environment failure, timeout, target not reached, or control silent | no |
+| `invalid` | harness or environment failure, timeout, target not reached, or control failed | no |
 | `regression` | measurement valid, one or more findings in scope | no; CI fails |
 
 `invalid` fails CI as an error distinct from `regression`. It is never retried
@@ -210,9 +221,13 @@ its family arm is `valid_zero`, its recall floor is met, and its F5 Track-A
 non-interference run passes. D-102 changes pacing, not detection; it needs its
 arm at `valid_zero` and an F5 run, and has no recall floor.
 
-**Every generalisation ships behind its own switch**, default off in both the
-CLI and the `Scanner` constructor. Widening an always-on check in place is not
-allowed: it would be a promotion with nothing to check.
+**Every generalisation ships behind its own switch.** Widening an always-on
+check in place is not allowed.
+
+- The `Scanner` constructor default is `False` and **stays** `False`, including
+  after promotion, so Python API users are never widened silently.
+- The CLI default is off until promotion. Promotion changes the CLI default
+  only.
 
 **Promotion record.** One machine-readable file,
 `oracle-promotions.json` under `benchmark/fp_floor/`, holds one entry per
@@ -220,42 +235,80 @@ promoted switch:
 
 | Field | Content |
 |---|---|
-| `flag`, `adr` | the CLI switch and the ADR that promotes it |
+| `flag`, `parameter`, `adr` | the CLI switch, its `Scanner` parameter, and the ADR that promotes it |
 | `negative_arms` | the arm ids in the index |
 | `recall` | evidence file, floor and measured value |
 | `f5` | evidence file, lost and gained counts, verdict |
 | `source_digest` | digest of the oracle's declared owner modules when the evidence was taken |
 
-**Enforcement point.** A test in the unit suite, so it runs in the pre-push
-hook and in the CI `pytest` matrix. It reads the real defaults from the CLI
-parser and fails when:
+**Enforcement point 1: defaults.** A test in the unit suite, so it runs in the
+pre-push hook and in the CI `pytest` matrix. It reads the defaults from the
+code, not from a document, at every place a scan can be configured:
 
-1. a boolean scan switch is default-on with no promotion entry;
-2. an entry names an arm that is missing, or whose state is not `valid_zero`;
-3. an evidence file is missing, below its floor, or not a pass;
-4. `source_digest` no longer matches, meaning the evidence describes older
+- the CLI parser (`build_parser` in `src/janissary/cli.py`);
+- the `Scanner` constructor signature (`src/janissary/engine/scanner.py`);
+- every other in-package caller of `Scanner`; today that is
+  `src/janissary/agent/adapters.py`. A new caller fails the test until it is
+  covered.
+
+It fails when:
+
+1. a CLI scan switch is default-on with no promotion entry;
+2. a `Scanner` switch parameter defaults to `True`, promoted or not;
+3. a CLI switch and its `Scanner` parameter are not paired, or another caller
+   turns a switch on with no promotion entry;
+4. an entry names an arm that is missing, or whose state is not `valid_zero`;
+5. an evidence file is missing, below its floor, or not a pass;
+6. `source_digest` no longer matches, meaning the evidence describes older
    code.
+
+Defaults already on when the check lands, in the CLI or the constructor, go in
+a grandfathered list that may only shrink, like the D-12 baseline.
+
+**Enforcement point 2: the detection surface.** Checking defaults cannot see an
+always-on check being widened with no switch. A second record,
+`detection-surface.json` under `benchmark/fp_floor/`, closes that silent route.
+It covers **every module under `src/janissary` by default**; a module is left
+out only by a listed exclusion with a written reason that it cannot affect
+what is reported. A hand-picked list would miss some: besides the `detection`
+package, findings are also decided in `engine/upload_probe.py`, `heuristic`,
+`integrations` and `verification`. A new module is covered the day it is added.
+
+Any change to a covered module fails the suite until the same change updates
+its digest with a declaration:
+
+- `no-widening`: the change cannot make anything new fire, with the reason;
+- `switched`: new behaviour sits behind a named switch, which enforcement
+  point 1 must find default-off;
+- `promotion`: a named entry in the promotion record.
+
+There is no fourth option, so an unswitched widening cannot be merged without a
+written declaration that is false.
 
 The arms run in the same suite, so negative evidence is always for the commit
 under test. Recall and F5 runs may need Docker and cannot run there, which is
 why they are tied to the code by digest. A commit SHA would not survive a
 squash merge.
 
-Switches already default-on when the check lands go in a grandfathered list
-that may only shrink, like the D-12 baseline. Stage B delivers the check, and
-it lands **before** any D-99..D-103 code.
+**Required check on `main`.** Merging to `main` is public release (ADR-097), so
+the gate must hold at merge. The release workflow's own green-CI requirement
+protects only the published packages and comes too late.
 
-**What blocks, and what does not:**
+- `main` is protected by a branch rule or repository ruleset that requires a
+  pull request and all five `pytest (py3.10)` to `pytest (py3.14)` checks, with
+  no bypass, administrators included.
+- As of 2027-01-01 `main` has no such rule. Enabling it is a maintainer action
+  and is **a precondition: no D-99..D-103 code merges before it is active**.
+- Each promotion ADR records the active rule as read back from the GitHub API,
+  not as assumed.
 
-- **A release is blocked.** `release.yml` requires a green `ci.yml` run on the
-  exact tagged commit before it builds, so a promotion that fails this check
-  cannot be published.
-- **A merge is not.** `main` has no branch protection, so a red check does not
-  physically prevent a merge. Making it a required check is a maintainer
-  setting, outside this ADR.
-- The check cannot see an always-on check being widened with no switch. The
-  arms catch that only where the change makes one of them fire. Review holds
-  the switch rule.
+Merging without the gate is not an accepted alternative. Stage B delivers both
+enforcement points, before any D-99..D-103 code.
+
+**What remains with review.** The suite can prove that a declaration exists,
+not that it is true. A wrong `no-widening` is caught only if an arm fires or a
+reviewer sees it. The records and tests can also be edited by the change they
+guard, so a change to them is always reviewed as a gate change.
 
 ### D6 -- Seed measurement (prove the harness before anything depends on it)
 
@@ -288,17 +341,23 @@ bound its pacing, for example through the pacer's injectable `sleep`.
   seed), the arm encodes a **current** false positive. It is recorded and fixed
   before the corpus can be a clean floor, not papered over.
 - **F3:** if a run can report `valid_zero` when the target was not reached, the
-  scan did not finish, or the positive control stayed silent, D4 is not a gate.
+  scan did not finish, or the control failed, D4 is not a gate.
   Stage B must include a test that breaks each condition and sees `invalid`.
-- **F4:** if a scan switch can be made default-on, with its arm, recall or F5
-  evidence missing, failing or stale, and the suite still passes, D5 is not
-  enforced. Stage B must include a test that does each of these and sees the
-  check fail. Until that test exists, D5 is a policy, and no D-99..D-103 item
-  may be promoted.
+- **F4:** if a scan switch can be made default-on in the CLI, the `Scanner`
+  constructor or another caller, with its arm, recall or F5 evidence missing,
+  failing or stale, and the suite still passes, D5 is not enforced. Stage B
+  must include a test that does each of these and sees the check fail. Until
+  that test exists, D5 is a policy, and no D-99..D-103 item may be promoted.
 - **F5:** if an arm's false positives can be hidden by moving it from `scan` to
   `oracle` scope with no written reason, D3's scope field is decorative.
 - **F6:** if a later ADR cites a public-corpus pass as evidence about
   real-world pages, it has crossed the D2 evidence boundary.
+- **F7:** if a covered module can change and the suite passes with no
+  updated declaration, the no-switch route is open. Stage B must include a test
+  that changes a module and sees the check fail.
+- **F8:** if a change can reach `main` while a required `pytest` check is red,
+  missing or bypassed, the gate does not hold at the point of release, and
+  promotions stop until it does.
 
 ## Consequences
 
@@ -306,6 +365,8 @@ bound its pacing, for example through the pacer's injectable `sleep`.
   false positive on these structures, without publishing third-party content.
 - A recall gain alone is never a success: it counts only with the negative arm
   and the F5 run beside it.
+- Every change to a covered module, including a refactor, carries a
+  one-line declaration. That is a deliberate cost.
 - Editing an owner module after promotion makes its evidence stale and requires
   a new run. Several D-items edit the same analyzer module, so one F5 run may
   refresh more than one entry.
@@ -320,8 +381,8 @@ bound its pacing, for example through the pacer's injectable `sleep`.
 ## What accepting ADR-100 does NOT authorize
 
 Accepting this ADR authorizes **no** code: it does not build any arm, the
-index, the promotion record or the enforcement check (all D-98 Stage B, a
-separate authorization), change any detector (D-99..D-103),
+index, the two records or the enforcement checks (all D-98 Stage B, a separate
+authorization), change any repository setting, change any detector (D-99..D-103),
 build or publish the real-world corpus, promote any oracle default-on, or run
 any benchmark. It fixes the corpus's shape, home, classification, arm set,
 run contract, and extension rule, and nothing more.
