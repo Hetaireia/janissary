@@ -437,3 +437,24 @@ Acceptance (red first).
   archive_fn is never called and archive_ok is False. Both fail before the fix.
 - green: both pass; the focused PG-3 suite stays green; a full-suite run no
   longer leaves an untracked archive directory in the repo tree.
+
+## Amendment 2 (2026-12-31) -- ADR-098 written; reconcile stale references
+
+Reconciliation only; this amendment makes no new decision and changes none of
+D1-D4, the Ratification Amendment, or Amendment 1.
+
+- **ADR-098 now exists** (`docs/decisions/ADR-098-pg3-passive-preflight.md`,
+  **Proposed**). It documents the as-built passive-preflight instrument, which
+  was merged to `main` via PR #131 (`ca577e6`) ahead of its ADR. This ADR's
+  Context describes ADR-098 as "reserved ... not yet written"; that
+  characterisation is **superseded** -- read it as "written, Proposed."
+- **D1 is ratified** (see the Ratification Amendment, 2026-12-30). The
+  Consequences note that the passive preflight's validation "stays frozen until
+  D1 is accepted" and that it must report crAPI identity UNVERIFIED "while D1 is
+  open" should now be read with D1 **accepted**: the identity contract is
+  settled (identity by `repo@sha256`), and the passive checker inherits it.
+- **No scope change.** Resuming ADR-098's *active* validation (its reachability /
+  identity checks against a live Docker daemon or Track C) remains **not
+  authorized** -- unchanged from the "What accepting ADR-099 does NOT authorize"
+  list. `pg3_passive_preflight.main()` remains **excluded** from the §2 migration
+  exception (diagnostic-only, not editable). ADR-098 affirms both.
