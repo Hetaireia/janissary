@@ -2,31 +2,34 @@
 
 **Status:** Proposed
 
-**Date:** 2026-12-28 (codifies the agreement of 2026-12-27)
+**Date:** 2026-12-28 (codifies the agreement of 2026-12-27; corrected 2027-01-01
+before acceptance: ADR-021 precedence, D8, references)
 **Related (tracked, public records only):**
 - `docs/DETECTION-BACKLOG.md`: the Tier-3 addendum (2026-11-23) -- "Browser CSPT
   / client path sink (enterprise): open-core future engine; not Apache CLI
   default" -- and the standing Tier-3 ruling that IAST / agent-on-target work is
   out of scope (the pure-black-box principle).
-- `docs/decisions/ADR-021-crawler-placement.md` (Crawler placement -- defer until
-  enterprise demand): the existing precedent that a browser/CDP-dependent
-  capability is routed to the enterprise side rather than the public CLI.
-- `README.md` (§ "open-core"): the public statement of the open-core model.
-- `docs/WORKFLOW.md` rule 4 (ADR-before-code / proposal discipline) and the
+- `docs/decisions/ADR-021-crawler-placement.md` (Accepted): defers the browser
+  crawler and commits that, when built, it ships open source under Apache-2.0
+  with no proprietary components. This ADR does not amend it (D5).
+- `docs/decisions/ADR-018-license-framework.md` (Accepted) D2: the commercial
+  layer is the multi-tenant workflow, not the detection logic.
+- `README.md` (§ "Licence"): the public statement of the open-core model.
+- `WORKFLOW.md` (repository root) rule 4 (ADR-before-code / proposal discipline) and the
   oracle registry (`docs/architecture/oracle-registry.md` §3 precision gates) --
   both **orthogonal** to this lens (see D3).
 
 ## Context
 
 `Hetaireia/janissary` is **PUBLIC** and **Apache-2.0** licensed: on it,
-**merged == publicly released**. The project runs an open-core model in which a
+merged code is public at once (D8). The project runs an open-core model in which a
 public *bounty-hunter* tier (the precision-first, black-box, single-operator
 differential DAST CLI) sits beside a withheld *enterprise* tier (browser/CDP
 engine, multi-tenant control plane, compliance features). Individual rulings in
-the public repository already apply this split: ADR-021 defers the crawler to
-enterprise demand, and the DETECTION-BACKLOG Tier-3 addendum marks browser CSPT
-as an enterprise future engine while keeping IAST / agent-on-target work out of
-scope.
+the public repository already draw parts of this line: ADR-018 D2 keeps the
+multi-tenant workflow layer proprietary, ADR-021 D2 keeps the crawler open
+source, and the DETECTION-BACKLOG Tier-3 addendum marks browser CSPT as an
+enterprise future engine while keeping IAST / agent-on-target work out of scope.
 
 What the repository lacks is a **governed, enumerable, proposal-time test** for
 which side of that boundary a *new component* falls on, applied *before*
@@ -51,8 +54,9 @@ A component is **Enterprise** (withheld; routed to the private repo) if it trips
 **any one** of:
 
 1. **Browser / client-side engine.** Needs a browser, CDP, headless Chrome, or a
-   client-side-JS execution engine (rendered-DOM analysis, SPA crawl,
-   browser-based CSPT).
+   client-side-JS execution engine (rendered-DOM analysis, browser-based CSPT,
+   managed browser execution). **Exception:** the browser crawler of ADR-021 and
+   everything it needs to do its job stay open source (D5).
 2. **Agent on the target.** Needs an agent or instrumentation running on the
    target (IAST, eBPF, sidecar) -- i.e. anything that is not pure black-box over
    the wire. (See D5: this does not by itself admit such work into scope.)
@@ -86,18 +90,28 @@ matrix, its confirmer wiring, and its CLI flag stay public; only the
 rendered-DOM signal module is withheld to `janissary-enterprise`, and the public
 oracle degrades gracefully without it.
 
-### D3 -- Proposal-time gate (assign and justify the tier before implementation)
+### D3 -- Proposal-time gate (classify before exposure, confirm before implementation)
 
 The tier is **assigned and justified when a capability is proposed, before any
-implementation**, using the D1 checklist. The proposal (its ADR, backlog entry,
-or SDD brief) records: the tier, which tripwire(s) it trips (if any), and -- for
-a split under D2 -- which component is withheld and which core stays public.
+implementation**, using the D1 checklist, in two stages whose timing is fixed by
+D8:
 
-This checklist is **mandatory proposal-time governance, enforced through
-documented reviewer acceptance**: the reviewer confirms and records the tier
-classification as part of accepting the proposal. It is **not** an automated
-mechanism -- no CI check or tooling enforces the routing unless such enforcement
-is separately designed, specified, and implemented.
+1. **Pre-exposure classification (the proposer).** Before the first push to the
+   public repository (D8), the proposer documents -- in the proposal's ADR,
+   backlog entry, or SDD brief -- the tier, which tripwire(s) it trips (if any),
+   and, for a split under D2, which component is withheld and which core stays
+   public. A classification that is still uncertain is **held, not pushed**:
+   when in doubt, it does not reach `Hetaireia/janissary`.
+2. **Independent reviewer confirmation (the reviewer).** The reviewer verifies
+   that classification and records it as part of accepting the proposal, before
+   implementation. Reviewer acceptance is a check **on** the classification, not
+   a licence that retrospectively authorizes an exposure that should not have
+   happened: material that was enterprise all along was exposed in error the
+   moment it was pushed, and acceptance cannot cure that (D4, F7).
+
+This is **mandatory proposal-time governance**, not an automated mechanism -- no
+CI check or tooling enforces the routing unless such enforcement is separately
+designed, specified, and implemented.
 
 This gate runs **alongside**, and does not replace:
 - the WORKFLOW ADR-before-code rule (rule 4), and
@@ -112,7 +126,7 @@ can pass §3 and still be enterprise-routed. Both checks apply independently.
 
 Enterprise-classified components route **exclusively** to the private repository
 `Hetaireia/janissary-enterprise`, and **never** to the public
-`Hetaireia/janissary` (where merged == released). The private repository carries
+`Hetaireia/janissary` (where merged == public, D8). The private repository carries
 **equivalent** PR/CI/history discipline and is **isolated** from the public
 repository -- no enterprise component is committed, merged, or pushed to the
 public repo at any point.
@@ -128,10 +142,22 @@ The lens governs **where an in-scope component is built**. It does **not** admit
 into scope anything the project's existing scope rulings place out of scope, and
 it supersedes none of them:
 
-- **Tripwire #1 (browser/CDP)** is consistent with ADR-021, which already defers
-  the crawler to enterprise demand, and with the DETECTION-BACKLOG Tier-3
-  addendum marking browser CSPT as an enterprise future engine. Routing such a
-  component to `janissary-enterprise` is the existing posture, now made general.
+- **Tripwire #1 (browser/CDP) is subordinate to ADR-021.** This ADR does not
+  amend ADR-021, and where the two could be read differently, ADR-021 governs.
+  - **The crawler is open source.** The browser crawler, including its core
+    crawling capability, ships under Apache-2.0 in its own public repository
+    with no proprietary components, when an ADR-021 D3 trigger starts the work.
+    It is not routed to `janissary-enterprise`.
+  - **The test for what belongs to the crawler:** if the crawler cannot do the
+    job ADR-021 gives it (finding the endpoints and parameters of an authorized
+    target, including JavaScript-rendered routes) without a component, that
+    component is part of the crawler and is open source. This holds even where
+    the component uses a browser, CDP or client-side JavaScript.
+  - **Anything additional is classified on its own.** Rendered-DOM confirmation
+    signals, browser-based CSPT, managed browser fleets and multi-tenant
+    orchestration are not needed to crawl. Each is classified component by
+    component under D1 and D2. Relabelling a required crawler function as an
+    additional one is a violation of this rule (F5).
 - **Tripwire #2 (agent-on-target / IAST / eBPF)** aligns with, and does **not**
   override, the standing Tier-3 ruling that IAST / agent-on-target work is out of
   scope -- the pure-black-box principle (`docs/DETECTION-BACKLOG.md` Tier-3,
@@ -164,11 +190,40 @@ is to be read as moving existing work off the public repository.
 
 Any change to this classification boundary -- the four tripwires (D1), the
 component-level rule (D2), the proposal-time gate (D3), the enterprise
-destination (D4), the scope-admission relationship (D5), or the current-scope
-protection (D6) -- requires a **subsequent governed ADR** that amends or
-supersedes this one. The boundary is not changed by edit, by convention, by a
-strategy note, or by a one-off ruling; it changes only through the same ADR
-review discipline that established it.
+destination (D4), the scope-admission relationship (D5), the current-scope
+protection (D6), or the public-exposure rule (D8) -- requires a **subsequent
+governed ADR** that amends or supersedes this one. The boundary is not changed
+by edit, by convention, by a strategy note, or by a one-off ruling; it changes
+only through the same ADR review discipline that established it.
+
+### D8 -- Public exposure, mainline integration, and packaged release
+
+Three distinct events, kept apart:
+
+- **Public exposure.** `Hetaireia/janissary` is a public repository, so source,
+  documentation, implementation detail, or any associated artefact becomes
+  public the moment it is pushed there through **any** channel -- a feature
+  branch, a pull request, a CI artefact, or a merge. Exposure begins at the
+  first push, not at merge; deleting a branch later does not take it back. What
+  was pushed must be treated as disclosed from that moment.
+- **Mainline integration.** A change merged into `main` is the public repo's
+  accepted state. Merge is one form of public exposure, not the start of it.
+- **Packaged release.** A version published through the project's package
+  channel (PyPI). Merging to `main` does not make one, and `main` can run ahead
+  of the latest published version.
+
+Because exposure begins at the first push, the proposer's pre-exposure
+classification (D3 stage 1) must be settled **before any push to the public
+repository**, not merely before merge; reviewer confirmation (D3 stage 2) then
+precedes implementation, and cannot retroactively sanction a push that should
+not have happened. A classification still in doubt is held, not pushed.
+Enterprise-classified material (D4) must never be publicly exposed at any stage:
+it is never committed, branched, pull-requested, or pushed to
+`Hetaireia/janissary`, even transiently, and is held until
+`janissary-enterprise` exists (D4).
+
+Where a record says "merged == publicly released", it means mainline
+integration -- which is public, as is every earlier push.
 
 ## Worked examples (classification boundaries)
 
@@ -176,7 +231,8 @@ review discipline that established it.
 | :--- | :--- | :--- | :--- |
 | Pure black-box HTTP differential oracle (e.g. a new header/param oracle) | none | **Public** | The default shape of Janissary detection. |
 | Optional rendered-DOM confirmation signal inside an otherwise black-box oracle | #1 | **Enterprise (component only)** | D2: the oracle core stays public; only the DOM signal is withheld. |
-| Authenticated crawler / SPA state graph | #1 | **Enterprise** | Matches ADR-021 (crawler deferred to enterprise demand). |
+| Browser crawler that finds endpoints and parameters, including JavaScript-rendered routes and pre-authenticated sessions | #1, excepted | **Public (own repository)** | ADR-021 D2: Apache-2.0, no proprietary components. Deferred until an ADR-021 D3 trigger fires. |
+| Managed browser fleet or multi-tenant crawl scheduling built around that crawler | #1, #3 | **Enterprise** | Additional to the crawler; the crawler works without it. |
 | OAuth2 / SAML multi-step login + token-refresh, run by the single-operator CLI over HTTP | none | **Public** | Multi-step authentication alone is not scale/orchestration (#3); classify by architecture, not step count. It is Enterprise only if a *component* needs a browser for an IdP's client-side consent flow (#1, that component) or is wired into multi-tenant / fleet machinery (#3). |
 | On-target IAST / eBPF sensor | #2 | **out of scope** | D5: out of scope under the Tier-3 ruling; classification does not admit it. Needs a scope-amending ADR first. |
 | PCI/HIPAA PDF compliance report templates | #4 | **Enterprise** | Built for sale, not for a hunter's own triage. |
@@ -238,3 +294,12 @@ implementation.
 - **F4.** Treating an agent-on-target/IAST classification as authorization to
   build it (in either repo) would violate D5 -- scope admission still requires a
   separate amending ADR.
+- **F5.** If the open-source crawler cannot do the job ADR-021 gives it because a
+  function it needs was classified as enterprise, D5 has been broken and that
+  function returns to the open-source crawler.
+- **F6.** If a record treats code merged to `main` as undisclosed because no
+  version has been published, it has confused the events in D8.
+- **F7.** If a record, workflow, or tool treats code on an unmerged public
+  branch or pull request as private because it has not yet merged to `main`, it
+  has missed that public exposure begins at the first push (D8) -- and
+  enterprise-classified material must never reach that point (D4).
