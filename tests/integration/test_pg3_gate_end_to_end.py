@@ -221,9 +221,10 @@ def test_e2e_archive_corruption_not_pass(external_dir):
 
 
 def test_e2e_invalid_archive_dir_blocks(external_dir):
+    archive_dir = REPO / "benchmark" / "jwt_precision" / "pg3-runs"
     d = _Driver(external_dir, ["PASS", "PASS"], [_ev("a"), _ev("b")])
     res = gate.run_gate(
-        archive_dir=REPO / "benchmark" / "jwt_precision" / "pg3-runs",  # inside Git
+        archive_dir=archive_dir,  # inside Git
         repo_root=REPO,
         readiness=d.readiness,
         governed_pass=d.governed_pass,
@@ -235,6 +236,34 @@ def test_e2e_invalid_archive_dir_blocks(external_dir):
     assert res.verdict == gate.VERDICT_ENV_UNSTABLE
     assert d.calls == 0
     assert not (d.run_dir_for(1) / "start.json").exists()
+    assert not archive_dir.exists()
+
+
+def test_e2e_invalid_archive_dir_never_calls_archive_fn(external_dir):
+    calls = []
+
+    def spy(dest, _artifacts):
+        calls.append(dest)
+        return arch.ArchiveResult(ok=True, dest=dest, hashes={}, detail="spy")
+
+    archive_dir = REPO / "benchmark" / "jwt_precision" / "pg3-runs"
+    d = _Driver(external_dir, ["PASS", "PASS"], [_ev("a"), _ev("b")])
+    res = gate.run_gate(
+        archive_dir=archive_dir,
+        repo_root=REPO,
+        readiness=d.readiness,
+        governed_pass=d.governed_pass,
+        fresh_container=d.fresh_container,
+        run_dir_for=d.run_dir_for,
+        run_id="e2e-baddir-spy",
+        archive_fn=spy,
+        validate_archive=True,
+    )
+    assert res.verdict == gate.VERDICT_ENV_UNSTABLE
+    assert d.calls == 0
+    assert calls == []
+    assert res.archive_ok is False
+    assert not archive_dir.exists()
 
 
 def test_e2e_duplicate_run_id_rejected(external_dir):
