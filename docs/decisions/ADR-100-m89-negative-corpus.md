@@ -2,7 +2,7 @@
 
 **Status:** Proposed
 
-**Date:** 2027-01-01
+**Date:** 2027-01-01 (revised same day after review: D2-D6, F2-F6)
 
 **Related (tracked, public records only):**
 - `benchmark/fp_floor/` -- the four existing negative-corpus arms this ADR
@@ -17,23 +17,23 @@
   zero (the D-99..D-103 program):
   - `src/janissary/detection/analyzer.py` -- `_CMD_OUTPUT_HEADER` (`:192`),
     `_check_output_region` (`:458`, called `:424`) -- D-99;
-    `_check_timing` (called `:421`), `std_elapsed` (`:338`) and its variance
-    gate `std_elapsed < 0.05 and len(...) >= 5` (`:359`) -- D-101;
+    `_check_timing` (`:674`, called `:421`) and its variance gate
+    `baseline.std_elapsed < 0.05` (`:680`) -- D-101;
     `_check_reflection` (`:544`, called `:420`) -- D-103.
   - `src/janissary/detection/blind_sqli_oracle.py` --
     `check_blind_sqli_oracle` (`:54`), finding type `blind_sqli_oracle`
     (`:107`) -- D-100.
   - `src/janissary/recon/pacer.py` -- `PacerConfig` (`:26`),
     `AdaptivePacer` (`:42`) -- D-102.
-- `docs/DETECTION-BACKLOG.md` -- D-98 / BL-77 (this corpus), and D-99..D-103
-  (the items it gates).
-- `docs/WORKFLOW.md` -- the D-98..D-103 mint note and sequencing (rule 4
-  ADR-before-code; rule 3 promotion).
+- `WORKFLOW.md` (repository root) -- the D-98 / BL-77 row, the D-99..D-103
+  rows it gates, their mint note and sequencing (rule 4 ADR-before-code;
+  rule 3 promotion).
 - `docs/architecture/oracle-registry.md` §3 -- the four-gate rule (slice
   committed, floor written before the run, floor met, ceiling met) this
   corpus supplies the ceiling half of.
-- `docs/decisions/ADR-097-tooling-classification-lens.md` and the open-core
-  model -- the public-vs-withheld classification D2 applies.
+- `docs/decisions/ADR-097-tooling-classification-lens.md` (Proposed) -- the
+  public-vs-withheld lens. It classifies tooling and states no rule for
+  corpora; D2 makes that decision here.
 - `benchmark/jwt_precision/corpus.json` -- the single-manifest shape
   considered and rejected for this purpose in D1.
 - ADR-040 and ADR-046 -- their oracle-removal triggers key off "the first
@@ -87,127 +87,241 @@ it would split the negative-corpus surface across two homes and duplicate the
 
 ### D2 -- Public-synthetic vs withheld real-world (the open-core line)
 
-D-98/BL-77 is named "M89 real-world negative FP corpus," but the public
-deliverable it describes -- arms with an expected-zero floor **in CI** --
-can only be synthetic: public CI cannot run captured third-party pages, and
-`spa_catchall/README.md` already records that the real-world corpus "is not
-published."
+D-98/BL-77 is named "M89 real-world negative FP corpus", but the deliverable
+it describes has an expected-zero floor **in CI**. Captured third-party pages
+cannot be published here, so the public deliverable is synthetic.
 
 **Decision:** the public, CI-gated deliverable of D-98 is a **synthetic**
-corpus -- loopback servers that reproduce the *structure* of each real-world
-negative class (an SPA shell, an authenticated redirect, a WAF/challenge
-page, a static asset, a 4xx/5xx body), standard-library only, publishable,
-runnable in public CI. The genuinely-captured real-world responses remain the
-**withheld** M89 artifact: held privately, not published, because publishing
-them would redistribute scraped third-party content (copyright and privacy),
-and because the open-core model (ADR-097) keeps the enterprise measurement
-corpus private. The public synthetic arms are what gate D-99..D-103 in CI;
-the withheld real-world corpus is an additional private check, referenced
-here but not built in this repository.
+corpus: standard-library loopback servers that reproduce the *structure* of
+each negative class.
 
-### D3 -- Arm classes
+The M89 **real-world** corpus, built from captured responses, is **planned and
+not yet built** (ADR-032 Amendment 1 records that it does not exist). When it
+is built it is **confidential** and is not published, for two reasons:
 
-Each arm presents a plausible-but-safe input that one of the five families'
-oracles would be tempted by, and must yield **zero** findings even after that
-family's D-item widens the oracle. Classes, each mapped to its verified
-anchor:
+1. **Third-party content.** Publishing captured pages would redistribute other
+   people's content.
+2. **Commercial sensitivity.** A published corpus would hand competitors the
+   project's precision testing, and would let a tool be tuned to pass it.
 
-- **cmdi-echo-body** (D-99): a page that legitimately reflects an
-  arithmetic-looking or `JNSRY_`-shaped token in the body, **outside** any
-  OWASP output-region header. Must stay at 0 cmdi findings after D-99 lets
-  the computed-echo product confirm anywhere in the body
-  (`analyzer._check_output_region`, `:458`), proving the baseline-absence +
-  per-scan-nonce guard.
-- **input-driven-length** (D-100): pagination or filtering whose response
-  length/status varies with input but is not SQL. Must stay at 0
-  `blind_sqli_oracle` (`:54`) findings after unquoted numeric boolean/
-  arithmetic pairs are added.
-- **steady-latency** (D-101): a page with a constant, input-independent
-  delay (and one whose fixed delay is not a sleep response). Must stay at 0
-  time-based findings after the variance gate (`analyzer.py:359`) is replaced
-  by fixed-repeat confirmation.
-- **degraded-target** (D-102): an intermittently-503/5xx or rate-limited
-  server. The pacer (`pacer.py:42`) must mark it degraded and skip it within
-  a wall-clock budget, emitting 0 findings and not hanging. Robustness, no
-  detection false positive.
-- **escaped-reflection** (D-103): reflection points that echo input but
-  properly escape it in HTML, attribute, event-handler and `javascript:` URI
-  contexts. Must stay at 0 reflected-XSS/CSTI findings after
-  `analyzer._check_reflection` (`:544`) gains those contexts.
-- **generic negatives**: authenticated-redirect flows (302 to a login),
-  WAF/challenge interstitials (403/429), public static assets (JS/CSS/image
-  with real MIME types), and ordinary 4xx/5xx error bodies -- each
-  expected-zero across the whole default scan. (SPA framework shells are
-  already covered by `spa_catchall`.)
+The README and ADR-032 Amendment 1 already state that this corpus is private,
+without giving a reason; this ADR records the reasons. Confidential here does
+not mean Enterprise: a test corpus trips none of the ADR-097 tripwires. The
+synthetic arms stay public so that outsiders can check the precision claim.
 
-### D4 -- Run contract and CI floor
+**Evidence boundary.** A pass on the public corpus supports one claim only:
+"no false positive on these synthetic structures, at this commit". It is not
+evidence about the real-world corpus, which does not exist yet.
 
-Every floor is committed **before** any run (oracle-registry §3). Each arm
-ships a loopback `app.py`, an `expect.json` whose findings are `0` on every
-negative arm (a positive control appears only where an arm doubles as one, as
-`template_echo` does), and a `tests/integration/test_fp_floor_<name>.py` that
-starts the server on loopback, runs the relevant entry point (`janissary
-scan`, or the admin probe where the surface is a recon one), and asserts the
-floor. A still-failing arm is marked `xfail` in strict mode naming its
-tracking D-number, so a regression turns CI red until the marker is removed
-(the `spa_catchall`/D-21 pattern). The thin `corpus.json` index records each
-arm's finding-type ceiling of `0`. No benchmark container is involved: pure
-loopback, standard-library only, a fresh process per arm.
+- A later ADR that cites this corpus uses that wording.
+- A claim about the real-world corpus needs its own recorded measurement.
+- Until it is built it is reported as **not built**, and until it is run as
+  **not measured**; never as passing.
 
-### D5 -- Extension rule (how D-99..D-103 consume this)
+### D3 -- Arm classes, scope and ownership
 
-Each later item adds its family's arm(s) under `benchmark/fp_floor/` and
-cites the `corpus.json` manifest commit in its own ADR. **No oracle in
-D-99/D-100/D-101/D-103 goes default-on before its negative arm exists in the
-corpus and passes its expected-zero floor on the same commit**, alongside its
-own recall floor and its F5 Track-A non-interference run. This is the
-"enabling gate" D-98/BL-77 names.
+**Two kinds of arm.** A *family arm* tempts one named oracle. A *generic arm*
+is an ordinary page no detector should report on. The index (D1) records these
+fields for every arm, including the four that already exist:
+
+| Field | Meaning |
+|---|---|
+| `id` | the arm's directory and route |
+| `kind` | `family` or `generic` |
+| `surface_class` | the structure it reproduces |
+| `owner` | the D-number answerable for the arm |
+| `scope` | `oracle` (only the listed finding types) or `scan` (the whole default scan) |
+| `finding_types` | the types held to the ceiling; `*` when `scope` is `scan` |
+| `ceiling` | verified and candidate counts, both `0` |
+| `positive_control` | the route that must fire in the same run (family arms) |
+| `state` | see D4 |
+
+`scope: scan` is the stronger claim and is chosen deliberately per arm. The
+ceiling covers `unproven` findings as well as verified ones. If a generic page
+legitimately draws an unproven structural signal such as `status_change`, the
+arm narrows to `scope: oracle` with the reason written in its `expect.json`;
+the ceiling is never raised.
+
+**Family arms:**
+
+| Arm | Owner | Safe behaviour | Must not report |
+|---|---|---|---|
+| `cmdi-echo-body` | D-99 | reflects the unevaluated payload, or shows an unrelated number, outside any output-region header | `command_output`, or the type D-99 introduces |
+| `input-driven-length` | D-100 | paging or filtering changes length or status with the input; no SQL | `blind_sqli_oracle` |
+| `steady-latency` | D-101 | a constant delay, and a slow page whose delay ignores the input | `timing_anomaly` |
+| `degraded-target` | D-102 | intermittent 503 and other 5xx, and rate limiting | anything (`scan`) |
+| `escaped-reflection` | D-103 | echoes input correctly escaped in HTML, attribute, event-handler and `javascript:` contexts | `reflected_xss`, or the types D-103 introduces |
+
+**Generic arms**, each independent, owned by D-98 and `scope: scan`:
+`auth-redirect` (302 to a login), `waf-interstitial` (403/429 challenge),
+`static-asset` (JS, CSS and image with real MIME types) and `error-body`
+(ordinary 4xx/5xx pages). SPA shells are covered by `spa_catchall`, whose
+floor applies to the admin probe and not to `janissary scan`.
+
+**`degraded-target` is not only a zero-finding test.** A scanner that hangs,
+gives up silently or never reaches detection also reports zero. The arm asserts
+each of these separately:
+
+1. the target entered the scan (the server counted baseline and payload
+   requests);
+2. the degraded condition was served and seen (the server's 5xx/429 count and
+   the pacer's recorded events agree);
+3. the pacer entered its degraded state;
+4. the scan ended within the wall-clock budget D-102 defines, and its output
+   says the target was degraded, not clean;
+5. no finding was emitted.
+
+Assertions 3 and 4 cannot pass today. `AdaptivePacer` backs off on
+403/406/418/429/501/503, does not back off on other 5xx, and has no degraded
+state and no time budget. The arm is therefore `known_failing` until D-102.
+
+### D4 -- Run contract and measurement validity
+
+Every floor is committed **before** any run (oracle-registry §3). Each arm is
+a loopback `app.py`, an `expect.json`, a `README.md` and a CI test, with no
+benchmark container.
+
+**A zero counts only if the measurement is valid.** Each run must show:
+
+- the server received the baseline and payload requests;
+- the scan finished normally inside its time limit;
+- for a family arm, its positive control fired in the same run, through the
+  same entry point and configuration. This proves the oracle was armed, so the
+  zero is a decision and not a gate that never opened.
+
+**Every arm run resolves to exactly one state:**
+
+| State | Meaning | Satisfies the gate |
+|---|---|---|
+| `known_failing` | not implemented, or implemented and failing for a recorded reason | no |
+| `valid_zero` | measurement valid, zero findings in scope | **yes** |
+| `invalid` | harness or environment failure, timeout, target not reached, or control silent | no |
+| `regression` | measurement valid, one or more findings in scope | no; CI fails |
+
+`invalid` fails CI as an error distinct from `regression`. It is never retried
+into a pass and never recorded as zero. `known_failing` uses strict `xfail`
+naming its D-number: a fix then turns CI red until the marker is removed. A
+strict `xfail` is a reminder, not a measurement, and never satisfies the gate.
+
+### D5 -- Extension rule and its enforcement contract
+
+**Rule.** No generalisation in D-99/D-100/D-101/D-103 goes default-on before
+its family arm is `valid_zero`, its recall floor is met, and its F5 Track-A
+non-interference run passes. D-102 changes pacing, not detection; it needs its
+arm at `valid_zero` and an F5 run, and has no recall floor.
+
+**Every generalisation ships behind its own switch**, default off in both the
+CLI and the `Scanner` constructor. Widening an always-on check in place is not
+allowed: it would be a promotion with nothing to check.
+
+**Promotion record.** One machine-readable file,
+`oracle-promotions.json` under `benchmark/fp_floor/`, holds one entry per
+promoted switch:
+
+| Field | Content |
+|---|---|
+| `flag`, `adr` | the CLI switch and the ADR that promotes it |
+| `negative_arms` | the arm ids in the index |
+| `recall` | evidence file, floor and measured value |
+| `f5` | evidence file, lost and gained counts, verdict |
+| `source_digest` | digest of the oracle's declared owner modules when the evidence was taken |
+
+**Enforcement point.** A test in the unit suite, so it runs in the pre-push
+hook and in the CI `pytest` matrix. It reads the real defaults from the CLI
+parser and fails when:
+
+1. a boolean scan switch is default-on with no promotion entry;
+2. an entry names an arm that is missing, or whose state is not `valid_zero`;
+3. an evidence file is missing, below its floor, or not a pass;
+4. `source_digest` no longer matches, meaning the evidence describes older
+   code.
+
+The arms run in the same suite, so negative evidence is always for the commit
+under test. Recall and F5 runs may need Docker and cannot run there, which is
+why they are tied to the code by digest. A commit SHA would not survive a
+squash merge.
+
+Switches already default-on when the check lands go in a grandfathered list
+that may only shrink, like the D-12 baseline. Stage B delivers the check, and
+it lands **before** any D-99..D-103 code.
+
+**What blocks, and what does not:**
+
+- **A release is blocked.** `release.yml` requires a green `ci.yml` run on the
+  exact tagged commit before it builds, so a promotion that fails this check
+  cannot be published.
+- **A merge is not.** `main` has no branch protection, so a red check does not
+  physically prevent a merge. Making it a required check is a maintainer
+  setting, outside this ADR.
+- The check cannot see an always-on check being widened with no switch. The
+  arms catch that only where the change makes one of them fire. Review holds
+  the switch rule.
 
 ### D6 -- Seed measurement (prove the harness before anything depends on it)
 
-At least one arm is measured against a **shipped** oracle -- for example the
-escaped-reflection arm against the current `_check_reflection`, or the
-cmdi-echo-body arm against the current `_check_output_region` -- showing 0
-findings today, so the corpus harness is proven to run and score before
-D-99..D-103 depend on it. (`template_echo` already demonstrates the pattern
-with live positive and negative controls against the SSTI oracle.)
+At least one family arm must reach `valid_zero` against a **shipped** oracle
+before D-99 begins. The seed is `escaped-reflection`: its positive control, the
+same page without escaping, exercises the shipped `reflected_xss` path today.
+
+`steady-latency` cannot be the seed. The shipped timing check returns early
+when the baseline deviation is below 0.05 s, so its zero is `invalid` until
+D-101.
+
+**Scoping probe (2027-01-01, scratch only, not a measurement).** The shipped
+scanner was run once against eight throwaway loopback pages with no positive
+controls. Seven finished with 0 findings: escaped reflection, echo outside an
+output region, input-driven length, steady latency, 500 on metacharacters, a
+302 and a static script. The steady-latency baseline deviation was 0.0026 s, so
+its timing check never armed. The WAF page did not finish: the scanner detected
+a WAF, started at a 3 s delay and was stopped at 100 s. Those two results are
+why D4 requires validity as well as a zero, and why `waf-interstitial` must
+bound its pacing, for example through the pacer's injectable `sleep`.
 
 ## Falsifiers
 
 - **F1:** if a proposed synthetic arm cannot be expressed as a stdlib
   loopback server (it needs a real framework or binary to reproduce the
   structure faithfully), the public-synthetic decision (D2) is wrong for that
-  class and it must be reclassified as withheld-only, not forced into the
-  public corpus.
-- **F2:** if a shipped oracle already fires on a proposed arm today (seed
-  measurement > 0), the arm encodes a **current** false positive, not a
-  future one; it is a bug to fix before the corpus can be a clean floor, and
-  that finding is recorded rather than papered over.
-- **F3:** if a per-arm CI floor cannot distinguish a future-regression
-  failure from an environment flake, the floor is not a gate and must be
-  tightened before it counts (oracle-registry §3).
-- **F4:** if any of D-99..D-103 can reach default-on without its arm present
-  and passing (the extension rule is unenforced), D5 is decorative and must
-  be made mechanical.
+  class and it must be left to the planned real-world corpus, not forced
+  into the public one.
+- **F2:** if a shipped oracle already fires on a proposed arm (`regression` at
+  seed), the arm encodes a **current** false positive. It is recorded and fixed
+  before the corpus can be a clean floor, not papered over.
+- **F3:** if a run can report `valid_zero` when the target was not reached, the
+  scan did not finish, or the positive control stayed silent, D4 is not a gate.
+  Stage B must include a test that breaks each condition and sees `invalid`.
+- **F4:** if a scan switch can be made default-on, with its arm, recall or F5
+  evidence missing, failing or stale, and the suite still passes, D5 is not
+  enforced. Stage B must include a test that does each of these and sees the
+  check fail. Until that test exists, D5 is a policy, and no D-99..D-103 item
+  may be promoted.
+- **F5:** if an arm's false positives can be hidden by moving it from `scan` to
+  `oracle` scope with no written reason, D3's scope field is decorative.
+- **F6:** if a later ADR cites a public-corpus pass as evidence about
+  real-world pages, it has crossed the D2 evidence boundary.
 
 ## Consequences
 
-- The zero-FP brand becomes provable in public CI for each recall-recovery
-  item on the same commit that proves its recall gain, without publishing any
-  scraped third-party content.
+- Each recall-recovery item gets reproducible public evidence that it adds no
+  false positive on these structures, without publishing third-party content.
+- A recall gain alone is never a success: it counts only with the negative arm
+  and the F5 run beside it.
+- Editing an owner module after promotion makes its evidence stale and requires
+  a new run. Several D-items edit the same analyzer module, so one F5 run may
+  refresh more than one entry.
 - ADR-040 and ADR-046 record oracle-removal triggers that key off "the first
   M89 measurement." The first committed arm measurement under D-98 is a
   candidate for satisfying that phrase, but this ADR does **not** reopen or
   decide those removals; each is settled in its own ADR when its trigger
   fires.
-- The withheld real-world corpus (D2) stays a private artifact; its existence
-  is referenced for honesty but it is never a public CI dependency, so the
-  public gates never silently require something that is not in the repository.
+- The planned real-world corpus (D2) is never a public CI dependency, so the
+  public gates do not silently require something that is not in the repository.
 
 ## What accepting ADR-100 does NOT authorize
 
-Accepting this ADR authorizes **no** code: it does not build any arm (D-98
-Stage B is a separate authorization), change any detector (D-99..D-103),
-publish the withheld real-world corpus, promote any oracle default-on, or run
+Accepting this ADR authorizes **no** code: it does not build any arm, the
+index, the promotion record or the enforcement check (all D-98 Stage B, a
+separate authorization), change any detector (D-99..D-103),
+build or publish the real-world corpus, promote any oracle default-on, or run
 any benchmark. It fixes the corpus's shape, home, classification, arm set,
 run contract, and extension rule, and nothing more.
