@@ -1,6 +1,6 @@
 # ADR-100 -- M89 negative false-positive corpus (D-98): the precision precondition for the recall-recovery program
 
-**Status:** Proposed
+**Status:** Accepted (2027-01-01)
 
 **Date:** 2027-01-01 (revised same day after review: D2-D6, F2-F8, Stage B gates)
 
