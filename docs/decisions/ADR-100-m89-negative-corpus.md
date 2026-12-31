@@ -305,8 +305,14 @@ protects only the published packages and comes too late.
 Merging without the gate is not an accepted alternative. Stage B delivers both
 enforcement points, before any D-99..D-103 code.
 
-**What remains with review.** The suite can prove that a declaration exists,
-not that it is true. A wrong `no-widening` is caught only if an arm fires or a
+The two enforcement points are **separate guarantees** and each needs its own
+proof (F4 and F7). Passing one says nothing about the other.
+
+**What remains with review.** Enforcement point 2 is an accountability
+mechanism, not proof that a module cannot widen detection. It makes a change
+impossible to land silently; a reviewer must still assess the declaration
+against the code. The suite can prove that a declaration exists, not that it is
+true. A wrong `no-widening` is caught only if an arm fires or a
 reviewer sees it. The records and tests can also be edited by the change they
 guard, so a change to them is always reviewed as a gate change.
 
@@ -352,9 +358,16 @@ bound its pacing, for example through the pacer's injectable `sleep`.
   `oracle` scope with no written reason, D3's scope field is decorative.
 - **F6:** if a later ADR cites a public-corpus pass as evidence about
   real-world pages, it has crossed the D2 evidence boundary.
-- **F7:** if a covered module can change and the suite passes with no
-  updated declaration, the no-switch route is open. Stage B must include a test
-  that changes a module and sees the check fail.
+- **F7:** if a covered module can change without a valid declaration and the
+  suite still passes, the no-switch route is open. Stage B must include a test
+  that does each of these and sees the check fail:
+  - changes a covered module with no updated declaration;
+  - declares `switched` for a switch that is missing or default-on, or
+    `promotion` for an entry that does not exist;
+  - adds a new module that is neither covered nor excluded;
+  - excludes a module with no written reason.
+
+  The test finds modules by listing the package on disk, not from the record.
 - **F8:** if a change can reach `main` while a required `pytest` check is red,
   missing or bypassed, the gate does not hold at the point of release, and
   promotions stop until it does.
