@@ -498,7 +498,7 @@ promotion valid, the flip would be:
 
 - `src/janissary/cli.py` (currently lines 2499--2501): `--jwt-cross-instance-oracle`
   `action="store_true", default=False` -> `action=argparse.BooleanOptionalAction,
-  default=True`, help gaining "Disable with `--no-jwt-cross-instance-oracle`" (the
+  default=True`, help gaining "REJECTED proposal - disable with `--no-jwt-cross-instance-oracle`" (the
   ADR-095 Promotion Amendment 2 shape).
 - `src/janissary/engine/scanner.py` (currently line 1115): the `Scanner`
   constructor default stays `False` for Python-API back-compat (the ADR-091 /
@@ -648,3 +648,130 @@ does not depend on it, since flag-on on a fresh container already shows no delta
 
 Promotion remains a separate decision (Stage G); this amendment records the F5
 gate as met and does not flip the default.
+
+## Measurement Amendment 3 (2026-12-30) -- D7-path F5 pair: ON pass carries a minted foreign bearer
+
+Closes the F5 gap left open by Measurement Amendment 2 (its ON pass carried no bearer and stopped
+at the oracle's scheme != bearer early return). This pair runs the oracle's replay matrix on each
+attempted case via --attesting-url.
+
+- Image: janissary/owasp-benchmark:20cbf3d-ldapfix
+  (sha256:f97becf3be5b816a57dde96fbe4e85269daa5229d43069648a1b762d612d9b82); one fresh container
+  per pass (rm -f + run between passes; ports 10389/8080 OPEN and curl 200 on BenchmarkTest00021 first).
+- OFF: 20261226T144124Z-janissary-r1 -- 82 findings (findings.jsonl, 82 distinct keys)
+- ON:  20261230T064253Z-janissary-r3 -- 82 findings (findings.jsonl, 82 distinct keys)
+  ON env: tools-d7-on.env (d7-scratch) = tools.env + JANISSARY_SCAN_EXTRA=--jwt-cross-instance-oracle
+  --attesting-url http://127.0.0.1:18080 --attesting-username operator --attesting-password s3cret
+  Peer: benchmark/jwt_precision/attesting_peer_serve.py (POST /login -> fixture foreign JWT);
+  origin_key 127.0.0.1:18080 != 127.0.0.1:8080, so the token is foreign by construction.
+- Differential keyed on (BenchmarkTest case, finding_type, parameter):
+  lost = 0   gained = 0   jwt_cross_instance_trust_oracle in ON = 0
+  ON findings on non-vulnerable cases = 0   (vulnerable column: vulnerable; 268 CSV rows)
+- Liveness: 241 POST /login at the peer during the ON pass -- one mint per attempted case.
+  Denominator: 268 CSV rows = 27 not attempted + 241 attempted (268 = 27 + 241 exactly).
+  case_attempts.jsonl holds 482 events = 241 distinct case_ids x 2 (one attempt_started +
+  one attempt_finished per id; per-id histogram {2: 241}).
+  The 27 not-attempted cases are ONE category reported over TWO channels: skipped.jsonl (27)
+  and case_missing.jsonl (27, reason not_reached) are identical id sets (overlap 27) and equal
+  CSV-minus-attempted exactly. Duplicate reporting channels, not two categories, not counted twice.
+  case_zero_observations.jsonl holds 2 DIFFERENT cases (BenchmarkTest00134, BenchmarkTest00135; rc=2,
+  abort_reason empty body) that WERE attempted: they sit INSIDE the 241, disjoint from the 27.
+  Set arithmetic: skipped = case_missing = not-attempted (27); zero-obs (2) is a subset of
+  attempted; overlap of skipped/case_missing with zero-obs = 0; union of the three files = 29 ids
+  = 27 not-attempted + 2 attempted-with-zero-observations. 27 + 241 + 2 = 270 is wrong.
+  The runner log's '2 safe-case aborts (rc=2; expected, not failures)' is exactly those two.
+  Raw peer log: 242 '[peer] POST /login' lines = 1 pre-pass smoke + 241 in-pass (substring
+  'POST /login' also matches 1 banner line, which is why a naive count reads 243).
+- ON runner log: UTF-16LE (PS 5.1 Tee-Object); decoded, 0 attesting warnings, 2 safe-case aborts
+  (rc=2, expected, not failures), findings written 82.
+- RESULT: PASS
+- D-12 note: scripts/doc_reference_baseline.txt gains two entries (23 -> 25) via
+  check_doc_references.py --write-baseline: 20cbf3d (a Docker tag in this ADR, not a commit) and
+  ad125a2d (ADR-099:282, pre-existing at 1a0a288). The baseline header says entries are normally
+  removed, never added -- recorded here as a deliberate exception.
+- Limitation (unchanged): measures non-interference on the Benchmark path-traversal corpus with the
+  minted-bearer path live; not proof of production-grade cross-instance detection. Default-on (Stage G)
+  remains a separate decision.
+- Evidence: d7-scratch/d7-f5-diff-r3.json, d7-scratch/d7-f5-diff-r3.txt, d7-scratch/d7-peer-on.log.
+
+## Measurement Amendment 4 (Promotion -- Stage G, 2026-12-30) -- post-flip F5 pair: the oracle is reached without a flag
+
+Stage G is settled by measurement: the JWT cross-instance oracle now runs on a scan that names an
+attesting peer (--attesting-url) without --jwt-cross-instance-oracle. The positive flag
+(--jwt-cross-instance-oracle) still selects the oracle on its own; it is a
+store_true opt-in (default off) with no --no- form. Activation is therefore
+SCOPED, not globally default-on: with no --attesting-url the oracle stays dormant, so the own-token
+false positive accepted in Promotion Amendment 2 stays unreachable (a fire still requires a token
+minted against a named peer, foreign by construction).
+
+- Image: janissary/owasp-benchmark:20cbf3d-ldapfix (the pinned digest of Amendment 3); one fresh
+  container per pass.
+- OFF: 20261230T121104Z-janissary-r1 -- 82 findings (findings.jsonl, 82 rows). No peer
+  process running: the flagless default is exercised as dormant.
+- ON:  20261230T122648Z-janissary-r2 -- 82 findings (findings.jsonl, 82 rows). ON env carries
+  --attesting-url http://127.0.0.1:18080 --attesting-username operator --attesting-password s3cret and
+  NOT --jwt-cross-instance-oracle. This is the difference from the Amendment 3 pair, which still
+  passed the explicit flag.
+- Differential keyed on (BenchmarkTest case, finding_type, parameter):
+  lost = 0   gained = 0   jwt_cross_instance_trust_oracle in ON = 0
+- Liveness: 241 POST /login at the attesting peer during the ON pass (242 lines in d7-peer-postflip.log
+  minus the 1 pre-pass smoke line; attempted cases 241 from case_attempts.jsonl), inside the
+  240-280 band (True); attesting-warning lines in the runner log: 0.
+- Activation controls: a flagless smoke exits 0 with 1 peer login (--attesting-url alone activates).
+  The control attempted with --no-jwt-cross-instance-oracle exits 64 (argparse rejects the flag:
+  no such option; --jwt-cross-instance-oracle is a store_true opt-in, default off). Dormancy is
+  evidenced by the OFF pass: no attesting peer named, 82 findings, no jwt finding.
+  flag: no such option; --jwt-cross-instance-oracle is a store_true opt-in, default off).
+  Dormancy is evidenced instead by the OFF pass: no attesting peer named, 82 findings, no jwt.
+- Cost: with a peer named, each scanned route runs the oracle GET-only matrix (at most 6 requests,
+  fixture arms); this pair shows no interference (lost 0 / gained 0).
+- RESULT: PASS
+- D8 ("opt-in, default off") is superseded by scoped activation as stated above; the flag semantics
+  are the only part of D8 that changes, and D1-D7 and D9 stand.
+- Code pin: the flip commit is recorded in the evidence json (2026-12-30-stage-g-postflip-pair.json); no hex ref is written in
+  this ADR (D-12).
+- Limitation (unchanged): non-interference and liveness on the Benchmark path-traversal corpus, not
+  proof of production-grade cross-instance detection.
+- Evidence: benchmark/jwt_precision/runs/2026-12-30-stage-g-postflip-pair.txt and benchmark/jwt_precision/runs/2026-12-30-stage-g-postflip-pair.json
+
+## Measurement Amendment 5 (2026-12-31) -- D-12 classification: image tags, version tokens and repository objects
+
+Finding. The record-reference check (scripts/check_doc_references.py) read every
+backticked 7-40 hex token as a commit id and probed it with the ^{commit}
+suffix. Two kinds of non-commit token therefore failed the check and were
+parked in scripts/doc_reference_baseline.txt:
+- the pinned OWASP Benchmark image tag, quoted from the image reference; it is
+  not an object in this repository at all;
+- a blob id cited in ADR-099 at line 282; the object exists in this repository
+  but is not a commit.
+Three baseline lanes carried them (ADR-037, ADR-096, ADR-099). The ADR-096 and
+ADR-099 lanes were added in Measurement Amendment 3 as a deliberate exception;
+the ADR-037 lane predates it.
+
+Decision. The checker classifies a matched token before calling it an unknown
+commit, in this order:
+1. commit -- the token resolves to a commit id (unchanged behaviour);
+2. object -- the token resolves to any git object in this repository (blob,
+   tree or tag); a resolvable object is not an unknown commit;
+3. image tag or version token -- the token sits in a visible tag context (it
+   immediately follows a colon in a name:tag reference, or is followed by a
+   dash suffix) or immediately follows a version word (version, target
+   version, tag, image, pinned, base). Such a token is not a commit reference
+   and is not reported;
+4. unknown -- everything else is still reported as an unknown commit and
+   still fails the check, with the baseline neither consulted nor written.
+
+Only the classification changes. Path, line-span and stale-baseline behaviour,
+the baseline file format and the exit codes are untouched. The check stops
+reporting references that resolve or are visibly not commits; it does not
+weaken the rule that a cited commit must exist.
+
+Acceptance (red first).
+- red: unit tests assert that an image tag in tag context and a version-context
+  token are not unknown commits, and that a blob id resolved from HEAD
+  (README.md) is accepted as an object; the tests fail on the pre-change
+  checker.
+- green: those tests pass; the real check prints 0 new unresolved, 0 stale and
+  the reduced baseline count; every baseline lane the classifier now resolves
+  is removed from scripts/doc_reference_baseline.txt -- removal only, the
+  direction the header allows.

@@ -83,6 +83,50 @@ def _commit_exists(sha: str, cache: dict[str, bool]) -> bool:
     return cache[sha]
 
 
+VERSION_CONTEXT_RE = re.compile(
+    r"(?i)(?:target[_ ]?version|version|tag|image|pinned|base)\s*[:=]?\s*`?$"
+)
+_OBJECT_KINDS: dict[str, str] = {}
+
+
+def _object_kind(sha: str) -> str:
+    """Git object type for ``sha`` (commit/blob/tree/tag) or "" when absent."""
+    key = f"{ROOT}\0{sha}"
+    if key not in _OBJECT_KINDS:
+        r = subprocess.run(
+            ["git", "-C", str(ROOT), "cat-file", "-t", sha],
+            capture_output=True,
+            text=True,
+        )
+        _OBJECT_KINDS[key] = r.stdout.strip() if r.returncode == 0 else ""
+    return _OBJECT_KINDS[key]
+
+
+def _non_commit_reference(token: str, line: str, start: int) -> str:
+    """Return "image tag" / "version token" when the token is visibly one."""
+    before = line[max(0, start - 48) : start]
+    after = line[start + len(token) : start + len(token) + 16]
+    if before.endswith(":") or after.startswith("-"):
+        return "image tag"
+    if VERSION_CONTEXT_RE.search(before):
+        return "version token"
+    return ""
+
+
+def _reference_kind(
+    token: str, line: str, start: int, cache: dict[str, bool] | None = None
+) -> str:
+    """commit | object | image tag | version token | unknown."""
+    if _commit_exists(token, cache if cache is not None else {}):
+        return "commit"
+    if _object_kind(token):
+        return "object"
+    tagged = _non_commit_reference(token, line, start)
+    if tagged:
+        return tagged
+    return "unknown"
+
+
 def _tracked(cache: dict[str, bool]) -> set[str]:
     """Paths git tracks, so a local run and a CI checkout agree."""
     key = "\0tracked"
@@ -147,8 +191,11 @@ def check_file(
                     problems.append((rel, n, "past the end", span))
         for m in SHA_RE.finditer(line) if commits else ():
             sha = m.group(1)
-            if _is_sha(sha) and not _commit_exists(sha, cache):
-                problems.append((rel, n, "unknown commit", sha))
+            if not _is_sha(sha):
+                continue
+            if _reference_kind(sha, line, m.start(), cache) != "unknown":
+                continue
+            problems.append((rel, n, "unknown commit", sha))
     return problems
 
 
