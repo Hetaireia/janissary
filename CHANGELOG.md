@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.12.0] - 2026-12-31
 
 ### Fixed
 - The Next.js middleware-subrequest oracle (`--nextjs-rsc-oracle`, opt-in) no longer reports a denial that ends by itself (ADR-093 Amendment 1). It compared a denial seen before the header request with an access seen after it, so a server that is not Next.js and whose 403 cleared in between drew a verified high finding. One further plain request must now return the same denial (same status, stable body) before a candidate is emitted; it is sent only when the oracle would otherwise fire (4 requests instead of 3). ADR-093 D4's soft-404 calibration clause, which the scanner never implemented, is withdrawn with the reasons recorded. An intermittent denial that happens to return on the last request is not separated from a bypass. The default stays off.
