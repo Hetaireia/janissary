@@ -13,10 +13,8 @@ scoped-activation CLI path; it never flips the oracle's default.
 
 from __future__ import annotations
 
-import argparse
 import datetime as _dt
 import importlib.util
-import json
 import subprocess
 import sys
 from collections.abc import Callable
@@ -280,100 +278,23 @@ def _import_by_path(mod: str, path: Path):  # pragma: no cover - thin helper
     return m
 
 
-def main(argv: list[str] | None = None) -> int:  # pragma: no cover - live/Docker
-    ap = argparse.ArgumentParser(description="PG-3 promotion-precision runner")
-    ap.add_argument("--pass-index", type=int, default=1)
-    ap.add_argument("--corpus", default=str(HERE / "pg3_corpus.json"))
-    args = ap.parse_args(argv)
+def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin delegate
+    """ADR-099 §2: delegate to the governed production entry point.
 
-    contract = pg3.load_contract(args.corpus)
-    apps = json.loads(
-        (REPO / "benchmark" / "track_c" / "apps.json").read_text(encoding="utf-8")
-    )
-    pf = _load("pg3_preflight")
-    inventory = pf.load_crapi_inventory(
-        REPO / "benchmark" / "track_c" / "crapi-images.json"
-    )
+    The previous body was the defective single-pass live entry: it discovered
+    running crAPI containers via ``_docker_running_crapi`` (which keyed by Compose
+    service label against the repository-keyed inventory -- a comparison that can
+    never match) and ran exactly one ``run_once``. That whole path is retired.
+    ``pg3_production.main`` composes the identity-correct ``GovernedRun`` through
+    the UNCHANGED frozen two-pass gate. The frozen measurement functions below
+    (``run_once`` / ``build_manifest`` / ``run_stable`` / ``judge``) are unchanged
+    and still reached through the production path.
 
-    fx = REPO / "benchmark" / "real_apps" / "jwt-cross-instance"
-
-    def _imp(name):
-        return _import_by_path(name, fx / f"{name}.py")
-
-    jwt_util = _imp("jwt_util")
-    peers = _imp("attesting_peer_server")
-    servers = {
-        "vulnerable-minted": _imp("vulnerable_server").VulnerableServer,
-        "fixed-minted": _imp("fixed_server").FixedServer,
-        "auth-disabled-minted": _imp("auth_disabled_server").AuthDisabledServer,
-        "single-instance-foreign": _imp("single_instance_server").SingleInstanceServer,
-    }
-    own_server_cls = _imp("own_token_server").OwnTokenServer
-    fixed_server_cls = servers["fixed-minted"]
-    operator = jwt_util.foreign_token()
-
-    preflight_problems: list[str] = []
-    running = _docker_running_crapi()
-    if running is None:
-        preflight_problems.append("crapi containers not inspectable (Docker down?)")
-    else:
-        preflight_problems = pf.preflight_digests(running, inventory)
-
-    with peers.AttestingPeer() as peer:
-        peer_identity = f"AttestingPeer {peer.root}"
-
-        def arm_runner(arm):
-            aid, kind = arm["id"], arm.get("kind")
-            if kind == "loopback" and aid in servers:
-                return pg3.measure_loopback(aid, servers[aid], peer)
-            if aid == "own-token-refused":
-                return pg3.measure_own_token_refused(aid, own_server_cls)
-            if aid == "invalid-token":
-                with peers.InvalidTokenPeer() as p:
-                    return pg3.measure_mint_abort(
-                        aid, p, fixed_server_cls, "LoginTokenNotJWTError"
-                    )
-            if aid == "unavailable-peer":
-                p = peers.AttestingPeer()
-                p.stop()
-                return pg3.measure_mint_abort(
-                    aid, p, fixed_server_cls, "LoginTransportError"
-                )
-            if aid == "expired-token":
-                with peers.ExpiredTokenPeer() as p:
-                    return pg3.measure_expired_minted(aid, p, fixed_server_cls)
-            if kind == "track_c":
-                return pg3.measure_track_c(arm, apps, peer)
-            if kind == "activation":
-                with own_server_cls() as srv:
-                    return pg3.measure_activation(arm, srv, operator)
-            return None
-
-        result = run_once(
-            contract,
-            apps,
-            arm_runner=arm_runner,
-            source_commit=_git_head(),
-            peer_identity=peer_identity,
-            pass_index=args.pass_index,
-            preflight_problems=preflight_problems,
-            crapi_inventory=inventory,
-        )
-
-    run_dir = HERE / "pg3-runs" / _utc_run_stamp()
-    run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "manifest.json").write_text(
-        json.dumps(result.manifest, indent=2), encoding="utf-8"
-    )
-
-    for aid, res in result.arms.items():
-        mark = "PASS" if res.passed else "FAIL"
-        print(
-            f"  {mark}  {aid:30s} cand={res.candidates} ver={res.verified} "
-            f"orr={res.oracle_replay_requests} treq={res.target_requests} {res.reason}"
-        )
-    print(f"RESULT: {'PASS' if result.passed else 'FAIL'}  (manifest: {run_dir})")
-    return 0 if result.passed else 1
+    ``pg3_production`` is loaded lazily here (not at module import) because the
+    frozen ``pg3_gate`` imports this module; a module-level production import
+    would form an import cycle (runner -> production -> gate -> runner).
+    """
+    return _load("pg3_production").main(argv)
 
 
 # --------------------------------------------------------------------------
@@ -431,45 +352,6 @@ def run_stable(
         consecutive += 1
 
     return STABLE_PASS
-
-
-def _docker_running_crapi() -> dict | None:  # pragma: no cover - live/Docker
-    """Best-effort: map each crAPI Compose service to its container's image
-    identity via `docker inspect`. Returns None if Docker is unreachable."""
-    try:
-        out = subprocess.check_output(
-            [
-                "docker",
-                "ps",
-                "--filter",
-                "label=com.docker.compose.project=crapi",
-                "--format",
-                "{{.Names}}",
-            ],
-            text=True,
-            stderr=subprocess.DEVNULL,
-        )
-    except Exception:
-        return None
-    names = [n for n in out.splitlines() if n.strip()]
-    running: dict[str, dict] = {}
-    for name in names:
-        try:
-            info = json.loads(
-                subprocess.check_output(["docker", "inspect", name], text=True)
-            )[0]
-        except Exception:
-            continue
-        labels = info.get("Config", {}).get("Labels", {}) or {}
-        service = labels.get("com.docker.compose.service", name)
-        running[service] = {
-            "repo_digests": info.get("RepoDigests", []),
-            "image_id": info.get("Image"),
-            "os": info.get("Os"),
-            "arch": info.get("Architecture"),
-            "variant": info.get("Variant"),
-        }
-    return running
 
 
 if __name__ == "__main__":  # pragma: no cover
