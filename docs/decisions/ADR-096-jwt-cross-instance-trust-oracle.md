@@ -734,3 +734,44 @@ minted against a named peer, foreign by construction).
   proof of production-grade cross-instance detection.
 - Evidence: benchmark/jwt_precision/runs/2026-12-30-stage-g-postflip-pair.txt and benchmark/jwt_precision/runs/2026-12-30-stage-g-postflip-pair.json
 
+## Measurement Amendment 5 (2026-12-31) -- D-12 classification: image tags, version tokens and repository objects
+
+Finding. The record-reference check (scripts/check_doc_references.py) read every
+backticked 7-40 hex token as a commit id and probed it with the ^{commit}
+suffix. Two kinds of non-commit token therefore failed the check and were
+parked in scripts/doc_reference_baseline.txt:
+- the pinned OWASP Benchmark image tag, quoted from the image reference; it is
+  not an object in this repository at all;
+- a blob id cited in ADR-099 at line 282; the object exists in this repository
+  but is not a commit.
+Three baseline lanes carried them (ADR-037, ADR-096, ADR-099). The ADR-096 and
+ADR-099 lanes were added in Measurement Amendment 3 as a deliberate exception;
+the ADR-037 lane predates it.
+
+Decision. The checker classifies a matched token before calling it an unknown
+commit, in this order:
+1. commit -- the token resolves to a commit id (unchanged behaviour);
+2. object -- the token resolves to any git object in this repository (blob,
+   tree or tag); a resolvable object is not an unknown commit;
+3. image tag or version token -- the token sits in a visible tag context (it
+   immediately follows a colon in a name:tag reference, or is followed by a
+   dash suffix) or immediately follows a version word (version, target
+   version, tag, image, pinned, base). Such a token is not a commit reference
+   and is not reported;
+4. unknown -- everything else is still reported as an unknown commit and
+   still fails the check, with the baseline neither consulted nor written.
+
+Only the classification changes. Path, line-span and stale-baseline behaviour,
+the baseline file format and the exit codes are untouched. The check stops
+reporting references that resolve or are visibly not commits; it does not
+weaken the rule that a cited commit must exist.
+
+Acceptance (red first).
+- red: unit tests assert that an image tag in tag context and a version-context
+  token are not unknown commits, and that a blob id resolved from HEAD
+  (README.md) is accepted as an object; the tests fail on the pre-change
+  checker.
+- green: those tests pass; the real check prints 0 new unresolved, 0 stale and
+  the reduced baseline count; every baseline lane the classifier now resolves
+  is removed from scripts/doc_reference_baseline.txt -- removal only, the
+  direction the header allows.
