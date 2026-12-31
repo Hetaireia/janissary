@@ -43,8 +43,8 @@ def test_repository_object_resolves_as_object():
 
 def test_unknown_token_is_still_unknown():
     mod = _load()
-    token = "deadbeefcafe"
-    line = "see commit deadbeefcafe for the detail"
+    token = "deadbeef12345"
+    line = "see commit deadbeef12345 for the detail"
     assert mod._reference_kind(token, line, line.index(token)) == "unknown"
 
 
@@ -53,11 +53,11 @@ def test_check_file_ignores_version_token_and_flags_unknown(tmp_path, monkeypatc
     monkeypatch.setattr(mod, "ROOT", tmp_path)
     doc = tmp_path / "sample.md"
     doc.write_text(
-        "Target version `20cbf3d` pinned.\nsee commit deadbeefcafe here\n",
+        "Target version `20cbf3d` pinned.\nsee commit deadbeef12345 here\n",
         encoding="utf-8",
     )
     problems = mod.check_file(doc, {}, commits=True)
     tokens = {p[3] for p in problems}
-    assert "deadbeefcafe" in tokens
+    assert "deadbeef12345" in tokens
     assert "20cbf3d" not in tokens
     assert all(p[2] == "unknown commit" for p in problems)
