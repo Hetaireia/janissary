@@ -1,0 +1,158 @@
+{
+  "target": "http://127.0.0.1:8082/wp-admin/admin-ajax.php?action=shield_action&ex=generic_render&exnonce=1",
+  "params": [
+    "render_action_template"
+  ],
+  "method": "POST",
+  "total_requests": 65,
+  "approximate_requests": 11,
+  "requests_measured": 54,
+  "requests_estimated": 11,
+  "requests_estimated_breakdown": {
+    "waf_probe": 6,
+    "baseline": 5
+  },
+  "finding_count": 0,
+  "candidate_count": 0,
+  "group_count": 0,
+  "aborted": false,
+  "abort_reason": null,
+  "scan_incomplete": false,
+  "auth_state": "unauthenticated",
+  "completeness": {
+    "scan_complete": true,
+    "params_identified": 1,
+    "params_baselined": 1,
+    "reasons": []
+  },
+  "baselines": {
+    "render_action_template": {
+      "samples": 5,
+      "mean_elapsed": 0.0956,
+      "std_elapsed": 0.0082,
+      "stable_body": false,
+      "has_oracle": true,
+      "arming": {
+        "armed": false,
+        "reason": "unarmed_no_html_samples",
+        "sample_count": 0,
+        "hamming_max": 0,
+        "has_root_signature": false,
+        "emitted_count": 0,
+        "emitted_by_reason": {}
+      }
+    }
+  },
+  "waf": {
+    "detected": false,
+    "vendor": null,
+    "confidence": 0.0,
+    "probes": [
+      {
+        "name": "sqli_quote",
+        "status": 400,
+        "elapsed": 0.0899,
+        "blocked": false,
+        "vendor_hint": null,
+        "note": ""
+      },
+      {
+        "name": "sqli_union",
+        "status": 400,
+        "elapsed": 0.1139,
+        "blocked": false,
+        "vendor_hint": null,
+        "note": ""
+      },
+      {
+        "name": "xss_script",
+        "status": 400,
+        "elapsed": 0.0871,
+        "blocked": false,
+        "vendor_hint": null,
+        "note": ""
+      },
+      {
+        "name": "traversal",
+        "status": 400,
+        "elapsed": 0.0967,
+        "blocked": false,
+        "vendor_hint": null,
+        "note": ""
+      },
+      {
+        "name": "cmdi",
+        "status": 400,
+        "elapsed": 0.1148,
+        "blocked": false,
+        "vendor_hint": null,
+        "note": ""
+      },
+      {
+        "name": "rce_sleep",
+        "status": 400,
+        "elapsed": 0.1021,
+        "blocked": false,
+        "vendor_hint": null,
+        "note": ""
+      }
+    ],
+    "notes": [
+      "no WAF signatures observed"
+    ]
+  },
+  "pacer": {
+    "current_delay": 0.0,
+    "clean_streak": 3,
+    "block_streak": 0,
+    "events": 58
+  },
+  "stack_profile": {
+    "server": {
+      "value": "apache",
+      "confidence": 0.9,
+      "evidence": [
+        "Server: Apache/2.4.57 (Debian)",
+        "Server: Apache/2.4.57 (Debian)",
+        "Server: Apache/2.4.57 (Debian)",
+        "Server: Apache/2.4.57 (Debian)",
+        "Server: Apache/2.4.57 (Debian)"
+      ]
+    },
+    "framework": {
+      "value": "php",
+      "confidence": 0.85,
+      "evidence": [
+        "X-Powered-By: PHP/8.2.17",
+        "X-Powered-By: PHP/8.2.17",
+        "X-Powered-By: PHP/8.2.17",
+        "X-Powered-By: PHP/8.2.17",
+        "X-Powered-By: PHP/8.2.17"
+      ]
+    },
+    "language": {
+      "value": "php",
+      "confidence": 0.85,
+      "evidence": [
+        "X-Powered-By: PHP/8.2.17",
+        "X-Powered-By: PHP/8.2.17",
+        "X-Powered-By: PHP/8.2.17",
+        "X-Powered-By: PHP/8.2.17",
+        "X-Powered-By: PHP/8.2.17"
+      ]
+    },
+    "waf": {
+      "value": null,
+      "confidence": 0.0,
+      "evidence": []
+    },
+    "cdn": {
+      "value": null,
+      "confidence": 0.0,
+      "evidence": []
+    }
+  },
+  "groups": [],
+  "findings": [],
+  "candidates": []
+}
