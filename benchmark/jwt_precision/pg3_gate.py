@@ -320,10 +320,12 @@ def run_gate(
     archive.
 
     ``validate_archive`` MUST be True for any live PG-3 run. The fail-closed
-    off-the-Git-tree archive-dir guard lives only in the pre-pass
-    ``validate_archive_dir`` path; passing False skips it (tests use False for
-    injected archive fakes). ``archive_bundle`` does not re-validate the
-    destination, so a live run that disabled this would lose the guard.
+    off-the-Git-tree archive-dir guard wraps both roads: the pre-pass check
+    and the archive step at the end, so a destination that fails validation
+    is refused before any archive I/O (no directory created, no hashes.json
+    written). Passing False skips the guard (tests use False for injected
+    archive fakes); ``archive_bundle`` itself does not re-validate the
+    destination, so a live run that disabled this would lose it.
     """
     archive_fn = archive_fn or _archive.archive_bundle
     completed: list[dict] = []
@@ -427,16 +429,30 @@ def run_gate(
     # Archive the bundle (retains incomplete + failed + passing alike).
     archive_ok: bool | None = None
     if archive_dir is not None:
-        artifacts: dict[str, Path] = {}
-        for p in completed:
-            rd = Path(p["run_dir"])
-            for fname in ("start.json", "manifest.json", "arms.jsonl"):
-                if (rd / fname).exists():
-                    artifacts[f"pass{p['attempt']}/{fname}"] = rd / fname
-        try:
-            archive_ok = bool(archive_fn(Path(archive_dir), artifacts).ok)
-        except Exception:
+        # Refuse before any archive I/O: the fail-closed destination guard must
+        # gate this road as well, not only the pre-pass. archive_bundle does
+        # not re-validate, so a destination the pre-pass refused would
+        # otherwise be created and written (hashes.json) and refused only
+        # afterwards.
+        destination_ok = True
+        if validate_archive:
+            try:
+                _archive.validate_archive_dir(archive_dir, repo_root=repo_root)
+            except _archive.ArchiveConfigError:
+                destination_ok = False
+        if not destination_ok:
             archive_ok = False
+        else:
+            artifacts: dict[str, Path] = {}
+            for p in completed:
+                rd = Path(p["run_dir"])
+                for fname in ("start.json", "manifest.json", "arms.jsonl"):
+                    if (rd / fname).exists():
+                        artifacts[f"pass{p['attempt']}/{fname}"] = rd / fname
+            try:
+                archive_ok = bool(archive_fn(Path(archive_dir), artifacts).ok)
+            except Exception:
+                archive_ok = False
 
     lifecycle_ids = [p["lifecycle_id"] for p in completed if p["run_result"] == "PASS"]
     verdict = final_verdict(

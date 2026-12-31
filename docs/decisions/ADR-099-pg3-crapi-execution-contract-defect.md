@@ -406,3 +406,34 @@ implementation, commits beyond this documentation change, pushing or merging bey
 documentation PR, Docker interaction or EQ1 collection, a live PG-3 pass, default-on
 activation or any claim of promotion-readiness, or any edit outside the §2 boundary or to
 any frozen artifact. Each is a separate, later, explicit authorization.
+
+## Amendment 1 (2026-12-31) -- gate ordering: refuse before any archive I/O
+
+Finding (measured; Q10 audit trace plus PG-3 full-suite runs). run_gate reaches
+archive_fn on its archive step ("if archive_dir is not None:") with an empty
+artifacts map when no pass completed. With an in-tree archive destination,
+repo_root set, and validate_archive=True, the pre-pass validate_archive_dir
+refuses and the interruption bound ends the gate; the archive step then still
+calls archive_bundle, which creates the directory, writes hashes.json and
+verifies it. The refusal therefore lands after the write: a refused destination
+is created and written, and an untracked artifact is left in the repo tree.
+
+Decision.
+1. The fail-closed archive-dir guard wraps both roads: the pre-pass check and
+   the archive step. When validate_archive is True and the destination fails
+   validate_archive_dir, the archive step refuses before any archive I/O:
+   archive_fn is not called, archive_ok is False, no directory is created and
+   no hashes.json is written.
+2. Out-of-tree archive behaviour is unchanged: a valid destination is archived
+   and verified exactly as before.
+3. validate_archive=False keeps its current meaning (tests inject fake
+   archivers); archive_bundle still does not re-validate the destination.
+4. Boundary: own slice, own red test. pg3_archive.py, the archive format, the
+   verdict rules and every other PG-3 module are untouched.
+
+Acceptance (red first).
+- red: the end-to-end invalid-archive-dir test asserts the in-tree archive
+  directory does not exist after the refusal; a companion test asserts a spy
+  archive_fn is never called and archive_ok is False. Both fail before the fix.
+- green: both pass; the focused PG-3 suite stays green; a full-suite run no
+  longer leaves an untracked archive directory in the repo tree.
