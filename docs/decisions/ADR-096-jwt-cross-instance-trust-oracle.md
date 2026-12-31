@@ -775,3 +775,35 @@ Acceptance (red first).
   the reduced baseline count; every baseline lane the classifier now resolves
   is removed from scripts/doc_reference_baseline.txt -- removal only, the
   direction the header allows.
+
+## Measurement Amendment 6 (2026-12-31) -- F5 pair re-run with a validated peer instrument
+
+Independent re-execution of the Stage G / D7 F5 non-interference pair on main, to
+confirm Measurement Amendment 4 reproduces. Same slice (_pathtraver_only.csv, 268
+cases), same pinned image, flagless activation (--attesting-url alone).
+
+- Image: janissary/owasp-benchmark:20cbf3d-ldapfix (the pinned digest of Amendment 3/4);
+  one fresh container per pass.
+- OFF: 20261231T091816Z-janissary-r1 -- 82 findings (findings.jsonl, 82 rows). No peer running.
+- ON:  20261231T112859Z-janissary-r2 -- 82 findings (findings.jsonl, 82 rows). ON env carries
+  --attesting-url (loopback peer) --attesting-username operator --attesting-password s3cret and
+  NOT --jwt-cross-instance-oracle.
+- Type split, both passes: pathtraver_existence_oracle = 72, pathtraver_convergence_oracle = 10.
+- Differential keyed on (parameter = BenchmarkTest case, finding_type):
+  lost = 0   gained = 0   jwt_cross_instance_trust_oracle in ON = 0.
+- Liveness: 241 POST /login at the attesting peer during the ON pass (anchored count on a single
+  validated peer: 244 observed minus a 3-request pre-pass baseline = 241), inside the 240-280 band.
+- Activation micro-test (one case, before the pass): --attesting-url alone moved the anchored peer
+  counter by +1 (eager mint, one POST per janissary process); adding --jwt-cross-instance-oracle
+  also +1. Confirms the flagless activation recorded in Amendment 4.
+- RESULT: PASS. Amendment 4 stands unmodified; this is a reproduction, not a new claim.
+- Instrument note: an earlier same-day attempt read 0 logins. That was an instrument artifact, not
+  scanner behaviour -- two orphaned attesting-peer processes contended on the port with uncaptured
+  stdout, and a login counter had matched the peer's ready-banner line. The run above uses a single
+  peer on a fresh port, python -u, one log, and a counter anchored to '^[peer] POST /login' with a
+  pre-pass self-test (a direct POST must move it). A findings-diff keyed on the full request URL
+  also mis-reported 43 lost / 43 gained because the URL carries a random per-case nonce; the stable
+  key is (parameter, finding_type), which gives 0 / 0.
+- Limitation (unchanged): non-interference and liveness on the Benchmark path-traversal corpus, not
+  proof of production-grade cross-instance detection.
+- Evidence: benchmark/jwt_precision/runs/2026-12-31-stage-g-f5-repro.txt and benchmark/jwt_precision/runs/2026-12-31-stage-g-f5-repro.json
