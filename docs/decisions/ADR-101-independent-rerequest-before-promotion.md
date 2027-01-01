@@ -37,15 +37,19 @@ When the switch is on and the analyzer path produces a candidate that would be
 verified, the scanner builds the same request again from its parameter and
 payload, sends it, and analyzes the new response against the same baseline.
 
-The finding is **reproduced** only if the new response yields the same finding
-type in the same category. The first response is never reused as the second
+The finding is **reproduced** only when the new response carries the same
+**evidence signature** as the first: same target and parameter, same payload
+identity, same finding family, and the same relevant normalized evidence (for
+example the matched marker or the error identity) -- not merely the same type and
+category. Two different underlying errors that happen to share a classification
+are **not** a reproduction. The first response is never reused as the second
 observation.
 
 ### D2 -- Three outcomes
 
 | Outcome | When | Result |
 |---|---|---|
-| `reproduced` | the same finding type and category appear again | verified, as today |
+| `reproduced` | the same evidence signature reappears (D1) | verified, as today |
 | `not_reproduced` | a usable response without that finding | unproven, in the candidate stream |
 | `inconclusive` | no response, scan halted, or authentication lost | unproven, with its own reason |
 
@@ -78,14 +82,34 @@ Not covered:
   payload does not double the scan.
 - Every re-request goes through the normal pacer, limits and request accounting,
   and counts as measured.
-- The re-request uses the scan's own method. The scanner already sends many
-  payloads to the same endpoint, so one more is not a new kind of side effect.
+- **Replay-safety rule (not an assumption).** A re-request is sent only when it
+  is safe to repeat: the scan's own request must be idempotent (read-shaped, no
+  body side effect). A state-changing request -- any non-idempotent method, or one
+  the scanner has reason to believe mutates server state -- is **not** replayed;
+  its finding stays as it was, marked `inconclusive` (`replay-unsafe`), never
+  silently dropped. That the scanner already sent one payload does not make a
+  second send harmless, so repetition is gated, not assumed.
 
 ### D6 -- Off by default
 
 The `Scanner` parameter defaults to `False` and the CLI switch is off. Under
 ADR-100 D5 the change declares that it cannot widen detection. Making it the CLI
 default needs a separate decision on the evidence below.
+
+### D7 -- Corroboration, not automatic independence
+
+A second observation is **corroboration**, not proof that the two observations are
+independent. Sticky backend state, shared infrastructure, or a transient
+condition that simply persists can correlate the second response with the first.
+The outcome record therefore states what the second observation is: a **fresh
+network observation** (a new request genuinely reached the target) versus an
+**independently established proof** (evidence that does not depend on the first
+response's state). A `reproduced` outcome claims the former and does not assert
+the latter. The re-request confirmer never treats corroboration as independent
+confirmation, and the feature never turns a candidate into a verified finding
+because a second response merely looks similar. The existing confirmer chain is
+preserved: this ADR adds exactly one narrowly scoped, unproven-only confirmer
+(D3) and no new oracle.
 
 ## Acceptance gates for the implementation
 
@@ -100,8 +124,22 @@ default needs a separate decision on the evidence below.
   re-requests per fingerprint.
 - **G5, switch off changes nothing.** Requests and findings are identical to the
   previous version.
-- **G6, benchmark.** A full Track A pair, switch off and on, loses no true
-  positive and gains no finding. The added request count is reported.
+- **G6, no Track A harm (non-harm only).** A full Track A pair, switch off and
+  on, loses no true positive and gains no finding, and the added request count is
+  reported. Track A has no transient faults, so G6 can only show the gate does no
+  harm; it cannot demonstrate any false-positive reduction.
+- **G7, confirmer-chain proof.** A test proves that for the covered
+  analyzer-path candidates no earlier confirmer decides the outcome before the
+  re-request confirmer runs, so the gate cannot be bypassed by an earlier match.
+  The first matching confirmer still decides (evidence-contract §6); the proof is
+  that, when the gate should apply, the re-request confirmer is that confirmer.
+
+### Benefit evidence (required before any default change)
+
+The benefit -- fewer verified findings from transient faults -- is shown only by a
+controlled transient-fault fixture (G1) and, before any CLI default change, by an
+appropriate real-application (BL-42) or M89-corpus evaluation. Passing G6 is not
+evidence of benefit.
 
 ## Falsifiers
 
@@ -109,9 +147,14 @@ default needs a separate decision on the evidence below.
   understood. The reproduction rule is not loosened to recover it.
 - **F2.** If any finding becomes verified only because the switch is on, D3 is
   broken.
-- **F3.** If a response served from a cache counts as the second observation, the
-  result is not independent. The implementation must record cache indicators on
-  the re-request and treat a clear cache hit as `inconclusive`.
+- **F3.** A cache hit is not the only way a second observation fails to be
+  independent. The implementation records cache indicators and treats a clear
+  cache hit as `inconclusive`; it also records the D7 distinction (fresh
+  observation vs independently established proof), and a `reproduced` outcome that
+  cannot claim a fresh network observation is downgraded to `inconclusive`.
+- **F4.** If a state-changing request is ever replayed (D5), or a candidate
+  becomes verified because a second response merely shares a classification (D1),
+  the gate is broken and the switch stays off.
 
 ## Consequences
 
