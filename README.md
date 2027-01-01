@@ -51,7 +51,7 @@ pip install -e '.[dev]' && pytest -q
 
 </details>
 
-Release notes are in [CHANGELOG.md](CHANGELOG.md). The badge is the latest published release on PyPI; `main` can run ahead of it, and nothing on `main` is a release until a version is published.
+Release notes are in [CHANGELOG.md](CHANGELOG.md). The badge is the latest published release on PyPI. This repository is public, so code is publicly available the moment it merges to `main`. A release is a packaged version published to PyPI; `main` can run ahead of the latest one, and nothing on `main` is a packaged release until a version is published.
 
 There is nothing to accept before scanning.
 
@@ -94,11 +94,11 @@ Findings the confirmer cannot prove go to the separate candidate stream instead;
 >
 > The +5 command-injection true positives of ADR-050 and the removal of the chance traversal finding of ADR-051 remain in the headline.
 >
-> This fits the benchmark servlets and is not a general capability jump. Of the 61 path-traversal misses, 14 header-only cases are not sent, 10 give the same response for an existing and a missing path, and 37 are not yet adjudicated (ADR-067); the Amendment 39 analysis took 32 of those 37 to be write sinks that print the path they were given whether or not it exists.
+> This fits the benchmark servlets and is not a general capability jump. Of the 61 path-traversal misses, 14 header-only cases are not sent, 10 give the same response for an existing and a missing path, and 37 were settled by source review (ADR-067): 32 are write pages whose response cannot show the result, and 5 are read pages the scanner could in principle detect. [Limitations](#limitations) has the breakdown.
 >
 > **Repeatability.** Three complete runs at `c74317a` (Amendment 43) gave identical TP / FP / FN / TN (1,083 / 0 / 73 / 1,102) and no per-case outcome difference between any two runs or against the Amendment 42 run; recall 0.937 [0.921, 0.949] and precision 1.000 [0.996, 1.000] (Wilson 95%). One run carried a verified SSRF finding on a safe page that prints a random token, outside the scored classes; the marker it matched by chance is fixed in `c9f81a2`. Earlier, three runs at `e61afd5` (2026-11-30) gave identical TP / FP / FN (1,022 / 0 / 134).
 >
-> **Scope.** FP 0 and wrong_family 0 on this corpus. FP counts only a finding of a safe case's own class; the findings beside it are counted, not gated: in the three Amendment 43 runs, orphan 0 and out_of_scope 1 / 0 / 0, the SSRF finding above. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus targets that.
+> **Scope.** FP 0 and wrong_family 0 on this corpus. FP counts only a finding of a safe case's own class; the findings beside it are counted, not gated: in the three Amendment 43 runs, orphan 0 and out_of_scope 1 / 0 / 0, the SSRF finding above. The earlier wrong_family finding (BenchmarkTest00485) came from a page that prints a random number; the probe's chance match is closed by a baseline-stability check, the same one ADR-040 gave the depth-convergence oracle. A page that is stable at baseline and changes only under traversal payloads is not covered. None of this establishes a real-world false-positive rate; the M89 negative corpus, planned and not yet built, targets that.
 >
 > **Computed-pair proof.** In the Amendment 40 run 401 of 623 SQL findings, in 122 of the 272 cases that have one, carry the `[sqli proof=computed_pair]` marker (ADR-056). It adds no true positive and changes no verdict, and no non-vulnerable case carries it. The other cases are pages that answer the same whatever the condition says, or reject every wrapper, so a response cannot show the proof.
 >
@@ -163,16 +163,47 @@ The core is Apache-2.0 because a scanner you cannot read is a scanner you cannot
 
 - **IDOR stays in the Apache-2.0 core**, not behind a paid tier.
 - **WAF backoff curves and pacing logic** are in the open-source repository.
-- **The M89 negative corpus is not published.**
+- **The M89 real-world negative corpus** is planned, not yet built, and will not be published.
 - **Governing law** is Victoria, Australia.
 - **Contribution terms** and the outbound licence grant are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Known limitations <a id="limitations"></a>
 
-- **Path traversal recall is 0.541** (72 of 133), up from 0.414 at Amendment 38, 0.331 at Amendment 30 and 0.075 at baseline; the not-found divergence signal (ADR-038) added 11 and the path-echo versus empty-body signal (ADR-054) added 17. Of the 61 misses, 14 are header-only cases that are not sent and 10 give the same response for an existing and a missing path, a limit of response-based detection; the other 37 are not yet adjudicated, and ADR-067 sets how: a source review of each servlet first. Recall is stated over all 133 cases; over the 119 that are sent it is 0.605. Two further oracles that read response shape instead, depth-invariant convergence and self-referential normalisation (ADR-037), are in the code; on Track A they add no detection the existence oracle does not already make (Amendments 31 and 32).
-- **The depth-convergence oracle needs a stable baseline.** Since ADR-040 it fires only when the page answers identical requests identically, which fixed its false alarm on pages that print a changing number (Amendment 32). On an endpoint whose baseline varies it stays silent. On Track A it adds no path-traversal detection the not-found signal does not already make; if that is still true at the first M89 corpus measurement or on 31 March 2027, it is removed.
-- **The computed-pair proof marks only pages whose answer depends on the condition.** In the Amendment 40 run it marked 122 of 272 cases, including all 95 whose page prints the rows. A page that answers the same whatever the condition says (a write, a constant page), or that rejects every wrapper with a server error, gets no marker, and the missing marker does not demote a finding. The marker is evidence that the injected expression was evaluated; it is not a false-alarm rate, and none is claimed.
-- **Precision scope, repeatability and attribution** are stated in the note under [Benchmark](#benchmark).
+### Path traversal recall is 0.541
+
+The scanner finds 72 of the 133 vulnerable cases. That is up from 0.075 at baseline, 0.331 at Amendment 30 and 0.414 at Amendment 38. Over the 119 cases that are sent, it is 0.605.
+
+The 61 misses, each settled from the benchmark's source or the run records (ADR-055, ADR-067):
+
+| Misses | Why | Can a response-based check find them? |
+|---:|---|---|
+| 32 | The page writes to the file and answers the same whether or not the traversal worked | No |
+| 14 | The payload would have to be a header *name*, which cannot legally hold a path, so it is not sent | No |
+| 10 | The page answers the same for an existing and a missing file | No |
+| 5 | The page reads the file and its answer does differ, but the scanner does not yet recognise the difference | In principle, yes |
+
+Finding all five would bring recall to 77 of 133 (0.579). That is a ceiling, not a forecast: no such change has been built or measured.
+
+### The depth-convergence oracle adds no unique detection
+
+- It fires only when a page answers identical requests identically (ADR-040). That fixed a false alarm on pages that print a changing number. On a page whose baseline varies, it stays silent.
+- In the Amendment 44 run it found 10 path-traversal cases, all of which the existence oracle also found.
+- If it still has no unique detection at the first M89 corpus measurement or on 31 March 2027, whichever comes first, a separate ADR removes it.
+
+The self-referential normalisation oracle (ADR-037) also adds none on this benchmark.
+
+### Extra proof is not available for every SQL finding
+
+This is a limit on added evidence, not on detection. A finding without a marker is still verified, and a missing marker never demotes it.
+
+- **Computed pair (ADR-056)** shows that the injected condition was evaluated. In the Amendment 40 run it marked 122 of the 272 cases with a SQL finding, including all 95 whose page prints the rows. The other 150 pages answer the same whatever the condition says, repeat the statement back, or reject every form of the test.
+- **Nonce hash (ADR-081)** is stronger: the database computes the SHA-256 of a random value chosen for that scan. It needs a database with `SHA2`, and has been measured on one real target, DVWA on MariaDB, where it marked the vulnerable page and stayed silent on the fixed one. It changes no result on the OWASP Benchmark.
+
+Neither marker is a false-alarm rate, and none is claimed.
+
+### Precision and repeatability
+
+Precision scope, repeatability and attribution are stated in the note under [Benchmark](#benchmark).
 
 ---
 
