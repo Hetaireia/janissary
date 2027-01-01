@@ -1130,6 +1130,17 @@ its own ADR, fixture, floor and ceiling):**
   Refines the BL-6 matrix rather than standing alone; named targets exist (an
   edge/Node static server that double-decodes).
 
+- **Prefix-collision / `startsWith` boundary bypass (`/allowed-x` vs
+  `/allowed`).** A containment check that compares the resolved path as a string
+  *prefix* rather than a directory boundary is defeated by a sibling directory that
+  shares the allow-listed prefix. A genuinely new 2026 *class* with the strongest
+  black-box proof in the cohort: the sibling-name differential is its own negative
+  control (`../allowed-x` resolves, `../allowed-y` does not), so no separate
+  control is needed to reach grade B. Named real targets exist (an archive
+  extractor and two MCP filesystem servers whose path validation uses a prefix
+  check). Rides the existing oracles with no new detection shape; gate with a
+  prefix-check fixture, a recall floor and an M89 ceiling, as above.
+
 - **Range / conditional existence oracles (weak, C/D grade).** `Range: bytes=0-15`
   returning `206` with `Content-Range: .../<size>`, and `If-Modified-Since`
   returning `304`, leak file existence and size with no body. A metadata-only
