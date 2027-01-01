@@ -45,13 +45,14 @@ category. Two different underlying errors that happen to share a classification
 are **not** a reproduction. The first response is never reused as the second
 observation.
 
-### D2 -- Three outcomes
+### D2 -- Four outcomes
 
 | Outcome | When | Result |
 |---|---|---|
 | `reproduced` | the same evidence signature reappears (D1) | verified, as today |
 | `not_reproduced` | a usable response without that finding | unproven, in the candidate stream |
 | `inconclusive` | no response, scan halted, or authentication lost | unproven, with its own reason |
+| `not_rechecked` | the request is unsafe to replay (D5), so no re-request was sent | unproven, in the candidate stream, with reason `not_rechecked_unsafe_to_replay` |
 
 Nothing is dropped. A finding that fails to reproduce is still reported, as a
 candidate that says why.
@@ -128,8 +129,10 @@ image-name patterns alone are not identity.
 The exception is unusable until the harness can establish and continuously
 validate all of those identity facts. If any check is missing, fails, or changes
 during the run, or if a request or redirect would leave the permitted origin,
-the harness sends no unsafe re-request. The permit is scoped to one run and one
-exact origin/container/image identity; it cannot authorize another target.
+the scanner must refuse to send the unsafe re-request. The scanner enforces this
+itself: without a valid permit it refuses, whatever the harness asks. The permit
+is scoped to one run and one exact origin/container/image identity; it cannot
+authorize another target.
 
 Benchmark-exception results carry `replay_scope: benchmark_disposable` and the
 permit identity. They are benchmark-scoped corroboration only and are not
@@ -140,6 +143,9 @@ deliberately modified harness or scanner. A user who changes the tool can
 remove or bypass these checks; this ADR does not claim otherwise.
 
 ## Acceptance gates for the implementation
+
+G1 to G4 must use `GET` fixtures that are safe to replay. On a `POST` fixture D5
+sends no re-request, so these gates would not test what they claim.
 
 - **G1, transient fault.** A fixture returns a database error once and then
   behaves. Switch off: one verified finding, which proves the fixture works.
@@ -173,7 +179,7 @@ remove or bypass these checks; this ADR does not claim otherwise.
   produces one POST request, zero re-requests, and one candidate with reason
   `not_rechecked_unsafe_to_replay`.
 - **G8b, benchmark POST mode.** With a valid D8 permit, a persistent fault is
-  re-requested and may be marked reproduced/verified with
+  re-requested and must be marked reproduced/verified with
   `replay_scope: benchmark_disposable`. A one-time fault is re-requested but
   does not reproduce and remains a candidate.
 - **G9, fail closed.** Each of a wrong image digest, different container ID,
@@ -198,9 +204,9 @@ evidence of benefit.
   cache hit as `inconclusive`; it also records the D7 distinction (fresh
   observation vs independently established proof), and a `reproduced` outcome that
   cannot claim a fresh network observation is downgraded to `inconclusive`.
-- **F4.** If a state-changing request is ever replayed (D5), or a candidate
-  becomes verified because a second response merely shares a classification (D1),
-  the gate is broken and the switch stays off.
+- **F4.** If a state-changing request is ever replayed outside a valid D8 permit
+  (D5), or a candidate becomes verified because a second response merely shares
+  a classification (D1), the gate is broken and the switch stays off.
 
 ## Consequences
 
@@ -210,6 +216,9 @@ evidence of benefit.
   for the default.
 - The OWASP Benchmark has no transient faults, so it can show harm but not
   benefit. Benefit needs real applications (BL-42) or the M89 corpus.
+
+- With the feature on, covered findings on `POST` requests are never verified in
+  ordinary scans; they stay candidates (D5). That is a deliberate recall cost.
 
 ## Alternatives rejected
 
