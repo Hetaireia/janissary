@@ -1071,3 +1071,34 @@ Already covered (strix affirms the thesis; nothing to add):
 - A second identity for authorization/IDOR differentials — covered by the tri-session auth work and the IDOR candidate probe, with a multi-session BOLA/IDOR oracle on the MOD-01 frontier.
 
 No implementation, milestone, ADR change, or dashboard change is authorized by this review. Priority remains with the PG-3 live-run apex and the existing Tier-1 backlog.
+
+### External research review — 2027-01-02 (considered, not minted)
+
+A static review of a written summary covering verification discipline, in-target instrumentation, tool-server protocols, exploit-validity rules and path-traversal technique. The underlying sources were not opened, so their figures are unverified and none is used here. Nothing was imported or executed (`docs/WORKFLOW.md` section 9). Each idea was compared with the code and the existing backlog. The dispositions below carry no backlog ID and approve no implementation.
+
+Research candidates (ADR-097 class: public; each needs its own ADR where it changes detection, a purpose-built fixture, a measured recall floor and false-positive ceiling, and the 2026/2027 relevance gate before any mint):
+
+- **Evidence-path audit.** For each oracle, record what other than the vulnerability could have produced its evidence, whether the oracle is shown to stay silent on the baseline, and whether it has a negative control. Several oracles already carry such controls, but this is settled oracle by oracle: `AnalyzerImplicitConfirmer` accepts whatever the analyzer passed. The audit itself changes no detection.
+- **Independent re-request before promotion.** Confirmers judge the evidence already captured on the candidate and send no requests; any repeat request is made inside an individual oracle. A fresh, separately issued request before promotion would be new behaviour, with a request-budget cost and a recall risk to measure.
+- **Acting on baseline drift.** `engine/baseline_distance.py` (D-60, BL-40) measures how far apart baseline samples are and deliberately gates nothing. Detecting that a baseline has gone stale during a long scan, and re-taking it, is not built. Extend BL-40 rather than mint a separate item.
+- **Tool-server protocol surface (JSON-RPC / MCP).** No support exists today. The smallest useful step is a protocol fingerprint; probing individual tools, and comparing a server's declared tool list across requests, would follow only on evidence. Calling a tool can have side effects, so the ADR must settle a non-destructive boundary first.
+
+Insufficient evidence (needs adjudication before it can become a candidate):
+
+- **Additional traversal forms** (a `::` separator, and the same path ladder over WebSocket). No fixture shows either reaching a file the current chain misses, and no traversal payload expansion is approved (`docs/WORKFLOW.md` section 9).
+- **"Advisory says patched" retest as a detection class.** It depends on external advisory data and version identification, neither of which is differential evidence.
+
+Duplicate or already covered:
+
+- **One verdict per case, not per alert group.** `VerificationEngine.verify()` rules on each candidate before any deduplication, verified and unproven findings go to separate streams, and groups are built from the emitted findings. Grouping therefore cannot withdraw a verdict. One display limit to check separately: the group key is parameter, category and root cause, without the URL, so when summaries are merged, same-named parameters on different endpoints can appear as one group.
+- **Confidence bands.** The P1-P4 evidence grades (ADR-033) already rank evidence. A numeric score would add precision the evidence does not support.
+- **`/proc/self` targets** are listed under BL-43, and **edge/origin parser differences** (including `..;/`) under BL-76.
+- **Vulnerable/patched version pairs in the corpus** are BL-42's existing method.
+
+Not adopted:
+
+- In-target instrumentation — ADR-097 tripwire 2 (agent on the target), and out of scope under the standing Tier 3 ruling, as already recorded in the 2026-12-26 review above. The classification does not admit it: building it in any repository first needs an ADR that amends that ruling (ADR-097 D5).
+- Model-based verdicts in the confirmer chain — not adopted. Confirmation stays deterministic and reproducible.
+- Traversal-to-code-execution chains — out of scope. JANISSARY is non-exploitative.
+
+No implementation, milestone, ADR change or dashboard change is authorized by this review.
