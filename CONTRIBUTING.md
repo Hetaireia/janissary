@@ -86,11 +86,13 @@ commit a real token.
 
 ## Release Process
 
-Maintainer only. A release is a bump commit, a tag on that commit, and the tag
-push. The tag push is what runs the publish workflow — a bump commit on its own
-publishes nothing.
+Maintainer only. A release is a version-bump pull request, a tag on its merge
+commit, and the tag push. The tag push is what runs the publish workflow — a
+merged bump on its own publishes nothing. `main` accepts changes only through a
+pull request, so the bump cannot be pushed to it directly.
 
-1. Confirm `main` is green in CI and the working tree is clean.
+1. Confirm `main` is green in CI and the working tree is clean, then create a
+   release branch.
 2. Bump `[project].version` in `pyproject.toml`. `janissary.__version__` is read
    from installed distribution metadata, not hardcoded, so nothing in `src/`
    moves with it.
@@ -107,7 +109,12 @@ publishes nothing.
    the release workflow refuses the tag.
 5. Update the README version badge, the release-note list and the `docker run`
    tag.
-6. Commit, tag the commit `v<version>`, and push the tag.
+6. Commit, open a pull request, and squash-merge it once its checks pass.
+7. Update local `main`, tag the merge commit `v<version>` (the `v` is required),
+   and push only the tag: `git push origin v<version>`.
+8. `release.yml` does the rest: it waits up to 20 minutes for CI on that commit,
+   then publishes to PyPI and Docker Hub and creates the GitHub Release. If it
+   fails before publishing, re-run the failed jobs; do not move the tag.
 
 Retry a failed publish with `workflow_dispatch` against the existing tag. Do not
 delete and re-push the tag: the version assertion and the PyPI duplicate check
