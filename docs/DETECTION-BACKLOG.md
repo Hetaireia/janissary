@@ -1071,3 +1071,132 @@ Already covered (strix affirms the thesis; nothing to add):
 - A second identity for authorization/IDOR differentials — covered by the tri-session auth work and the IDOR candidate probe, with a multi-session BOLA/IDOR oracle on the MOD-01 frontier.
 
 No implementation, milestone, ADR change, or dashboard change is authorized by this review. Priority remains with the PG-3 live-run apex and the existing Tier-1 backlog.
+
+### Modern-infrastructure path-traversal review -- 2027-01-02 (research leads, not minted)
+
+A 2026/27 path-traversal strategy covering modern infrastructure (edge/serverless
+Node, Go, archives, MCP, gRPC) was reviewed for techniques beneficial to
+Janissary. Its supporting evidence was verified against primary records before any
+disposition: all thirty-six cited advisories resolve to PUBLISHED CVE records with
+matching products and version ranges, and all fifteen cited papers resolve to real
+arXiv entries with matching titles. The four cited tools
+(one AI-assisted DAST, one MCP active scanner, one agent-orchestrated scanner, one
+LFI fuzzer) are real, small, and MIT-licensed.
+
+Dispositions follow the standing discipline: ADR-097 tripwire classification first,
+then for any public candidate an ADR (rule 4), a purpose-built fixture, and a
+measured recall floor / FP ceiling with M89 delta 0 before default-on. No figure
+from the source enters a register row; its recovery estimates are estimates to
+gate, not results.
+
+**Already tracked (no new ID):**
+
+- Routing/rewrite header carriers (`X-Original-URL`, `X-Rewrite-URL`,
+  `X-Forwarded-Prefix`) -- BL-73 / D-94.
+- Out-of-band URI/UNC callback for blind and write sinks -- BL-74 / D-95.
+- Parent-directory existence differential for write sinks -- BL-75 / D-96.
+- Edge-to-origin parser-discrepancy probe (P4) -- BL-76 / D-97.
+- Negative-control sibling, reflection-strip, and cluster-outlier oracles -- core
+  already (`pathtraver_reflection_guard`, the existence oracle, the negative
+  controls). The "stable-attribute anomaly rank" framing adds nothing the
+  two-stream model does not already enforce.
+- Three-valued per-case verdict -- BL-34 / D-54.
+- Base-directory-then-traversal and fullwidth-solidus bypass families -- BL-6 /
+  D-88 (ADR-087), already in `DEFAULT_PAYLOADS` behind the Track-A delta-0 gate.
+- Second-order write-to-read canary correlation -- BL-25 / D-45.
+
+**Public candidates, minted as research leads (black-box, no tripwire; each needs
+its own ADR, fixture, floor and ceiling):**
+
+- **Semicolon-parameter traversal bypass (`..;`, `..;/`, `../;x=`).** A genuinely
+  new 2026 bypass *class*, not a payload-count addition: a rejector that matches
+  `..` exactly is defeated by a dot-dot segment carrying a path parameter, which a
+  backend that strips the parameter before resolving dot segments turns back into
+  a parent reference. Named real targets exist (a Fastify reverse-proxy advisory;
+  the Tomcat/Jetty/WildFly/Spring class of parameter-stripping backends), which is
+  the named-target trigger BL-3 reserved. Distinct from BL-3's closed
+  payload-count decision. Gate: a fixture with a parameter-stripping backend, a
+  recall floor, an M89 ceiling.
+
+- **Alias-without-trailing-slash join (`/static../`).** A reverse proxy whose
+  static alias lacks a trailing slash joins `/static../` into the parent
+  directory. Black-box, a paired control (`/static/` vs `/static../`) is the
+  proof. A named real target exists (a presentation tool fronted by nginx). Gate
+  as above; close to BL-76's edge/origin territory and should be designed with it.
+
+- **Double-decode ordering (`%2e%2e` vs `%252e%252e`).** Where one layer decodes a
+  second time, the same logical payload must be tested at both single- and
+  double-encoded depth, in the path and in an encoded query a router consumes.
+  Refines the BL-6 matrix rather than standing alone; named targets exist (an
+  edge/Node static server that double-decodes).
+
+- **Range / conditional existence oracles (weak, C/D grade).** `Range: bytes=0-15`
+  returning `206` with `Content-Range: .../<size>`, and `If-Modified-Since`
+  returning `304`, leak file existence and size with no body. A metadata-only
+  signal for static handlers where the body is masked. Candidate only behind a
+  fixture showing it separates an existing from a nonexistent path with zero FP;
+  it is a tiebreak, never a promoting oracle on its own.
+
+- **Advisory-range attach on a confirmed finding.** When a readable manifest
+  (`package.json`, `go.mod`, `composer.lock`) already fingerprints a
+  framework+version, attach the matching public advisory range to the finding's
+  report. Reporting enrichment on an already-verified finding, black-box, no new
+  detection shape. Minor; lowest priority.
+
+**Public, but a greenfield transport (its own decision, not a mint here):**
+
+- **MCP adapter with path-argument fuzzing.** The fastest-growing real surface of
+  this cohort: many 2026 advisories are path traversal in MCP tool arguments
+  (`read_file`/`write_file` path args, `resources/read` `file://` URIs, manifest
+  `name`/`bundle` fields). An adapter that speaks JSON-RPC over stdio and
+  streamable HTTP, enumerates `tools/list`, and drives path-shaped arguments
+  through the existing traversal oracles (the tool-result JSON as the oracle body)
+  is pure black-box and trips no tripwire -- it is public. But it is a new
+  transport and protocol, the same class of greenfield build as gRPC (T3-8), not a
+  backlog mint. An existing MIT tool already covers this ground with OOB-confirmed
+  findings, so the precision bar, not the idea, is the differentiator. Next gate:
+  its own ADR deciding whether to open an MCP transport at all, then a fixture MCP
+  server with a vulnerable and a safe tool, a recall floor and an FP ceiling.
+
+**Enterprise (routed to `janissary-enterprise`; see that workflow):**
+
+- Client-side / rendered-DOM CSPT confirmation and headless-browser dynamic crawl
+  -- tripwire 1. The open-source crawler exception (ADR-097 D5) still covers
+  endpoint discovery the crawler needs; only a rendered-DOM *confirmation signal*
+  is withheld. Already recorded there as E-2; the browser-crawl surface remains
+  parked under ADR-021.
+- Compliance / PCI / HIPAA report templating for sale -- tripwire 4. Already E-3.
+- In-target instrumentation / gray-box recording of sink calls -- tripwire 2.
+  Already E-1, held pending a public ADR amending the Tier-3 ruling. The source's
+  "optional IAST" framing does not dissolve that it needs an agent on the target;
+  BL-74's OOB callback is the black-box answer to the write-sink recall it chases.
+
+**Not adopted:**
+
+- Case-level LLM verifier as the adjudicator, and LLM-driven grade movement.
+  Janissary's precision is established by construction and measurement -- the
+  confirmer chain and the evidence grades -- not by a model's verdict. The
+  deterministic quote-against-stored-bytes check is already the stronger standard;
+  the model adjudication is anti-brand. The drift gate that this verifier would
+  need (verdict-stability runs, model/prompt versioning) is moot for a
+  deterministic scanner, whose regression pinning already lives in CI.
+- Write / rename / delete oracles, archive-extract and symlink-plant proofs that
+  mutate the target, and the read -> secret -> forge-session and
+  environ -> K8s-token -> API-call chains. These write to or actively exploit the
+  target; Janissary is non-exploitative black-box detection. The non-destructive
+  existence differentials (BL-74 / BL-75) are the substitute signal.
+- gRPC string-field path fuzzing. Real named targets exist, but gRPC stays T3-8
+  (ADR-014 scoped it out pending a named user); this review does not open it.
+- Overlong UTF-8 and mixed-slash as payload additions -- BL-3, closed (dead
+  against modern parsers; payload count cannot raise a target-capped benchmark).
+- Client-side CSPT as a CLI class, Electron custom-protocol traversal, and
+  OS-file-delete-only advisories with no attacker disclosure -- out of scope
+  (not HTTP-visible, or no demonstrated read/impact).
+
+Priority is unchanged: BL-42 real-application measurement and the existing Tier-1
+path-traversal recall work come first. No implementation, milestone, ADR change,
+or default-on is authorized by this review.
+
+Refs: ADR-097; BL-3 (closed); BL-6 / D-88 / ADR-087; BL-73..BL-76; BL-25 / D-45;
+T3-8; ADR-014; ADR-021; M89 / ADR-100.
+
