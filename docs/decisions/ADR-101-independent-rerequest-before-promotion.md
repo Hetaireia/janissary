@@ -82,13 +82,14 @@ Not covered:
   payload does not double the scan.
 - Every re-request goes through the normal pacer, limits and request accounting,
   and counts as measured.
-- **Replay-safety rule (not an assumption).** A re-request is sent only when it
-  is safe to repeat: the scan's own request must be idempotent (read-shaped, no
-  body side effect). A state-changing request -- any non-idempotent method, or one
-  the scanner has reason to believe mutates server state -- is **not** replayed;
-  its finding stays as it was, marked `inconclusive` (`replay-unsafe`), never
-  silently dropped. That the scanner already sent one payload does not make a
-  second send harmless, so repetition is gated, not assumed.
+- **Replay-safety rule (not an assumption).** Outside the narrow benchmark
+  exception in D8, only `GET` and `HEAD` requests are eligible for re-request.
+  Every other method, and any request the scanner has reason to believe mutates
+  server state, is not replayed. Its original finding remains in the candidate
+  stream with reason `not_rechecked_unsafe_to_replay`; it is not verified and
+  is not labelled as a successful or failed reproduction. That the scanner
+  already sent one payload does not make a second send harmless, so repetition
+  is gated, not assumed.
 
 ### D6 -- Off by default
 
@@ -111,6 +112,33 @@ because a second response merely looks similar. The existing confirmer chain is
 preserved: this ADR adds exactly one narrowly scoped, unproven-only confirmer
 (D3) and no new oracle.
 
+### D8 -- Benchmark-only POST replay exception
+
+By default, `POST` is never replayed. Its finding remains a candidate with
+reason `not_rechecked_unsafe_to_replay`, and it is not verified.
+
+A `POST` re-request is permitted only inside a run started by the benchmark
+harness with this exception explicitly enabled. There is no general CLI switch,
+environment variable, or saved setting that enables it. The harness issues a
+run-scoped permit naming the exact loopback origin, Docker container ID, and
+image digest. It reads the container identity from Docker and checks the ID and
+digest against a pinned allowlist of disposable benchmark images. Hostname or
+image-name patterns alone are not identity.
+
+The exception is unusable until the harness can establish and continuously
+validate all of those identity facts. If any check is missing, fails, or changes
+during the run, or if a request or redirect would leave the permitted origin,
+the harness sends no unsafe re-request. The permit is scoped to one run and one
+exact origin/container/image identity; it cannot authorize another target.
+
+Benchmark-exception results carry `replay_scope: benchmark_disposable` and the
+permit identity. They are benchmark-scoped corroboration only and are not
+evidence that POST replay is safe in ordinary scans or on other targets.
+
+The permit is an accidental-use guard, not a security boundary against a
+deliberately modified harness or scanner. A user who changes the tool can
+remove or bypass these checks; this ADR does not claim otherwise.
+
 ## Acceptance gates for the implementation
 
 - **G1, transient fault.** A fixture returns a database error once and then
@@ -124,15 +152,33 @@ preserved: this ADR adds exactly one narrowly scoped, unproven-only confirmer
   re-requests per fingerprint.
 - **G5, switch off changes nothing.** Requests and findings are identical to the
   previous version.
-- **G6, no Track A harm (non-harm only).** A full Track A pair, switch off and
-  on, loses no true positive and gains no finding, and the added request count is
-  reported. Track A has no transient faults, so G6 can only show the gate does no
-  harm; it cannot demonstrate any false-positive reduction.
+- **G6, true-positive preservation (non-harm only).** Compare a full Track A
+  run with the feature off against a run with the feature on and the D8
+  benchmark exception explicitly enabled. No true-positive case may be lost and
+  no finding may be gained. The run must demonstrate that eligible re-requests
+  actually occurred and report their count and outcomes; enabling the exception
+  is not itself a pass. Report a default-mode run beside it, including the
+  number of unsafe-to-replay findings retained as candidates. Track A has no
+  transient faults, so G6 can show true-positive preservation and non-harm only,
+  not a false-positive reduction. The benefit claim still requires G1 and the
+  real-application or M89 evidence described below.
+
 - **G7, confirmer-chain proof.** A test proves that for the covered
   analyzer-path candidates no earlier confirmer decides the outcome before the
   re-request confirmer runs, so the gate cannot be bypassed by an earlier match.
   The first matching confirmer still decides (evidence-contract §6); the proof is
   that, when the gate should apply, the re-request confirmer is that confirmer.
+
+- **G8a, default POST mode.** With the exception disabled, a POST finding
+  produces one POST request, zero re-requests, and one candidate with reason
+  `not_rechecked_unsafe_to_replay`.
+- **G8b, benchmark POST mode.** With a valid D8 permit, a persistent fault is
+  re-requested and may be marked reproduced/verified with
+  `replay_scope: benchmark_disposable`. A one-time fault is re-requested but
+  does not reproduce and remains a candidate.
+- **G9, fail closed.** Each of a wrong image digest, different container ID,
+  non-loopback origin, off-origin redirect, missing/invalid permit, or identity
+  change during the run independently results in zero unsafe re-requests.
 
 ### Benefit evidence (required before any default change)
 
