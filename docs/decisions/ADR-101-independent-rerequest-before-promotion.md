@@ -764,7 +764,7 @@ compared with an earlier headline without saying that the settings differ.
 | baseline reply | a reply to the scan's own benign requests, kept in memory for the scan | D1 |
 | observation reply | a reply from a state-probe endpoint; never evidence about a finding | D5 |
 | normal reply | the reply of a `B` that missed, with the baseline's status, only usual patterns and the same page kind | D1 |
-| clean control | a control that matches the baseline's status and usual patterns | D1 |
+| clean control | a control that matches the baseline's status, usual patterns and page kind | D1 |
 | comparable controls | both controls are clean and have the same page kind | D1 |
 | basis | `baseline_anchor`, or `pair_agreement` if the baseline's page kind is `mixed` | D1 |
 | novel, occasional and usual patterns | matched by no baseline sample; by some but at most half; by more than half | D1 |
@@ -772,6 +772,7 @@ compared with an earlier headline without saying that the settings differ.
 | wire form | the path and query as actually sent, after any shortening | D5 |
 | changed-route key | origin, method and the target's template with every placeholder; a changed route is also stored by its sent form | D2 |
 | freshness | `fresh`, `cached` or `unknown`, for one reply | D2 |
+| "independent" in this file's name | kept so that links work. The word is retired for the recheck, which corroborates and does not show independence | D7 |
 
 ## Why this stands without Track A
 

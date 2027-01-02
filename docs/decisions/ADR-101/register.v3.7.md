@@ -58,11 +58,16 @@ today, so none claims to.
 | v3.7 model | `check_cases.py`, sha256 `ce320a26cd2dd1f93e7ea0b074a03f9ed66c2e1d17b12344fa1d4b2b9ece36c9` |
 | Inputs | 88 `permissions` cases, each with 2 store, 4 state and 2 baseline settings: 1,408 combinations |
 | Permit or refuse differences | **0** |
-| Refused by both, with another reason | 718 |
+| Refused by both, with a different reason | 718. Nothing here shows that the new reason is more precise |
 
 The harness and both models are scratch files with the same author as the text. They are
 not in this repository, so commit `808a86e` cannot be used to check the v3.6 model. The
 ADR text, schema and cases in that commit are byte for byte the frozen v3.6 files.
+
+**Early stops.** Every attempt in the annex that sends fewer than three requests is one of
+the four kinds in row 30. Eight cases assert two requests sent. In H-X3-01 to 03, H-Y7-02,
+H-Z10-01 and H-Z10-02 they are the first control and its header retry, so one is charged.
+In H-Y11-02 the scan halts before `C'`, and in H-Y11-03 `B` gets no response.
 
 ### Implementation work this ADR creates
 
@@ -161,9 +166,9 @@ and 286 for v3.7, with 69 weakened versions; the two sets split the new rules di
 
 | # | Supplied text | v3.7 | Why |
 |---|---|---|---|
-| 1 | `evidence_tier` A to D, kept when a finding becomes unproven | `prior_grade`, for information; the grade becomes `P4` | No such tiers exist. Grades are P1 to P4, and evidence contract section 4 fixes unproven at `P4` |
+| 1 | `evidence_tier` A to D, kept when a finding becomes unproven | `prior_grade`, for information; the grade becomes `P4`, written by `VerificationEngine` and not by the recheck | No such tiers exist. Grades are P1 to P4, and evidence contract section 4 fixes unproven at `P4` |
 | 2 | `verification` is written only by the recheck layer | `VerificationEngine` writes it; the recheck supplies an outcome | The engine is the sole emitter |
-| 3 | Exit status from evidence tier over all findings | Only findings this recheck made unproven keep exit 1 | Other unproven findings do not affect the exit code today, and should not start to |
+| 3 | Exit status from evidence tier over all findings | Findings that this recheck made unproven, now grade `P4`, keep exit 1 | Other unproven findings do not affect the exit code today, and should not start to |
 | 4 | A randomized control of any form | No randomized value. Superseded by 24 | See 24 |
 | 5 | An LLM verifier step | Omitted | No such step exists in the source |
 | 6 | SQL proofs run first and never depend on the recheck | They run after it, and each request needs permission | They run today only on verified SQL findings, and rule 2 requires permission |
@@ -184,13 +189,13 @@ and 286 for v3.7, with 69 weakened versions; the two sets split the new rules di
 | 21 | A type with no entry is `recheck_unclassified` at run time only | Also fails the D4 test | The gap should be caught before release |
 | 22 | Any difference from the start-of-scan state refuses the recheck | Two reads that agree with each other set a new basis; the change is disclosed as a limitation | The scan's own first requests can change the state, which would refuse every recheck |
 | 23 | No inventory is mentioned | One is required. What happens without it: see 29 | An operation that is not known cannot be told apart from the one granted |
-| 24 | Controls use a new value each time | Controls re-send the original benign value with every method; freshness comes from two request headers | A new value can select another operation or record with any method |
+| 24 | Controls use a new value each time | Both controls re-send the original benign value with every method; freshness comes from two request headers, whose random value is new for each attempt and the same for all three requests | A new value can select another operation or record with any method |
 | 25 | A cached control is not mentioned | A clear cache hit on a control is unproven, `cache_hit_control`, never a negative | Repeating the same value makes a cached reply more likely |
 | 26 | Controls are compared only with each other | Also with the baseline's status and error class | A fault shared by all three replies was a negative, and one shared by both controls could support a confirmation |
 | 27 | A changed route has no separate key | Stored by origin, method and path template | One side effect must stop every finding on that path |
 | 28 | Login pages are not mentioned | Recognized; unproven and never a negative | A lost session hides the evidence |
 | 29 | Without an inventory every recheck is refused (owner, v3.2) | **Reversed by the owner:** the scan stops, unless `--allow-empty-inventory` | Continuing could only give the below-floor configuration |
-| 30 | All three requests are always sent | The attempt stops at the first decided outcome; one header retry per route | Fewer repeats; targets that reject the headers can still be rechecked |
+| 30 | All three requests are always sent | The attempt stops early only if `C` is not clean or is a cache hit, a request gets no response, a later request is refused, or the scan halts; one header retry per route. It never stops because of what `B` shows | Fewer repeats; targets that reject the headers can still be rechecked |
 | 31 | The quote oracle's evidence is its error text | Also status 500 or above, and an error the baseline does not show (Z1) | An ordinary page with a standing warning could confirm a one-time error |
 | 32 | The baseline's error class comes from the scan | Computed from the stored replies with every list; refused if none is stored (Z6) | The same classifier must read both |
 | 33 | An observation endpoint may answer anything | An abnormal answer refuses the recheck (Z3) | It would look unchanged whatever happened |
