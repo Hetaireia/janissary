@@ -10,13 +10,16 @@ Signal definitions per ADR-006 D1 (with the D1 sub-tightening added
 
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from janissary.detection.analyzer import Baseline, ResponseSnapshot
 from janissary.engine.baseline_struct import BaselineArmingState
 from janissary.engine.dom_hash import fingerprint, hamming
 
+WEAK_SHAPE_REASON: str = "weak_shape:collapse_tiny_body"
 MAX_COLLAPSE_DIST: int = 20
 TINY_BODY_FRACTION: float = 0.10
 MARKERS: tuple[str, ...] = (
@@ -59,6 +62,14 @@ def _aux_tiny_body(body: str, baseline_mean: float, status: int) -> bool:
     return ":" in body or "/" in body
 
 
+def _without_payload(body: str, payload: str) -> str:
+    """Drop echoes of the payload: its own "/etc/" is not file content."""
+    for form in (payload, html.escape(payload), quote(payload), quote(payload, "")):
+        if form:
+            body = body.replace(form, "")
+    return body
+
+
 def _aux_no_markup(body: str) -> bool:
     if "<" in body:
         return False
@@ -78,6 +89,7 @@ def _classify_collapse(
     arming: BaselineArmingState,
     snapshot: ResponseSnapshot,
     response_status: int,
+    payload_value: str = "",
 ) -> CollapseVerdict:
     if not arming.armed or not arming.fingerprints:
         return CollapseVerdict(False, None, None, ())
@@ -93,7 +105,7 @@ def _classify_collapse(
 
     mean_len = _baseline_mean_length(baseline)
     signals: list[str] = []
-    if _aux_no_markup(body):
+    if _aux_no_markup(_without_payload(body, payload_value)):
         signals.append("collapse_no_markup")
     if _aux_known_file_sig(body):
         signals.append("collapse_known_file")
@@ -125,6 +137,7 @@ def check_traversal_collapse_oracle(
         arming=arming,
         snapshot=snapshot,
         response_status=response_status,
+        payload_value=payload_value,
     )
     if not verdict.emit:
         return []
@@ -136,6 +149,13 @@ def check_traversal_collapse_oracle(
             "reason": verdict.reason,
             "aux_signals": list(verdict.aux_signals),
             "min_distance": verdict.min_distance,
+            # A short page alone is also what a filter or an error page looks
+            # like, so it is reported but not verified (ADR-006 D1, amended).
+            "discovery_reason": (
+                WEAK_SHAPE_REASON
+                if verdict.aux_signals == ("collapse_tiny_body",)
+                else None
+            ),
             "detail": (
                 f"Structural collapse (min_dist={verdict.min_distance}): "
                 f"{verdict.reason} via {payload_name}={payload_value[:40]!r}"

@@ -308,3 +308,20 @@ Smaller commits = better review, smaller failure surface.
 - `README.md` -- previously corrected by commit d564cc7 (cited here as line
   412; the README was restructured in 35326bb and no longer reaches that
   line); D1 signatures do not re-introduce the claim d564cc7 removed.
+
+## Amendment 1 (2027-01-02) -- hostname dropped, group and os-release tightened
+
+The 0% figure for `hostname-strict` came from one corpus whose pages never
+answer with a single word on a line. Ordinary applications do: a rejection
+that reads `forbidden` has the same shape as the content of `/etc/hostname`.
+One word cannot prove a file read, so the signature is removed.
+
+Two others matched plain text for the same reason:
+
+- `group` matched `time: 10:22:30`. It now needs the password field that the
+  file really has (`x`, `*` or `!`) and nothing else on the line.
+- `os_release` matched a lone `ID=12`. It now needs `PRETTY_NAME=`, or both
+  `NAME=` and `ID=`.
+
+Cost: a read of `/etc/hostname` alone is no longer reported by this oracle. No
+payload in the default set requests that file.

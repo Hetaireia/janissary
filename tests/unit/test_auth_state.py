@@ -15,6 +15,7 @@ honest because that path has no auth contract.
 from unittest.mock import patch
 
 from janissary.cli import _summary_to_dict
+from janissary.detection.analyzer import Baseline, ResponseSnapshot
 from janissary.engine.scanner import Scanner, ScanSummary
 
 
@@ -69,6 +70,14 @@ def _resp_401():
     return r
 
 
+def _baseline_401():
+    """What a server that answers every request with 401 gives as a baseline."""
+    baseline = Baseline()
+    for _ in range(3):
+        baseline.add(ResponseSnapshot.from_response(_resp_401()))
+    return baseline
+
+
 def _abort_scanner(**kwargs):
     return Scanner(
         target="http://example.test/",
@@ -80,12 +89,10 @@ def _abort_scanner(**kwargs):
 
 def test_two_401s_without_rotator_yields_expired():
     """Two consecutive 401s, no rotation configured: auth_state=expired."""
-    from janissary.detection.analyzer import Baseline
-
     scanner = _abort_scanner(auth_configured=True)
     with (
         patch.object(scanner, "preflight", return_value=(True, "", True)),
-        patch.object(scanner, "collect_baseline", return_value=Baseline()),
+        patch.object(scanner, "collect_baseline", return_value=_baseline_401()),
         patch.object(scanner, "_paced_request", return_value=_resp_401()),
     ):
         summary = scanner.scan(quiet=True)
@@ -100,8 +107,6 @@ def test_two_401s_with_exhausted_rotator_yields_recovery_failed():
     """Rotation attempted and exhausted: auth_state=recovery_failed."""
     from unittest.mock import MagicMock
 
-    from janissary.detection.analyzer import Baseline
-
     scanner = _abort_scanner(auth_configured=True)
     rotator = MagicMock()
     rotator.attempted_count = 3
@@ -110,7 +115,7 @@ def test_two_401s_with_exhausted_rotator_yields_recovery_failed():
 
     with (
         patch.object(scanner, "preflight", return_value=(True, "", True)),
-        patch.object(scanner, "collect_baseline", return_value=Baseline()),
+        patch.object(scanner, "collect_baseline", return_value=_baseline_401()),
         patch.object(scanner, "_paced_request", return_value=_resp_401()),
     ):
         summary = scanner.scan(quiet=True)

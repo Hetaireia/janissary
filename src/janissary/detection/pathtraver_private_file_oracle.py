@@ -12,6 +12,7 @@ Pure functions: the scanner sends the requests, this module decides.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from collections.abc import Sequence
@@ -122,6 +123,24 @@ def _shape_diverges(
 
     baseline_any_tags = any(_has_html_tags(b) for b in (baseline_bodies or []))
     return baseline_any_tags and not _has_html_tags(body)
+
+
+def same_page(body: str, payload: str, other_body: str, other_payload: str) -> bool:
+    """True when two bodies are one page that differs only in what it echoes.
+
+    Used with a second payload that names a missing file: if the answer is the
+    same page, it is the application's rejection and not the file's content.
+    Numbers are ignored, because a rejection often carries a request id.
+    """
+
+    def plain(text: str, sent: str) -> str:
+        for form in (sent, html.escape(sent), re.split(r"[/\\]", sent)[-1]):
+            if form:
+                text = text.replace(form, "")
+        text = re.sub(r"\b[0-9a-f-]{8,}\b", "#", " ".join(text.split()).lower())
+        return re.sub(r"\d+", "#", text)
+
+    return plain(body, payload) == plain(other_body, other_payload)
 
 
 def private_file_candidate(

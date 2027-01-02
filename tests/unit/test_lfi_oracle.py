@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from janissary.detection import Baseline, ResponseSnapshot
 from janissary.detection.lfi_oracle import check_lfi_content_oracle
 
@@ -121,10 +123,20 @@ def _run_lfi_028(body, baseline_bodies=None):
     )
 
 
-def test_hostname_strict_in_body_emits():
-    result = _run_lfi_028("myhostname")
-    assert len(result) == 1
-    assert "hostname" in result[0]["signatures"]
+@pytest.mark.parametrize(
+    "body",
+    ["myhostname", "forbidden", "time: 10:22:30", "ID=12", "NAME=x", "total: 5:10:a"],
+)
+def test_ordinary_lines_do_not_emit(body):
+    """ADR-028 as amended: these shapes are file content and plain text alike."""
+    assert _run_lfi_028(body) == []
+
+
+@pytest.mark.parametrize(
+    "body", ["root:x:0:\ndaemon:x:1:\n", "<td>\n    sudo:x:27:alice,bob</td>"]
+)
+def test_group_lines_emit(body):
+    assert _run_lfi_028(body)[0]["signatures"] == ["group"]
 
 
 def test_os_release_emits():
@@ -165,11 +177,10 @@ def test_word_at_line_end_does_not_emit():
 
 
 def test_multiple_signatures_emit_all():
-    body = "myhostname" + chr(10) + "NAME=Ubuntu" + chr(10) + "[boot loader]"
+    body = "PRETTY_NAME=Ubuntu" + chr(10) + "[boot loader]"
     result = _run_lfi_028(body)
     assert len(result) == 1
     sigs = result[0]["signatures"]
-    assert "hostname" in sigs
     assert "os_release" in sigs
     assert "boot_ini" in sigs
 

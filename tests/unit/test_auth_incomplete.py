@@ -19,6 +19,7 @@ from janissary.cli import (
     _print_summary,
     _write_sarif,
 )
+from janissary.detection.analyzer import Baseline, ResponseSnapshot
 from janissary.engine.scanner import ScanFinding, Scanner, ScanSummary
 from janissary.engine.summary_merge import merge_scan_summaries
 from janissary.output import OutputFormat
@@ -30,6 +31,14 @@ def _resp_401():
     r._content = b"Unauthorized"
     r.headers["content-type"] = "text/plain"
     return r
+
+
+def _baseline_401():
+    """What a server that answers every request with 401 gives as a baseline."""
+    baseline = Baseline()
+    for _ in range(3):
+        baseline.add(ResponseSnapshot.from_response(_resp_401()))
+    return baseline
 
 
 def _finding():
@@ -83,8 +92,6 @@ def test_auth_lost_and_halted_properties():
 
 
 def test_401_run_is_incomplete_not_aborted_and_stops_early():
-    from janissary.detection.analyzer import Baseline
-
     scanner = Scanner(
         target="http://example.test/",
         params=["x", "y"],
@@ -93,7 +100,9 @@ def test_401_run_is_incomplete_not_aborted_and_stops_early():
     )
     with (
         patch.object(scanner, "preflight", return_value=(True, "", True)),
-        patch.object(scanner, "collect_baseline", return_value=Baseline()) as baseline,
+        patch.object(
+            scanner, "collect_baseline", return_value=_baseline_401()
+        ) as baseline,
         patch.object(scanner, "_paced_request", return_value=_resp_401()),
     ):
         summary = scanner.scan(quiet=True)

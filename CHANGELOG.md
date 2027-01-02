@@ -21,6 +21,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--cache-poison-oracle` is opt-in again (ADR-095 Amendment 3).
 - A scan that found nothing but did not finish exits 2 instead of 0: requests that got no answer, a failed OpenAPI target, a spec with nothing to scan, or an incomplete `--ws`, `--graphql` or `--host-bypass` phase. CI jobs that treated those as passing will now fail.
 - A signed-in scan that starts being redirected to a login page stops with exit 77, as it does for 401. A harmless request is sent first to tell this from an application that redirects odd input.
+- A short page in place of a long one (`traversal_collapse` with only `collapse_tiny_body`) is reported as unproven (ADR-006 Amendment 1). So is a script echoed inside a quoted attribute; one follow-up request tries to close the attribute first.
+- A scan is incomplete when a parameter never got a baseline response or the collaborator server could not be reached.
+
+### Fixed
+- False verified findings on pages with no flaw: a one-word rejection or a clock time read as file content, block pages and rate limits read as blind SQL injection, `FLORA-12345` and `Order #1064` read as database errors, a page that prints only the file name read as path normalisation, a rejection page read as a private file, and a slow uneven host read as a timing finding.
+- The file-content check no longer depends on `--private-file-read-oracle`.
+- An out-of-band hit that arrives late is credited to the parameter that sent it.
+- A finding keeps its own class when the same response also holds a database error.
+- The scan no longer crashes when the missing-file probe got no answer but a public file was read.
 
 ## [7.12.1] - 2027-01-01
 

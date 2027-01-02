@@ -5,6 +5,7 @@ Detects boolean-based blind SQLi via paired TRUE/FALSE payloads.
 Detection logic:
   - Both responses must be coherent (status < 500, body >= MIN_BODY_BYTES)
   - No SQL error signature in either response
+  - Neither response is a refusal by a filter or a rate limit
   - Status code delta alone -> emit (authoritative, unaffected by reflection)
   - Length delta only -> emit IF no payload reflection (a reflected
     payload trivially shifts body length and would be noisy)
@@ -31,6 +32,22 @@ _SQL_ERROR_SIGNATURES = re.compile(
     r"Warning.*mysql_|supplied\s+argument\s+is\s+not\s+a\s+valid\s+MySQL\s+result)",
     re.I,
 )
+
+
+# Statuses a filter or a rate limit answers with. They say that the request was
+# refused, not that the application evaluated it.
+_REFUSED_STATUSES = frozenset({403, 406, 429, 451})
+_REFUSED_TEXT = re.compile(
+    r"request\s+(?:was\s+|has\s+been\s+)?(?:blocked|rejected)|security\s+policy|"
+    r"web\s+application\s+firewall|too\s+many\s+requests|rate\s+limit",
+    re.I,
+)
+
+
+def _refused(status: int, body: str, other_body: str) -> bool:
+    return status in _REFUSED_STATUSES or bool(
+        _REFUSED_TEXT.search(body) and not _REFUSED_TEXT.search(other_body)
+    )
 
 
 def _coherent(status: int, body: str) -> bool:
@@ -68,6 +85,11 @@ def check_blind_sqli_oracle(
     if not _coherent_for_length(true_status, true_body):
         return []
     if not _coherent_for_length(false_status, false_body):
+        return []
+
+    if _refused(true_status, true_body, false_body) or _refused(
+        false_status, false_body, true_body
+    ):
         return []
 
     if _SQL_ERROR_SIGNATURES.search(true_body):

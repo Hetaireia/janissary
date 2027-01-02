@@ -74,11 +74,12 @@ def test_scanner_accepts_custom_normalizer():
     assert s.normalizer is stub
 
 
-def test_scanner_source_wires_normalizer_at_four_sites():
+def test_scanner_source_wires_normalizer_at_five_sites():
     """Source-level tripwire: removing the wiring in any of the call sites
     must fail this test even though the 700 behavior tests may still pass.
 
-    Three `r` sites (baseline/dispatch and the ADR-092 soft-404 control probe)
+    Four `r` sites (baseline, dispatch, the ADR-092 soft-404 control probe and
+    the attribute-closing follow-up)
     plus one `r2` site (the ADR-038 noexist probe)."""
     src = Path("src/janissary/engine/scanner.py").read_text(encoding="utf-8")
     # Collapse all whitespace so the check survives formatter reflows (the
@@ -87,6 +88,6 @@ def test_scanner_source_wires_normalizer_at_four_sites():
     # ruff-format pass that wraps a long call.
     src_norm = "".join(src.split())
     n = src_norm.count("from_response(r,normalizer=self.normalizer)")
-    assert n == 3, f"expected 3 'r' sites wired, found {n}"
+    assert n == 4, f"expected 4 'r' sites wired, found {n}"
     n2 = src_norm.count("from_response(r2,normalizer=self.normalizer)")
     assert n2 == 1, f"expected 1 'r2' site wired, found {n2}"

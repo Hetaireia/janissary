@@ -215,3 +215,15 @@ root_signature=None, verify collapse oracle runs.
 - internal notes 1.3c (not retained) §11
 - tests/fixtures/real_html_form.html, tests/fixtures/etc_passwd.txt
 
+## Amendment 1 (2027-01-02) -- a short page alone is unproven
+
+D1 made each auxiliary signal sufficient. `tiny_body` is not: a filter's short
+block page has the same shape, and the corpus behind the false-positive gate
+has no filter, so the gate could not show it.
+
+- A finding whose only signal is `collapse_tiny_body` is now emitted with
+  status `unproven` and reason `weak_shape:collapse_tiny_body`.
+- `no_markup` ignores markers that are only an echo of the payload. A page that
+  prints `Rejected: ../../../etc/passwd` shows no file content.
+
+`known_file_sig`, and `no_markup` on real content, stay verified.
