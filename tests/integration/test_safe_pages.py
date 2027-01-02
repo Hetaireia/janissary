@@ -279,6 +279,8 @@ def test_blind_sql_injection(scan):
         "ORA-00933: SQL command not properly ended",
         "#1064 - You have an error in your SQL syntax",
         "java.sql.SQLException: ORA-01756: quoted string not properly terminated",
+        "java.sql.SQLSyntaxErrorException: unexpected token: X in statement [Y]",
+        "user lacks privilege or object not found: FOO",  # HSQLDB
     ],
 )
 def test_database_error(scan, error):

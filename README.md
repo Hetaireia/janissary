@@ -149,7 +149,7 @@ How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-
 
 - **Documented in `docs/`.** Scope enforcement, auth headers and the output writers (text, JSON, JSONL, SARIF 2.1.0, HTML, PDF).
 - **Fails closed.** With `--scope-include` or `--scope-exclude`, every HTTP request is checked before it is sent, redirects included, in `scan`, `agent` and the standalone probes. Without them there is no scope to enforce. `attack nuclei` checks its URL once and then runs an external tool.
-- **Exit codes.** 0: everything was tested and nothing was found. 1: findings. 2: aborted, or incomplete with nothing found. 77: authentication was lost. 64: usage error. 70: Janissary itself failed.
+- **Exit codes.** 0: everything was tested and nothing was found. 1: findings. 2: aborted, or incomplete with nothing found. A scan is incomplete when something could not be tested: for example, requests got no answer, a parameter never got a baseline response, an imported target failed, or the collaborator server could not be reached. 77: authentication was lost. 64: usage error. 70: Janissary itself failed.
 
 ## Licence
 
