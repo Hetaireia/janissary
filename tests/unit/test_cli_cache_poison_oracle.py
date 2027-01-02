@@ -1,13 +1,9 @@
-"""ADR-095 Promotion Amendment 2 (M121): --cache-poison-oracle promoted to
-CLI default-on.
+"""ADR-095 Amendment 3 (M121): --cache-poison-oracle is opt-in again.
 
-ADR-095 shipped the oracle dormant (Measurement Amendment 1: recall 1 on the
-poisonable fixture arm, ceiling 0 on the negative arms including the
-cacheable-but-uncached F7c arm, F5 Track-A 0 lost / 0 delta, non-destructiveness
-exercised on the request log). Promotion Amendment 2 is the deliberate default-on
-decision. Mirroring ADR-091 / D-91 and ADR-094 D5, the CLI layer flips default
-False -> True while the Scanner constructor default stays False for Python-API
-back-compat. These falsifiers pin the blast radius to exactly one default.
+Promotion Amendment 2 had made the CLI default on. Its non-destructiveness rests
+on the probe's key being one no real client requests, which does not hold for a
+cache that ignores the query string, so the default is off until the oracle can
+rule that out. These falsifiers pin the change to exactly one default.
 """
 
 from __future__ import annotations
@@ -20,12 +16,12 @@ def _scan_args(*extra):
     return build_parser().parse_args(["scan", "--url", "http://x/", *extra])
 
 
-def test_f1_cache_poison_oracle_default_is_on():
-    """F1: with no flag, the parsed default is True (promoted, Amendment 2)."""
-    assert _scan_args().cache_poison_oracle is True
+def test_f1_cache_poison_oracle_default_is_off():
+    """F1: with no flag, the parsed default is False (Amendment 3)."""
+    assert _scan_args().cache_poison_oracle is False
 
 
-def test_f2_opt_out_turns_it_off():
+def test_f2_flag_sets_it_both_ways():
     """F2: --no-cache-poison-oracle yields False; the on-flag yields True."""
     assert _scan_args("--no-cache-poison-oracle").cache_poison_oracle is False
     assert _scan_args("--cache-poison-oracle").cache_poison_oracle is True

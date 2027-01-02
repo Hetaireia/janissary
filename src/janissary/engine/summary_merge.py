@@ -92,6 +92,13 @@ def merge_scan_summaries(summaries: list[ScanSummary]) -> ScanSummary:
                 merged.requests_estimated_breakdown.get(key, 0) + val
             )
         merged.baselines.update(s.baselines)
+        for param, tally in s.unanswered.items():
+            total = merged.unanswered.setdefault(
+                param, {"attempted": 0, "unanswered": 0}
+            )
+            total["attempted"] += tally["attempted"]
+            total["unanswered"] += tally["unanswered"]
+        merged.skipped_operations.extend(s.skipped_operations)
         if merged.waf is None and s.waf is not None:
             merged.waf = s.waf
         if merged.pacer is None and s.pacer is not None:

@@ -161,7 +161,7 @@ def test_host_bypass_subcommand_invokes_helper(capsys):
 
     called = {}
 
-    def fake(url, baseline_host=None, timeout=5.0):
+    def fake(url, baseline_host=None, timeout=5.0, session=None):
         called["url"] = url
         called["baseline_host"] = baseline_host
         called["timeout"] = timeout

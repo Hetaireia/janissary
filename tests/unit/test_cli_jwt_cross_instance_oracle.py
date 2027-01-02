@@ -41,7 +41,7 @@ def test_no_sibling_default_moved():
     ns = _scan_args()
     assert ns.php_source_oracle is True
     assert ns.nextjs_rsc_oracle is True
-    assert ns.cache_poison_oracle is True
+    assert ns.cache_poison_oracle is False  # opt-in (ADR-095 Amendment 3)
     assert ns.soft_404_calibration is False
 
 

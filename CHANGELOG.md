@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- `scan --openapi` applies `--scope-include` and `--scope-exclude` to every operation of the spec. Before, the flags were ignored in that mode and the spec's `servers` entry chose the host.
+- Scope is checked on every HTTP request, including each redirect hop and the second identity of `--idor`. Before, only the first URL was checked and the first request of a scan followed redirects anywhere.
+- Scope patterns fail closed. `host:port` and `host/path` now work; a pattern that is not a host, address, CIDR, path or URL is an error instead of one that never matches. Hosts and paths are compared after normalisation: trailing dot, IDNA, short IPv4 forms, mapped IPv6, percent-encoding and dot segments.
+- `fingerprint`, `graphql`, `ws`, `admin` and `host-bypass` accept the scope flags.
+- `--redact-auth` also covers `--export` files. Its help said raw requests were not redacted; they are.
+- The upload check no longer fetches a link on another origin, which received the session's credentials. `--jwt-probe-path` must stay on the target's origin.
+
+### Changed
+- `scan --openapi` does not scan DELETE, PUT or PATCH operations unless `--allow-destructive-methods` is given. They are listed in the output under `completeness.skipped_operations`.
+- `scan --dry-run` without `--openapi` is refused with exit 64. It used to run a real scan.
+- `--cache-poison-oracle` is opt-in again (ADR-095 Amendment 3).
+- A scan that found nothing but did not finish exits 2 instead of 0: requests that got no answer, a failed OpenAPI target, a spec with nothing to scan, or an incomplete `--ws`, `--graphql` or `--host-bypass` phase. CI jobs that treated those as passing will now fail.
+- A signed-in scan that starts being redirected to a login page stops with exit 77, as it does for 401. A harmless request is sent first to tell this from an application that redirects odd input.
+
 ## [7.12.1] - 2027-01-01
 
 ### Changed
