@@ -95,6 +95,7 @@ from janissary.detection.pathtraver_normalization_probe import (
 from janissary.detection.pathtraver_private_file_oracle import (
     check_private_file_oracle,
     private_file_candidate,
+    same_page,
 )
 from janissary.detection.pathtraver_static_asset_oracle import (
     MAX_DEPTH as _ASSET_MAX_DEPTH,
@@ -210,6 +211,7 @@ from janissary.verification.confirmers import (
     HeuristicConfirmer,
     IdorConfirmer,
     UploadLinkageConfirmer,
+    WeakShapeConfirmer,
 )
 from janissary.verification.grading import grade_for
 
@@ -427,6 +429,15 @@ def is_login_redirect(response) -> bool:
     location = (response.headers or {}).get("Location") or ""
     sent_to = getattr(getattr(response, "request", None), "url", None) or ""
     return is_login_path(location) and not is_login_path(sent_to)
+
+
+# A finding's class comes from its evidence, not from the probe that found it.
+_CATEGORY_BY_EVIDENCE = {
+    "db_error": "sqli",
+    "command_output": "cmdi",
+    "sql_result_rows": "sqli",
+    "xpath_result_rows": "xpathi",
+}
 
 
 def same_origin(a: str, b: str) -> bool:
@@ -784,6 +795,7 @@ _ENGINE = VerificationEngine(
         GraphQLReconConfirmer(),
         HeuristicConfirmer(),
         IdorConfirmer(),
+        WeakShapeConfirmer(),
         UploadLinkageConfirmer(),
         DnsOnlyOobConfirmer(),
         OracleConfirmer(),
@@ -1373,6 +1385,10 @@ class Scanner:
         self.shadowed_injection_sink: object | None = None
         self._rand = ScanRandom(seed)
         self._traversal_nonce = self._rand.token_hex("traversal_nonce", 6)
+        # Out-of-band ids sent in this scan, and what was already reported.
+        self._oob_issued: dict[str, tuple[str, str, object, str, str]] = {}
+        self._oob_reported: set[str] = set()
+        self._oob_fetched_sinks: set[str] = set()
         # ADR-052 (D-51): the public asset of the scan, fetched once on first use.
         self._static_asset_state: tuple[bool, object] = (False, None)
         self._trustbound_nonce = "JNSRY_TB_" + self._rand.token_hex(
@@ -1560,7 +1576,7 @@ class Scanner:
             self._carried[name] = "1"
             retaken = self.collect_baseline(param)
             summary.record_estimate("baseline", self.baseline_count)
-            if name in missing_param_names(retaken.snapshots):
+            if not retaken.snapshots or name in missing_param_names(retaken.snapshots):
                 del self._carried[name]
                 self._carry_dropped.add(name)
                 continue
@@ -2763,6 +2779,36 @@ class Scanner:
             )
         return baseline
 
+    def _close_attribute(
+        self, param: str, value: str, baseline: Baseline, summary: ScanSummary
+    ):
+        """Send ``value`` behind characters that close a quoted attribute.
+
+        Returns the response, its snapshot, the value sent and its findings when
+        the payload got out of the attribute, otherwise None.
+        """
+        breakout = "'\">" + value
+        # D-7 audit: MEASURED -- one follow-up per echo in a quoted attribute
+        summary.requests_measured += 1
+        try:
+            r = self._paced_request(self.target, param, breakout)
+        except requests.RequestException:
+            return None
+        if r is None:
+            return None
+        snapshot = ResponseSnapshot.from_response(r, normalizer=self.normalizer)
+        found = DifferentialAnalyzer(
+            baseline=baseline,
+            payload_name="xss_attribute_breakout",
+            payload_value=breakout,
+            payload_category="xss",
+        ).analyze(snapshot)
+        if not any(
+            f["type"] == "reflected_xss" and not f["quoted_attribute"] for f in found
+        ):
+            return None
+        return r, snapshot, breakout, found
+
     def _ssrf_phase(
         self,
         param: str,
@@ -2846,9 +2892,17 @@ class Scanner:
         # ADR-034 D1: strongest observation wins per uniq. A uniq stays
         # pending across every delay until an HTTP/S hit arrives or the
         # delays are exhausted, so delivery order cannot decide the class.
-        sent: dict[str, tuple[str, str, object]] = {
-            uniq: (payload_name, url, r) for uniq, payload_name, url, r in issued
-        }
+        # Kept for the whole scan: a hit can arrive while a later parameter is
+        # being polled, and it belongs to the request that carried its id.
+        for uniq, payload_name, url, r in issued:
+            self._oob_issued[uniq] = (
+                payload_name,
+                url,
+                r,
+                sink_of.get(uniq, default_param),
+                delivered_in,
+            )
+        polled: set[str] = set()
         best: dict[str, tuple[str, object]] = {}
         pending = list(issued)
         for delay in self._ssrf_poll_delays:
@@ -2860,24 +2914,49 @@ class Scanner:
                 except CollaboratorError:
                     still_pending.append((uniq, payload_name, url, r))
                     continue
+                polled.add(uniq)
                 for hit in hits:
+                    owner = hit.subdomain or uniq
+                    if owner not in self._oob_issued:
+                        continue
                     proto = (hit.protocol or "").lower()
                     if proto in ("http", "https"):
-                        best[uniq] = ("http", hit)
-                    elif proto == "dns" and uniq not in best:
-                        best[uniq] = ("dns", hit)
+                        best[owner] = ("http", hit)
+                    elif proto == "dns" and owner not in best:
+                        best[owner] = ("dns", hit)
                 if best.get(uniq, ("", None))[0] != "http":
                     still_pending.append((uniq, payload_name, url, r))
             pending = still_pending
             if not pending:
                 break
 
+        unreached = len(issued) - len(polled)
+        if unreached:
+            # Not "no hit": the server that would have known was never read.
+            summary.scan_incomplete = True
+            if not summary.abort_reason:
+                summary.abort_reason = (
+                    f"collaborator not reachable: {unreached} of {len(issued)} "
+                    f"out-of-band checks have no answer (param={default_param})"
+                )
+
+        def sink_for(uniq: str) -> str:
+            return self._oob_issued[uniq][3]
+
+        # Already reported from an earlier poll, by sink.
+        best = {
+            u: found
+            for u, found in best.items()
+            if u not in self._oob_reported
+            and not (found[0] == "dns" and sink_for(u) in self._oob_fetched_sinks)
+        }
+
         # ADR-034 D2/D3: an HTTP fetch outranks DNS on the same param, so a
         # DNS record alongside a fetch is not emitted. DNS-only emits one
         # finding per param.
         selected: list[str] = []
-        for sink in dict.fromkeys(sink_of.get(u, default_param) for u in best):
-            in_sink = [u for u in best if sink_of.get(u, default_param) == sink]
+        for sink in dict.fromkeys(sink_for(u) for u in best):
+            in_sink = [u for u in best if sink_for(u) == sink]
             http_uniqs = [u for u in in_sink if best[u][0] == "http"]
             selected.extend(
                 http_uniqs or [u for u in in_sink if best[u][0] == "dns"][:1]
@@ -2885,8 +2964,10 @@ class Scanner:
 
         for uniq in selected:
             kind, hit = best[uniq]
-            payload_name, url, r = sent[uniq]
-            param = sink_of.get(uniq, default_param)
+            payload_name, url, r, param, delivered_in = self._oob_issued[uniq]
+            self._oob_reported.add(uniq)
+            if kind == "http":
+                self._oob_fetched_sinks.add(param)
             if kind == "http":
                 sev = "critical"
                 ftype = "collaborator_hit"
@@ -4380,6 +4461,16 @@ class Scanner:
                 summary.baselines[param]["carried_params"] = sorted(self._carried)
             self._record_baseline_distance(param, baseline)
 
+            if not baseline.snapshots:
+                # Every rule asks "was this absent from the baseline?". With no
+                # baseline the answer is always yes, so nothing can be judged.
+                summary.scan_incomplete = True
+                if not summary.abort_reason:
+                    summary.abort_reason = f"no baseline response (param={param})"
+                if not quiet:
+                    _say(f"  [{param}] no baseline response - not tested")
+                continue
+
             arming = compute_arming_state(baseline)
             summary.baselines[param]["arming"] = {
                 "armed": arming.armed,
@@ -4559,6 +4650,7 @@ class Scanner:
                             severity=cf["severity"],
                             finding_type=cf["type"],
                             detail=cf["detail"],
+                            discovery_reason=cf["discovery_reason"],
                             response_status=r.status_code,
                             response_length=len(r.text or ""),
                             response_time=snapshot.elapsed,
@@ -4572,7 +4664,7 @@ class Scanner:
                         if not isinstance(result, VerifiedFinding):
                             continue
                         col_finding = _to_scan_finding(result)
-                        summary.record(col_finding)
+                        summary.emit(col_finding)
                         tag = cf["reason"] or "collapse_unknown"
                         by = summary.baselines[param]["arming"]["emitted_by_reason"]
                         by[tag] = by.get(tag, 0) + 1
@@ -4737,16 +4829,33 @@ class Scanner:
                                     "body": r_rep.text or "",
                                 }
                             )
-                            if check_private_file_oracle(
-                                payload=value,
-                                payload_class=category,
-                                response=pfo_response,
-                                baseline_bodies=pfo_baseline_bodies,
-                                baseline_content_types=pfo_baseline_types,
-                                public_assets=pfo_public_assets,
-                                control_response=pfo_control,
-                                repeat_response=pfo_repeat,
-                                json_field=self.json_field,
+                            missing = (
+                                f"{value}_janissary_noexist_{self._traversal_nonce}"
+                            )
+                            try:
+                                r_miss = self._paced_request(
+                                    self.target, param, missing
+                                )
+                            except requests.RequestException:
+                                r_miss = None
+                            # D-7 audit: MEASURED -- one missing-name control
+                            summary.requests_measured += 1
+                            if (
+                                r_miss is not None
+                                and not same_page(
+                                    r.text or "", value, r_miss.text or "", missing
+                                )
+                                and check_private_file_oracle(
+                                    payload=value,
+                                    payload_class=category,
+                                    response=pfo_response,
+                                    baseline_bodies=pfo_baseline_bodies,
+                                    baseline_content_types=pfo_baseline_types,
+                                    public_assets=pfo_public_assets,
+                                    control_response=pfo_control,
+                                    repeat_response=pfo_repeat,
+                                    json_field=self.json_field,
+                                )
                             ):
                                 pfo_req = getattr(r, "request", None)
                                 candidate = CandidateFinding(
@@ -4787,6 +4896,7 @@ class Scanner:
                                             f" | {pfo_finding.detail[:80]}"
                                         )
 
+                if category == "traversal":
                     # LFI content-injection oracle (Phase 4, FN-2/FN-3).
                     # Complements collapse oracle: collapse catches when
                     # traversal *removes* page structure. This catches
@@ -5037,6 +5147,10 @@ class Scanner:
                     payload_category=category,
                 )
                 raw_findings = analyzer.analyze(snapshot)
+                if any(f.get("quoted_attribute") for f in raw_findings):
+                    closed = self._close_attribute(param, value, baseline, summary)
+                    if closed is not None:
+                        r, snapshot, value, raw_findings = closed
 
                 for f in raw_findings:
                     if f.get("severity") == "info":
@@ -5049,14 +5163,9 @@ class Scanner:
                     # cmdi) that happens to trigger a SQL error gets
                     # stamped with its own category -- the structural
                     # misattribution class. See Amendment 12.
-                    if f.get("type") == "db_error":
-                        category = "sqli"
-                    if f.get("type") == "command_output":
-                        category = "cmdi"
-                    if f.get("type") == "sql_result_rows":
-                        category = "sqli"
-                    if f.get("type") == "xpath_result_rows":
-                        category = "xpathi"
+                    finding_category = _CATEGORY_BY_EVIDENCE.get(
+                        f.get("type"), category
+                    )
                     if f.get("type") == "status_change":
                         # Phase 0.2(b): 4xx-baseline -> 5xx-payload IS a
                         # signal (the payload changed the code path). Emit
@@ -5091,7 +5200,7 @@ class Scanner:
                         param=param,
                         payload_name=name,
                         payload_value=value,
-                        category=category,
+                        category=finding_category,
                         severity=f.get("severity", "low"),
                         finding_type=f.get("type", "unknown"),
                         detail=f.get("detail", ""),
@@ -5099,6 +5208,11 @@ class Scanner:
                         response_length=len(r.text or ""),
                         response_time=snapshot.elapsed,
                         reflection_context=f.get("reflection_context"),
+                        discovery_reason=(
+                            "weak_shape:xss_in_quoted_attribute"
+                            if f.get("quoted_attribute")
+                            else None
+                        ),
                         response_content_type=snapshot.content_type,
                         url=getattr(request_obj, "url", None) or self.target,
                         method=self.method,
@@ -5442,6 +5556,7 @@ class Scanner:
                                 "body": baseline_snap.body,
                             },
                             baseline_bodies=baseline_bodies,
+                            canary_payload=noexist_path,
                         ):
                             probe_req = getattr(r3, "request", None)
                             candidate = CandidateFinding(
@@ -5562,7 +5677,7 @@ class Scanner:
                 # the target serves a public text asset that is not a catch-all
                 # answer; otherwise it costs no request after the one-time fetch.
                 asset = self._public_asset(summary)
-                if asset is not None:
+                if asset is not None and canary_dict is not None:
                     for depth in range(1, _ASSET_MAX_DEPTH + 1):
                         asset_payload = build_asset_payload(asset.path, depth)
                         try:

@@ -120,6 +120,24 @@ class DnsOnlyOobConfirmer:
         return None
 
 
+class WeakShapeConfirmer:
+    """Mark a finding that rests only on the shape of a page as unproven.
+
+    A short page in place of a long one fits a file read, and fits a filter's
+    block page just as well. The detector says so with
+    discovery_reason="weak_shape:*". Placed before AnalyzerImplicitConfirmer,
+    which would otherwise confirm it.
+    """
+
+    name = "weak_shape"
+
+    def confirm(self, candidate: CandidateFinding) -> Confirmation | None:
+        reason = candidate.discovery_reason or ""
+        if reason.startswith("weak_shape:"):
+            return Confirmation(confirmed=True, reason=reason, unproven=True)
+        return None
+
+
 class AnalyzerImplicitConfirmer:
     """Implicit confirmation from the analyzer pipeline.
 

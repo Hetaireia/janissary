@@ -15,6 +15,7 @@ are per-scan 4-digit factors and the product is never sent.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 # ADR-050: factors are drawn uniformly from [1000, 9999].
 ARITH_FACTOR_MIN = 1000
@@ -65,6 +66,7 @@ def arith_product_from_payload(payload_value: str) -> int | None:
     return int(m.group(1)) * int(m.group(2))
 
 
+@lru_cache(maxsize=4096)
 def arith_factor_pairs(c: int) -> int:
     """Ordered pairs (a, b) in [1000, 9999] with a*b == c (ADR-080 D1.3).
 

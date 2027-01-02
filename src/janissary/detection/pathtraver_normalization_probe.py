@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 from collections.abc import Sequence
 from typing import Any
@@ -43,6 +44,15 @@ def baseline_is_stable(baseline_bodies: Sequence[str]) -> bool:
     return len({_compute_normalized_hash(b) for b in bodies}) == 1
 
 
+def _named_body(payload: str, body: str) -> str:
+    """The body with the payload's last path segment replaced by a marker."""
+    name = re.split(r"[/\\]", payload)[-1]
+    if name:
+        for form in (name, html.escape(name)):
+            body = body.replace(form, "<NAME>")
+    return _normalize_body_for_comparison(body)
+
+
 def check_normalization_probe(
     *,
     probe_payload: str,
@@ -51,6 +61,7 @@ def check_normalization_probe(
     nonexistent_canary_response: dict[str, Any],
     baseline_response: dict[str, Any],
     baseline_bodies: Sequence[str],
+    canary_payload: str = "",
 ) -> bool:
     """Return True iff self-referential probe satisfies the ADR-036 M89 contract."""
     # ADR-051: no alias claim on a page whose baseline changes by itself.
@@ -80,6 +91,13 @@ def check_normalization_probe(
     self_ref_hash = _compute_normalized_hash(self_ref_body)
     canary_hash = _compute_normalized_hash(nonexistent_canary_response.get("body", ""))
     baseline_hash = _compute_normalized_hash(baseline_response.get("body", ""))
+
+    # A page that only prints the last path segment differs between the asset
+    # and the canary by that name alone. It read no file.
+    if canary_payload and _named_body(probe_payload, self_ref_body) == _named_body(
+        canary_payload, nonexistent_canary_response.get("body", "")
+    ):
+        return False
 
     # Self-referential probe must reproduce the known asset while canary stays distinct
     return (

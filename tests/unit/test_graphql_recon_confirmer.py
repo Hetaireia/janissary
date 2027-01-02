@@ -106,6 +106,7 @@ def test_engine_confirmer_order_is_load_bearing():
         "graphql_recon",
         "heuristic",
         "idor",
+        "weak_shape",
         "upload_linkage",
         "dns_only_oob",
         "oracle",

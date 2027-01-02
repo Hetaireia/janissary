@@ -12,7 +12,7 @@ from janissary.engine.scanner import (
     ScanSummary,
     _ssrf_delivery_record,
 )
-from janissary.integrations.collaborator import SsrfHit
+from janissary.integrations.collaborator import CollaboratorError, SsrfHit
 
 TARGET = "http://target.example/"
 COLLAB = "collab.example.com"
@@ -159,3 +159,31 @@ def test_fingerprint_does_not_depend_on_the_detail_text():
     plain = make("OOB hit: http from 1.2.3.4")
     with_record = make("OOB hit: http from 1.2.3.4 [ssrf path=direct; seen=http]")
     assert plain.fingerprint == with_record.fingerprint
+
+
+def test_a_late_hit_is_credited_to_the_parameter_that_sent_its_id():
+    hits = {"jns-b": [_hit("jns-a", "http")]}
+    scanner, summary = _scanner(hits), _summary()
+    for uniq, param in (("jns-a", "first"), ("jns-b", "second")):
+        scanner._ssrf_poll_and_emit(
+            [(uniq, "ssrf_http", f"http://{uniq}.{COLLAB}/", FakeResp())],
+            param,
+            summary,
+            True,
+        )
+    assert [(f.param, f.payload_value) for f in summary.findings] == [
+        ("first", f"http://jns-a.{COLLAB}/")
+    ]
+
+
+def test_an_unreachable_collaborator_leaves_the_scan_incomplete():
+    scanner, summary = _scanner({}), _summary()
+    scanner.collaborator.poll.side_effect = CollaboratorError("down")
+    scanner._ssrf_poll_and_emit(
+        [("jns-a", "ssrf_http", f"http://jns-a.{COLLAB}/", FakeResp())],
+        "q",
+        summary,
+        True,
+    )
+    assert summary.findings == [] and summary.scan_incomplete
+    assert "collaborator" in summary.abort_reason

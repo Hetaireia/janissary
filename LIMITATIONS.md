@@ -16,7 +16,7 @@ Amendment 26 (Track C). crAPI breakdown is pending.
 |---|---|---|---|
 | SQL injection (quote / union) | HTTP | high | See FN-12 for 4xx-baseline exception |
 | SQL injection (error-based) | HTTP | high | Requires SQL text in error body |
-| SQL injection (blind) | HTTP | medium | Timing-based; requires stable baseline |
+| SQL injection (blind) | HTTP | medium | A true/false pair that answers differently. Timing findings need a baseline whose response time varies, so a steady host gives none |
 | Reflected XSS | HTTP | high | Unescaped HTML echo caught. DOM-based XSS on SPAs is out of scope — see "DOM-based XSS on SPAs" |
 | Path traversal | HTTP | **0.075** | Partially supported; see "Known gaps" |
 | LDAP injection | HTTP | medium | — |
@@ -225,12 +225,26 @@ tested?
 Janissary counts the requests that got no answer. A scan that found nothing
 exits 2, not 0, when a parameter lost more than 5% of its requests or its last
 one, when an imported target failed, or when a session that was signed in
-starts being redirected to a login page. Three cases are still not seen:
+starts being redirected to a login page, when a parameter never got a baseline
+response, or when the collaborator server could not be reached. Two cases are still not seen:
 
 - a session that ends with a 403 or with a 200 page saying so;
-- a collaborator server that cannot be reached during an out-of-band check;
 - a firewall that answers every payload with its own page. Those requests were
   answered, so they count as tested.
+
+### Verified findings that rest on one response
+
+Some findings are marked verified after a single matching response. A passing
+fault on the target can imitate them, so check these by hand before reporting:
+
+- `db_error`: one database error text. A connection error that appears once
+  during the scan looks the same.
+- `timing_anomaly`: one slow response.
+- `blind_sqli_oracle`: one true/false pair. Known refusal statuses and phrases
+  are recognised; a filter that answers 200 with other wording is not.
+
+A short page in place of a long one, and a script echoed inside a quoted
+attribute it cannot leave, are reported as unproven.
 
 ### A scan can change the target
 

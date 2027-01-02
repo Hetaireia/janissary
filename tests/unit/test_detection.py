@@ -260,6 +260,16 @@ def test_timing_fires_on_variable_baseline():
     assert any(f["type"] == "timing_anomaly" for f in findings)
 
 
+def test_timing_does_not_fire_on_a_slow_uneven_host():
+    """5.3 s is ordinary for a host that already answers in 1 to 6 s."""
+    baseline = Baseline()
+    for elapsed in (1.0, 2.0, 3.0, 4.0, 5.0, 6.0):
+        baseline.add(snap(text="<html>OK</html>", elapsed=elapsed))
+    a = DifferentialAnalyzer(baseline, "sql_sleep_mysql", "' OR SLEEP(5)--", "sqli")
+    findings = a.analyze(snap(text="<html>OK</html>", elapsed=5.3))
+    assert not any(f["type"] == "timing_anomaly" for f in findings)
+
+
 def test_timing_does_not_fire_when_payload_returned_early():
     """Sleep payload returned in 1s but declared floor is 5s."""
     baseline = make_baseline(["<html>OK</html>"] * 8, elapsed=0.5, elapsed_var=0.03)

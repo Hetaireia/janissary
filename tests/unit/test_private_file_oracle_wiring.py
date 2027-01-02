@@ -107,6 +107,8 @@ def test_flag_on_shape_divergence_verifies_finding():
         if value == "1":
             # Both baseline AND control probes use the baseline value.
             return _mock_response(200, SPA_HTML, "text/html")
+        if "_janissary_noexist_" in value:
+            return _mock_response(200, "No such file", "text/plain")
         # Any traversal-looking payload returns the secret body.
         return _mock_response(200, SECRET_BODY, "text/plain")
 

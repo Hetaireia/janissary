@@ -262,13 +262,12 @@ def test_boundary_d21_emits(monkeypatch):
     assert out[0]["min_distance"] == 21
 
 
-def test_waf_block_200_fires_as_tiny_body():
+def test_waf_block_200_is_reported_as_unproven():
     """Known FP class: 200-status WAF block with ':' fires tiny_body.
 
     At the HTTP layer, '200 + tiny body containing : or /' is
-    indistinguishable from a real traversal response. Distinct category
-    for WAF-blocks is deferred to Phase 2.x. Documenting current
-    behavior so it can't change accidentally.
+    indistinguishable from a real traversal response, so it is a
+    candidate and never a verified finding (ADR-006 D1, amended).
     """
     baseline = _baseline_of(REAL_FORM)
     arming = _arming(_fp_vals(REAL_FORM))
@@ -284,6 +283,7 @@ def test_waf_block_200_fires_as_tiny_body():
     )
     assert len(out) == 1
     assert out[0]["reason"] == "collapse_tiny_body"
+    assert out[0]["discovery_reason"] == "weak_shape:collapse_tiny_body"
 
 
 def test_passwd_without_root_line_still_fires():

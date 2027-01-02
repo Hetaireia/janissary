@@ -130,8 +130,8 @@ DB_ERROR_PATTERNS = {
         re.compile(r"MySqlException", re.I),
         re.compile(r"com\.mysql\.jdbc", re.I),
         re.compile(r"check the manual that corresponds to your MySQL", re.I),
-        re.compile(r"#1064\b"),
-        re.compile(r"#1054\b"),
+        # The bare number is also an order number, so SQL must be named nearby.
+        re.compile(r"#10(?:64|54)\b(?=.{0,200}\bSQL\b)", re.S),
         re.compile(r"Unknown column '[^']+' in", re.I),
     ],
     "postgresql": [
@@ -167,11 +167,10 @@ DB_ERROR_PATTERNS = {
         re.compile(r"mssql_query\(\)", re.I),
     ],
     "oracle": [
-        re.compile(r"ORA-\d{5}"),
+        # Not the tail of an ordinary code such as "FLORA-12345".
+        re.compile(r"(?<![A-Za-z0-9_-])ORA-\d{5}(?!\d)"),
         re.compile(r"oracle\.jdbc", re.I),
         re.compile(r"quoted string not properly terminated", re.I),
-        re.compile(r"ORA-01756"),
-        re.compile(r"ORA-00933"),
     ],
     "sqlite": [
         re.compile(r"SQLite3::"),
@@ -222,6 +221,59 @@ _XPATH_ERROR_PATTERNS = (
     re.compile(r"XPathFactory", re.I),
 )
 _SQL_RESULTS_END = re.compile(r"</p>", re.I)
+
+
+_TAG_STEP = re.compile(r">|([^\s=\"'<>/]+)\s*=\s*([\"'])")
+_RAW_TEXT_TAGS = ("script", "style", "textarea", "title")
+# Attributes whose value is itself run or rendered.
+_ACTIVE_ATTRIBUTES = frozenset({"srcdoc", "href", "src", "action", "formaction"})
+
+
+def _inside_quoted_attribute(body: str, idx: int, payload: str) -> bool:
+    """True when ``body[idx]`` is text inside a quoted attribute value that
+    ``payload`` cannot close.
+
+    The payload was echoed as sent, so a quote it contains does close the
+    value. Event handlers and values that load or render content are left out.
+    """
+    pos = 0
+    while True:
+        lt = body.find("<", pos)
+        if lt < 0 or lt >= idx:
+            return False
+        if body.startswith("<!--", lt):
+            end = body.find("-->", lt + 4)
+            if end < 0 or end >= idx:
+                return False
+            pos = end + 3
+            continue
+        name = re.compile(r"/?([A-Za-z][^\s/>]*)").match(body, lt + 1)
+        if not name:
+            pos = lt + 1
+            continue
+        pos = name.end()
+        while True:
+            step = _TAG_STEP.search(body, pos)
+            if not step or step.end() > idx:
+                return False
+            pos = step.end()
+            if step.group() == ">":
+                break
+            attribute, quote = step.group(1).lower(), step.group(2)
+            close = body.find(quote, pos)
+            if close < 0 or close >= idx:
+                return (
+                    quote not in payload
+                    and attribute not in _ACTIVE_ATTRIBUTES
+                    and not attribute.startswith("on")
+                )
+            pos = close + 1
+        tag = name.group(1).lower()
+        if tag in _RAW_TEXT_TAGS and body[lt + 1] != "/":
+            end = re.compile(f"</{tag}", re.I).search(body, pos)
+            if not end or end.start() >= idx:
+                return False
+            pos = end.start()
 
 
 def _strip_tags(s: str) -> str:
@@ -628,6 +680,9 @@ class DifferentialAnalyzer:
                     "type": "reflected_xss",
                     "severity": "high",
                     "detail": "XSS payload reflected UNESCAPED in HTML",
+                    # Not proof: the browser reads it as the attribute's text.
+                    # The scanner follows up with a payload that closes it.
+                    "quoted_attribute": _inside_quoted_attribute(body, idx, payload),
                     "reflection_context": body[
                         max(0, idx - 60) : idx + len(payload) + 60
                     ],
@@ -695,7 +750,8 @@ class DifferentialAnalyzer:
         ):
             return []
 
-        if delta < self.MIN_TIMING_DELTA and z < self.MIN_TIMING_Z:
+        # Both, not either: on a slow, uneven host one of them passes by chance.
+        if delta < self.MIN_TIMING_DELTA or z < self.MIN_TIMING_Z:
             return []
 
         severity = "critical" if (z >= 6 and delta >= 3.0) else "high"
