@@ -210,6 +210,71 @@ _SPECS: list[tuple[str, str, str, tuple[int, ...], str]] = [
     ),
 ]
 
+_SPECS += [
+    ("traversal", ftype, f"Path Traversal ({how})", (22,), "critical")
+    for ftype, how in (
+        ("lfi_content_oracle", "file content in the page"),
+        ("pathtraver_private_file_oracle", "private file read"),
+        ("pathtraver_php_source_oracle", "PHP source disclosure"),
+        ("pathtraver_php_suffix_guard_oracle", "suffix guard bypass"),
+    )
+]
+_SPECS += [
+    ("sqli_blind", "blind_sqli_oracle", "SQL Injection (blind)", (89,), "high"),
+    ("ssrf", "ssrf_response_oracle", "Server-Side Request Forgery", (918,), "critical"),
+    ("sqli", "timing_anomaly", "SQL Injection (timing)", (89,), "high"),
+    ("cmdi", "timing_anomaly", "Command Injection (timing)", (78,), "high"),
+    (
+        "access-control",
+        "nextjs_middleware_subrequest_oracle",
+        "Authorization Bypass (Next.js middleware)",
+        (285,),
+        "high",
+    ),
+    (
+        "access-control",
+        "jwt_cross_instance_trust_oracle",
+        "Token of Another Instance Accepted",
+        (287,),
+        "high",
+    ),
+    (
+        "idor",
+        "idor_candidate",
+        "Possible Insecure Direct Object Reference",
+        (639,),
+        "medium",
+    ),
+    (
+        "pathtraver-write",
+        "upload_destination_linkage",
+        "Upload Name Reaches a Stored Path",
+        (22,),
+        "medium",
+    ),
+    (
+        "pathtraver-write",
+        "pathtraver_write_fsproof_oracle",
+        "Path Traversal (file written outside its folder)",
+        (22,),
+        "critical",
+    ),
+    (
+        "cache-poisoning",
+        "cache_poison_desync_oracle",
+        "Web Cache Poisoning",
+        (444,),
+        "high",
+    ),
+    (
+        "host_header",
+        "host_header_acl_bypass",
+        "Access Rule Bypass (Host header)",
+        (284,),
+        "high",
+    ),
+]
+
 _RULES: dict[tuple[str, str], RuleMeta] = {
     (cat, ft): RuleMeta(
         category=cat,

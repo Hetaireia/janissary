@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from janissary.reporting.html_report import unfinished_reason
+
 PAGE_W = 612
 PAGE_H = 792
 MARGIN = 50
@@ -103,6 +105,11 @@ def _build_lines(meta: dict, findings: list, candidates: list):
     if ts:
         lines.extend(_wrap(f"Timestamp: {ts}"))
     lines.append(f"Verified: {len(findings)} | Candidates: {len(candidates)}")
+    unfinished = unfinished_reason(meta)
+    if unfinished:
+        lines.append("")
+        lines.append("THIS SCAN did not finish. Missing findings do not mean safe.")
+        lines.extend(_wrap(f"Reason: {unfinished}"))
     lines.append("")
 
     lines.append("--- Verified Findings ---")

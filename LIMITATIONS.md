@@ -1,6 +1,6 @@
 # Limitations
 
-Last updated: 2026-11-13. Linked from README. Updated every release.
+Last updated: 2027-01-02. Linked from README. Updated every release.
 
 This is the honest inventory of what Janissary can and cannot prove.
 Absence of a limitation here does not mean absence of a limitation;
@@ -18,7 +18,7 @@ Amendment 26 (Track C). crAPI breakdown is pending.
 | SQL injection (error-based) | HTTP | high | Requires SQL text in error body |
 | SQL injection (blind) | HTTP | medium | A true/false pair that answers differently. Timing findings need a baseline whose response time varies, so a steady host gives none |
 | Reflected XSS | HTTP | high | Unescaped HTML echo caught. DOM-based XSS on SPAs is out of scope — see "DOM-based XSS on SPAs" |
-| Path traversal | HTTP | **0.075** | Partially supported; see "Known gaps" |
+| Path traversal | HTTP | **0.541** | Partially supported; see "Known gaps" |
 | LDAP injection | HTTP | medium | — |
 | LFI | HTTP | medium | — |
 | SSRF | HTTP | medium | — |
@@ -127,20 +127,18 @@ as scope, not bug.
 
 ### Path traversal
 
-**Status:** partially supported. Overall recall 0.075 on the OWASP
-Benchmark (per-subcategory F1 range 0.049-0.308) — unchanged at
-v7.3.0 and v7.11.1. This accounts for 123 of the 168 remaining DAST
-false negatives at v7.11.1 (73%); the remainder are weakrand (16),
-securecookie (8), trustbound (16), and cmdi (5). Scored in the
-DAST-applicable metric (included in the 0.922 headline); excluded
-from the supported-classes metric (the 0.977 figure) per ADR-027 D8
-amended (2026-11-05). Content-signature gates exist but are narrow;
-parameters that produce no distinctive traversal content in the
-response are missed.
+**Status:** partially supported. Recall 0.541 on the OWASP Benchmark
+(72 of 133 cases, Amendments 39 to 43); it was 0.075 up to Amendment 29.
+Of the 61 misses, 56 cannot be seen in a response or cannot be sent,
+and 5 could in principle be found. The breakdown is in the README's known
+limitations and in `docs/pathtraver.md`.
 
-**Unblock:** Phase 2 protocol-specific oracle, or a traversal-specific
-content-signature expansion. Not currently scheduled (ADR-027 D8
-amended, 2026-11-05).
+### Benchmark-bound checks
+
+463 of the 1,083 headline true positives rest only on wording or output
+that the OWASP Benchmark's own pages print. Without them recall is 0.536
+instead of 0.937. Do not read the headline recall as an estimate for other
+applications.
 
 ## Unsupported protocols
 

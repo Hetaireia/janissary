@@ -22,13 +22,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A scan that found nothing but did not finish exits 2 instead of 0: requests that got no answer, a failed OpenAPI target, a spec with nothing to scan, or an incomplete `--ws`, `--graphql` or `--host-bypass` phase. CI jobs that treated those as passing will now fail.
 - A signed-in scan that starts being redirected to a login page stops with exit 77, as it does for 401. A harmless request is sent first to tell this from an application that redirects odd input.
 - A short page in place of a long one (`traversal_collapse` with only `collapse_tiny_body`) is reported as unproven (ADR-006 Amendment 1). So is a script echoed inside a quoted attribute; one follow-up request tries to close the attribute first.
+- A crash exits 70. It used to exit 1, which means "findings". `--export` into a folder that does not exist is refused before the scan, with exit 64.
+- `janissary agent` exits 2 when a module failed or its scan did not finish and nothing new was found. Losing the sign-in exits 77 even if the module then fails.
+- `explain --replay` says `SAME STATUS` or `STATUS CHANGED` instead of `MATCH` or `CHANGED`, because only the status is compared. It refuses a request that was saved redacted.
 - A scan is incomplete when a parameter never got a baseline response or the collaborator server could not be reached.
 
 ### Fixed
 - False verified findings on pages with no flaw: a one-word rejection or a clock time read as file content, block pages and rate limits read as blind SQL injection, `FLORA-12345` and `Order #1064` read as database errors, a page that prints only the file name read as path normalisation, a rejection page read as a private file, and a slow uneven host read as a timing finding.
 - The file-content check no longer depends on `--private-file-read-oracle`.
 - An out-of-band hit that arrives late is credited to the parameter that sent it.
+- Documentation: the README and LIMITATIONS state what the benchmark figures rest on, stale path-traversal figures are updated, and the Nuclei and ZAP comparison is withdrawn.
 - A finding keeps its own class when the same response also holds a database error.
+- HTML and PDF reports say when the scan did not finish, and why. Agent SARIF no longer reports every run as successful.
+- OpenAPI parameters declared on a path are imported for each of its operations. They were ignored.
+- An OpenAPI spec that refers to itself no longer hangs or crashes the import, and one that is not UTF-8 gives a clear error.
+- The two runs in a SARIF file have different categories, which GitHub requires, and every verified finding type has its own rule.
+- `explain` reads `--json` and `--export` files and removes terminal control characters from what the target sent.
+- JSON output no longer fails on a console that is not UTF-8.
 - The scan no longer crashes when the missing-file probe got no answer but a public file was read.
 
 ## [7.12.1] - 2027-01-01
@@ -37,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Packaging only: the PyPI project page now renders from a dedicated `README.pypi.md` with absolute, tag-pinned image URLs and PNG renders of the banner, the engine-core architecture map, the OWASP Benchmark card and the capabilities table, so all four display on PyPI (which does not render SVG). `README.md` is unchanged and keeps its crisp SVG diagrams on GitHub. No code, detection or behaviour changes; the distribution is identical to 7.12.0 apart from the long-description metadata.
 
 ## [7.12.0] - 2026-12-31
+
+> **Correction, 2027-01-02.** These notes call the Next.js check opt-in. In this release it is on by default, and so are the cache-poisoning check and the PHP source and suffix-guard checks; each has a `--no-` flag. `total_requests` and `approximate_requests`, announced for removal in 7.12.0, are still present.
 
 ### Fixed
 - The Next.js middleware-subrequest oracle (`--nextjs-rsc-oracle`, opt-in) no longer reports a denial that ends by itself (ADR-093 Amendment 1). It compared a denial seen before the header request with an access seen after it, so a server that is not Next.js and whose 403 cleared in between drew a verified high finding. One further plain request must now return the same denial (same status, stable body) before a candidate is emitted; it is sent only when the oracle would otherwise fire (4 requests instead of 3). ADR-093 D4's soft-404 calibration clause, which the scanner never implemented, is withdrawn with the reasons recorded. An intermittent denial that happens to return on the last request is not separated from a bypass. The default stays off.

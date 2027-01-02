@@ -28,6 +28,7 @@ class _FakeScanFinding:
 
 class _FakeSummary:
     aborted = False
+    scan_incomplete = False
     abort_reason = ""
     findings: ClassVar[list] = [_FakeScanFinding()]
 

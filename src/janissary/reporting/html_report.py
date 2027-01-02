@@ -43,6 +43,15 @@ def _normalize(payload):
     return meta, findings, candidates
 
 
+def unfinished_reason(meta: dict) -> str | None:
+    """Why the scan behind a report did not finish, or None if it did."""
+    completeness = meta.get("completeness") or {}
+    if completeness.get("scan_complete", True) and not meta.get("aborted"):
+        return None
+    reason = meta.get("abort_reason") or ", ".join(completeness.get("reasons") or [])
+    return reason or "reason not recorded"
+
+
 def _sev(finding) -> str:
     s = (finding.get("severity") or "info").lower()
     return s if s in _SEV_CSS else "info"
@@ -149,6 +158,8 @@ pre.raw { background:#f6f8fa; border:1px solid var(--border);
                    background:#fff5e6; color:#9a6700; border:1px solid #d4a843;
                    font-size:10px; font-weight:700; text-transform:uppercase;
                    letter-spacing:0.5px; }
+.unfinished { background:#fff5e6; border:1px solid #d4a843; border-radius:6px;
+              padding:10px 14px; }
 .empty { color:var(--muted); font-style:italic; }
 footer { margin-top:32px; color:var(--muted); font-size:12px; text-align:center; }
 """
@@ -180,6 +191,13 @@ def write_html_report(payload, path: str) -> None:
     if not candidates_html:
         candidates_html = '<p class="empty">No discovery candidates.</p>'
 
+    unfinished = unfinished_reason(meta)
+    warning = (
+        '<p class="unfinished"><b>This scan did not finish.</b> Missing findings '
+        f"do not mean the target is safe. Reason: {_esc(unfinished)}</p>\n"
+        if unfinished
+        else ""
+    )
     stamp = f"<div><b>Timestamp:</b> {_esc(timestamp)}</div>" if timestamp else ""
 
     doc = (
@@ -198,6 +216,7 @@ def write_html_report(payload, path: str) -> None:
         f"  <div><b>Verified:</b> {len(findings)} &middot; "
         f"<b>Candidates:</b> {len(candidates)}</div>\n"
         "</div>\n"
+        f"{warning}"
         f'<div class="summary">{summary_html}</div>\n'
         "<h2>Verified Findings</h2>\n"
         f"{findings_html}\n"

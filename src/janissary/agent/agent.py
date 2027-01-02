@@ -66,7 +66,8 @@ class AgentRun:
 # Adapters
 # ---------------------------------------------------------------------------
 
-# A module adapter takes (target, context) and returns a list of Finding.
+# A module adapter takes (target, context) and returns a list of Finding. One
+# that could not test everything sets context["unfinished"] to the reason.
 ModuleAdapter = Callable[[str, dict], list[Finding]]
 
 _AUTH_LOSS_THRESHOLD = 2  # consecutive 401s before abort (ADR-011 D3)
@@ -224,10 +225,14 @@ class Agent:
                 context.setdefault("errors", []).append(
                     {"module": module, "error": str(exc)}
                 )
-                continue
-            added = self.store.extend(findings)
-            result.new_findings += added
-            result.modules_run.append(module)
+                context["unfinished"] = f"module {module} failed: {exc}"
+            else:
+                result.new_findings += self.store.extend(findings)
+                result.modules_run.append(module)
+            unfinished = context.pop("unfinished", "")
+            if unfinished:
+                result.scan_incomplete = True
+                result.abort_reason = result.abort_reason or unfinished
             if self._aborted:  # ADR-011 D5, amended by ADR-044: stop after this module
                 result.scan_incomplete = True
                 result.auth_state = "expired"

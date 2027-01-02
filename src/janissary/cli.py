@@ -14,7 +14,11 @@ import argparse
 import contextlib
 import json
 import sys
+import traceback
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
 
 import requests
 
@@ -55,6 +59,7 @@ SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
 # Exit status when authentication is lost mid-scan (ADR-043); sysexits EX_NOPERM.
 EXIT_AUTH_INCOMPLETE = 77
+EXIT_INTERNAL_ERROR = 70  # EX_SOFTWARE
 
 
 def _scan_completeness(summary: ScanSummary) -> dict:
@@ -102,6 +107,7 @@ def _summary_to_dict(summary: ScanSummary, *, redact: bool = False) -> dict:
         "params": summary.params,
         "method": summary.method,
         "total_requests": summary.total_requests,
+        "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "approximate_requests": summary.approximate_requests,
         "requests_measured": summary.requests_measured,
         "requests_estimated": summary.requests_estimated,
@@ -1877,7 +1883,8 @@ def cmd_attack_nuclei(args: argparse.Namespace) -> int:
 def _agent_exit_code(result) -> int:
     """Exit code for ``janissary agent``, ranked as for ``scan`` (ADR-044).
 
-    Aborted 2, authentication lost 77, new findings 1, clean 0. auth_state is
+    Aborted 2, authentication lost 77, new findings 1, incomplete without a new
+    finding 2, clean 0. auth_state is
     compared directly: the result may be a test double, where a property would
     be a truthy mock.
     """
@@ -1885,7 +1892,9 @@ def _agent_exit_code(result) -> int:
         return 2
     if getattr(result, "auth_state", "") == "expired":
         return EXIT_AUTH_INCOMPLETE
-    return 1 if result.new_findings else 0
+    if result.new_findings:
+        return 1
+    return 2 if getattr(result, "scan_incomplete", False) is True else 0
 
 
 def cmd_agent(args: argparse.Namespace) -> int:
@@ -1993,6 +2002,8 @@ def cmd_agent(args: argparse.Namespace) -> int:
             print(f"[!] ABORTED: {result.abort_reason}")
         elif getattr(result, "auth_state", "") == "expired":
             print(f"[!] AUTH LOST: {result.abort_reason}")
+        elif getattr(result, "scan_incomplete", False) is True:
+            print(f"[!] INCOMPLETE: {result.abort_reason}")
         summary = store.summary()
         if summary["by_severity"]:
             print()
@@ -2011,7 +2022,7 @@ def cmd_agent(args: argparse.Namespace) -> int:
     if args.export:
         if args.export.lower().endswith((".sarif", ".sarif.json")):
             # ADR-009 D10: SARIF export for agent findings.
-            _write_sarif(store.all(), args.export)
+            _write_sarif(store.all(), args.export, agent_run=result)
         else:
             import json as _json
 
@@ -2029,7 +2040,7 @@ def cmd_agent(args: argparse.Namespace) -> int:
 
     sys.stdout = real_stdout
     if fmt is not OutputFormat.HUMAN:
-        meta = {"target": args.url, "store": args.store}
+        meta = {"target": args.url, "store": args.store, "run": result.to_dict()}
         OutputEmitter(fmt, redact=getattr(args, "redact_auth", False)).emit(
             store.all(), meta
         )
@@ -2059,7 +2070,7 @@ class _SarifRunInput:
 def _parse_signals(reason: str | None) -> list[str]:
     """Parse discovery_reason into SARIF properties.signals (ADR-019 D3).
 
-    Handles heuristic: and idor: prefixes.
+    Handles heuristic:, idor: and weak_shape: prefixes.
     """
     if not reason:
         return []
@@ -2067,6 +2078,8 @@ def _parse_signals(reason: str | None) -> list[str]:
         return reason[len("heuristic:") :].split("+")
     if reason.startswith("idor:"):
         return ["idor_" + reason[len("idor:") :].replace(":", "_")]
+    if reason.startswith("weak_shape:"):
+        return [reason.replace(":", "_")]
     return []
 
 
@@ -2166,7 +2179,7 @@ def _from_scan_summary(
     )
 
 
-def _from_agent_findings(findings: list) -> _SarifRunInput:
+def _from_agent_findings(findings: list, run: Any = None) -> _SarifRunInput:
     """Normalize a list[agent.Finding] into a SARIF run input (ADR-009)."""
     from janissary.sarif_rules import (
         cwe_taxonomy,
@@ -2232,6 +2245,14 @@ def _from_agent_findings(findings: list) -> _SarifRunInput:
         "executionSuccessful": True,
         "properties": invocation_props,
     }
+    if run is not None and (run.aborted or run.scan_incomplete):
+        invocation["executionSuccessful"] = False
+        invocation["toolExecutionNotifications"] = [
+            {
+                "level": "error" if run.aborted else "warning",
+                "message": {"text": run.abort_reason or "run incomplete"},
+            }
+        ]
 
     return _SarifRunInput(
         rules=rules,
@@ -2279,6 +2300,9 @@ def _render_sarif(
             "taxonomies": run_input.taxonomies,
             "results": run_input.results,
         }
+        if track is not None:
+            # GitHub rejects a file whose runs share a tool and a category.
+            run["automationDetails"] = {"id": f"janissary/{track}/"}
         props: dict = {}
         if track is not None:
             props["track"] = track
@@ -2299,7 +2323,9 @@ def _render_sarif(
         json.dump(doc, fh, indent=2)
 
 
-def _write_sarif(source: ScanSummary | list, path: str) -> None:
+def _write_sarif(
+    source: ScanSummary | list, path: str, *, agent_run: Any = None
+) -> None:
     """Emit SARIF 2.1.0 (ADR-008 scan path, ADR-009 agent path, ADR-019 D1).
 
     ScanSummary: two runs (verified, discovery). Both runs always
@@ -2316,7 +2342,7 @@ def _write_sarif(source: ScanSummary | list, path: str) -> None:
         scan_props = _scan_completeness(source)
         run_extras = {"auth_state": source.auth_state}
     elif isinstance(source, list):
-        runs = [(_from_agent_findings(source), None)]
+        runs = [(_from_agent_findings(source, agent_run), None)]
     else:
         raise TypeError(
             f"_write_sarif: unsupported source type {type(source).__name__}"
@@ -2414,7 +2440,8 @@ def cmd_explain(args: argparse.Namespace) -> int:
         except ReplayError as exc:
             print(f"[!] replay failed: {exc}", file=sys.stderr)
             return 2
-        verdict = "MATCH" if result["match"] else "CHANGED"
+        # Only the status is compared, so an equal one does not prove the flaw.
+        verdict = "SAME STATUS" if result["match"] else "STATUS CHANGED"
         print(
             f"[*] {verdict}: status {result['status']} "
             f"({result['length']} bytes, {result['elapsed']:.3f}s)"
@@ -3233,7 +3260,22 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 0
 
-    return args.func(args)
+    export = getattr(args, "export", None)
+    if export and not Path(export).resolve().parent.is_dir():
+        print(f"[!] --export: folder does not exist: {export}", file=sys.stderr)
+        return 64
+
+    for stream in (sys.stdout, sys.stderr):
+        # Text from the target may not fit the console's encoding.
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+    try:
+        return args.func(args)
+    except Exception:
+        # 1 means "findings", so a crash needs a code of its own.
+        traceback.print_exc()
+        print("[!] janissary failed; no result can be trusted", file=sys.stderr)
+        return EXIT_INTERNAL_ERROR
 
 
 if __name__ == "__main__":

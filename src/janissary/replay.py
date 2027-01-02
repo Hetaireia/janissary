@@ -12,6 +12,7 @@ carry raw HTTP/1.1 so you can paste them into Repeater").
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -54,7 +55,10 @@ def load_findings(path: str | Path) -> list[dict]:
     except ValueError as exc:
         raise ReplayError(f"{p}: invalid JSON: {exc}") from exc
     if isinstance(data, dict):
-        return [data]
+        if "findings" in data or "candidates" in data:  # --json and --export files
+            data = [*(data.get("findings") or []), *(data.get("candidates") or [])]
+        else:
+            return [data]
     if isinstance(data, list):
         return [x for x in data if isinstance(x, dict)]
     raise ReplayError(f"{p}: expected JSON object or array")
@@ -96,7 +100,11 @@ def format_explanation(finding: dict) -> str:
     if raw_resp:
         lines.append("  --- raw response ---")
         lines.append(raw_resp.rstrip("\r\n"))
-    return "\n".join(lines)
+    # The target wrote part of this: do not let it control the terminal.
+    return _CONTROLS.sub("\N{REPLACEMENT CHARACTER}", "\n".join(lines))
+
+
+_CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 
 
 def _parse_raw_request(raw: str) -> dict:
@@ -123,7 +131,10 @@ def replay_finding(
     session: requests.Session | None = None,
 ) -> dict:
     """Re-send the finding's raw_request; return a summary of the response."""
-    parsed = _parse_raw_request(finding.get("raw_request") or "")
+    raw = finding.get("raw_request") or ""
+    if "[REDACTED]" in raw:
+        raise ReplayError("the request was saved redacted; it cannot be replayed")
+    parsed = _parse_raw_request(raw)
     url = finding.get("url") or ""
     if not url:
         raise ReplayError("finding has no url; cannot replay")

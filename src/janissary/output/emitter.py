@@ -289,6 +289,10 @@ class OutputEmitter:
         self.fmt = fmt if isinstance(fmt, OutputFormat) else OutputFormat(fmt)
         self._stdout = stdout if stdout is not None else sys.stdout
         self.redact = redact
+        # A console that is not UTF-8 cannot write every character, so there
+        # JSON goes out with \\u escapes, which mean the same.
+        encoding = getattr(self._stdout, "encoding", None) or "utf-8"
+        self._ascii = encoding.lower().replace("-", "").replace("_", "") != "utf8"
 
     def emit(
         self,
@@ -336,7 +340,7 @@ class OutputEmitter:
                 json.dumps(
                     doc,
                     indent=2,
-                    ensure_ascii=False,
+                    ensure_ascii=self._ascii,
                     default=_json_default,
                 )
                 + "\n"
@@ -348,7 +352,7 @@ class OutputEmitter:
                 self._stdout.write(
                     json.dumps(
                         f,
-                        ensure_ascii=False,
+                        ensure_ascii=self._ascii,
                         separators=(",", ":"),
                         default=_json_default,
                     )
@@ -358,7 +362,7 @@ class OutputEmitter:
                 self._stdout.write(
                     json.dumps(
                         c,
-                        ensure_ascii=False,
+                        ensure_ascii=self._ascii,
                         separators=(",", ":"),
                         default=_json_default,
                     )

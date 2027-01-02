@@ -194,6 +194,8 @@ def scan_adapter(target: str, context: dict) -> list[Finding]:
         detect_waf=False,
     )
     summary = scanner.scan()
+    if summary.aborted or summary.scan_incomplete:
+        context["unfinished"] = summary.abort_reason or "scan incomplete"
     if summary.aborted:
         return []
     out: list[Finding] = []

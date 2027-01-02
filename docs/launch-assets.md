@@ -145,6 +145,8 @@ It's rate adaptation, and it's the same thing every scanner does when it sees a 
 **"Another scanner, we have enough."**
 Fair. If your current scanner's output is trustworthy enough that you don't triage, you don't need JANISSARY. If you triage 70% of it away, run one differential scan and compare your triage load.
 
+> **Withdrawn, 2027-01-02.** Do not use the answer below. The figures compare the whole corpus with 550 URLs, and ZAP ran passively.
+
 **"0, 0, 984 — that comparison is rigged."**
 I know how it reads. It isn't rigged, and the numbers are reproducible in one command against the public corpus. Nuclei found 0 findings at medium+ severity across 550 URLs — its templates are CVE-keyed, the benchmark has no CVEs. ZAP baseline found 27 findings, all passive (headers, CSP, error disclosure) — it doesn't inject. The honest reading is that these tools answer different questions. JANISSARY's question is the one the benchmark asks.
 
