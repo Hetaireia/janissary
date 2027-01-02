@@ -1,6 +1,6 @@
 # ADR-101 -- Controlled recheck before promotion
 
-**Status:** Proposed
+**Status:** Accepted -- owner, 2027-01-02. Accepted at v3.7 as merged in `dfc5972`. v3.7 was not independently reviewed; evidence is rule-model level, not implementation.
 
 **Date:** 2027-01-02
 **Related:** ADR-036 (request accounting), ADR-056 and ADR-081 (computed SQL
