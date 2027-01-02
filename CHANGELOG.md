@@ -36,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HTML and PDF reports say when the scan did not finish, and why. Agent SARIF no longer reports every run as successful.
 - OpenAPI parameters declared on a path are imported for each of its operations. They were ignored.
 - An OpenAPI spec that refers to itself no longer hangs or crashes the import, and one that is not UTF-8 gives a clear error.
-- The two runs in a SARIF file have different categories, which GitHub requires, and every verified finding type has its own rule.
+- The two runs in a SARIF file have different categories, which GitHub requires, and every verified finding type has its own rule. GitHub code scanning still refuses the file, because its addresses are `http` and not file paths.
 - `explain` reads `--json` and `--export` files and removes terminal control characters from what the target sent.
 - JSON output no longer fails on a console that is not UTF-8.
 - The scan no longer crashes when the missing-file probe got no answer but a public file was read.
