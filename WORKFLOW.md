@@ -303,6 +303,7 @@ From VS Code: open WORKFLOW.md. The STATUS / NEXT / LAST COMPLETED lines at the 
 6. **Predictions are not evidence.** Label a prediction as a prediction. When a prediction and an output disagree, the output is truth and the prediction is corrected in the next message, never silently dropped.
 7. **Destructive edits:** back up first, assert the anchor before writing, assert the content after writing, read the diff. A guard that fires after a write is a guard that failed.
 8. **Engine boundary.** Two engines exist: detection, which emits candidates one target per probe, and verification, the sole emitter of verified findings. A new detection class is another oracle inside detection unless it cannot be expressed as one. It is a **new engine** - own package beside detection, own candidate stream, own confirmer phase, own ADR - only when one of these holds: (a) its evidence is cross-request timing or ordering that no probe pair can witness; (b) it must carry state across exchanges where a later request depends on an earlier response body rather than an earlier verdict; (c) it needs a scheduler other than one-target-one-probe. A new engine lands default-off, candidate-only until its own corpus slice and per-family recall floor are met with M89 delta 0, and the verification engine remains the sole emitter. A further sink, encoding, injectable location or cross-finding composition on an existing shape is an oracle or confirmer extension, not an engine.
+9. **Enterprise routing.** Before proposing any work or pushing any branch, check each component against the four ADR-097 D1 tripwires: a browser or client-side engine, an agent on the target, scale or orchestration, compliance or reporting for sale. If none applies, continue here. If one applies, stop: that component moves to the private enterprise workflow (`WORKFLOW.md` in `Hetaireia/janissary-enterprise`) and is not designed, tracked or pushed here; the rest stays public. The open-source crawler is exempt (ADR-097 D5). Routing does not put an out-of-scope item in scope. If unsure, hold it and ask the maintainer.
 
 ---
 
@@ -793,7 +794,7 @@ Not in the live 11-item queue. Promote only after D-7 contract and with ADR+M89 
 
 **Merged, not minted.** Source line 38 encodings (....//, ..././, ..\ mixed slashes, %252e%252e%252f) belong to D-29; add mixed-backslash and double-encoding as separate vectors there. Plain HPP folds into D-34. Hosted collab-style OAST is already covered by interactsh. Client-side Electron traversal is not HTTP-visible and stays out.
 
-**Explicit non-goals (Tier 3):** full CSPT detection in the HTTP-only CLI; client-side CSPT execution and the browser CSPT engine (enterprise later); the server-side postMessage-to-fetch hop is in scope via D-35 and D-37; CSRF→markdown XSS→GraphQL chains.
+**Explicit non-goals (Tier 3):** full CSPT detection in the HTTP-only CLI; client-side CSPT execution (rule 9); the server-side postMessage-to-fetch hop is in scope via D-35 and D-37; CSRF→markdown XSS→GraphQL chains.
 
 ### Tier 2 — verify first (minted 2026-11-30)
 
@@ -837,10 +838,6 @@ Tier 2 - high value
 
 - Out-of-band (OAST) detection. Callback server for blind SSRF,
   XXE, blind cmdi. Effort: high. Impact: medium-high.
-
-- Compliance report templates (PCI, HIPAA). PDF rendering of
-  existing findings. Effort: low-medium. Impact: matters for the
-  Phase 6 enterprise sale.
 
 - CI/CD native action. Publish action.yml, document the recipe.
   Effort: low. Impact: medium.
