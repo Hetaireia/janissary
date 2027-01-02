@@ -137,9 +137,10 @@ def add_auth_flags(parser) -> None:
         "--redact-auth",
         action="store_true",
         help=(
-            "Redact Authorization/Cookie header values in JSON/JSONL output. "
-            "Wire-level raw_request/raw_response are NOT redacted so Burp "
-            "Repeater still works. Use this before sharing scan output."
+            "Redact Authorization/Cookie header values in printed output and "
+            "in --export files, raw_request/raw_response included, so a "
+            "redacted request cannot be replayed as it is. Other header names, "
+            "URLs and bodies are not redacted."
         ),
     )
 

@@ -49,6 +49,8 @@ def test_host_bypass(
     baseline_host: str | None = None,
     *,
     timeout: float = 5.0,
+    session: requests.Session | None = None,
+    proxies: dict[str, str] | None = None,
 ) -> list[CandidateFinding]:
     """Probe ``url`` for Host-header ACL bypass.
 
@@ -65,13 +67,15 @@ def test_host_bypass(
         baseline_host = _baseline_host_from_url(url)
 
     scheme = urlparse(url).scheme or "http"
+    session = session or requests.Session()
 
     try:
-        baseline = requests.get(
+        baseline = session.get(
             url,
             headers={"Host": baseline_host},
             timeout=timeout,
             allow_redirects=False,
+            proxies=proxies,
         )
     except requests.RequestException:
         return []
@@ -82,11 +86,12 @@ def test_host_bypass(
     findings: list[CandidateFinding] = []
     for name, value in _variant_hosts(baseline_host, scheme):
         try:
-            resp = requests.get(
+            resp = session.get(
                 url,
                 headers={"Host": value},
                 timeout=timeout,
                 allow_redirects=False,
+                proxies=proxies,
             )
         except requests.RequestException:
             continue

@@ -24,7 +24,7 @@ Four distinct meanings, not four colours. A row may change status tier without c
 | Capability | Status | Notes |
 |---|---|---|
 | Differential HTTP scanning | 🟢 Implemented | Baseline + comparison; sole VerifiedFinding emitter |
-| OpenAPI 3.0.x / Swagger 2.0 importer | 🟢 Implemented | Local-file/URL import, `$ref` resolution, operation-level parameter dispatch, CLI enumeration and per-operation live scan loop. Request-body targets use `auto`; named body-parameter injection is not implemented. Runtime target failures are logged and skipped; callers should not treat an empty merged result as proof that all imported targets completed successfully. |
+| OpenAPI 3.0.x / Swagger 2.0 importer | 🟢 Implemented | Local-file/URL import, `$ref` resolution, operation-level parameter dispatch, CLI enumeration and per-operation live scan loop. Request-body targets use `auto`; named body-parameter injection is not implemented. DELETE, PUT and PATCH operations are skipped and listed unless `--allow-destructive-methods` is given. A target that fails marks the scan incomplete (exit 2). |
 | SQL injection — blind and union differential | 🟢 Implemented | No error-based class; verification is differential (blind + union) |
 | XSS (reflected) | 🟢 Implemented | Context-aware reflection check; not a parser differential |
 | XPath injection | 🟢 Implemented | SQL-style oracle reuse; broad benchmark coverage not established |

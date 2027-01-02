@@ -133,7 +133,7 @@ How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-
 | Command | Purpose |
 |---|---|
 | scan | HTTP scanning with every oracle in [Capabilities](#capabilities) |
-| scan --openapi PATH | Import an OpenAPI 3.0 or Swagger 2.0 JSON spec and scan each operation's targets (ADR-030); add --dry-run to list the targets without scanning. Runtime target failures are skipped; an empty merged result must not be interpreted as proof that every imported target was successfully scanned |
+| scan --openapi PATH | Import an OpenAPI 3.0 or Swagger 2.0 JSON spec and scan each operation's targets (ADR-030); add --dry-run to list the targets without scanning. DELETE, PUT and PATCH operations are listed and not scanned unless --allow-destructive-methods is given. A target that fails is reported and the scan exits 2 as incomplete |
 | creds | Credential discovery in a tree or Git history |
 | fingerprint | CMS and technology identification |
 | graphql | GraphQL detection and field enumeration |
@@ -148,7 +148,8 @@ How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-
 ## Scope, auth and output <a id="scope"></a>
 
 - **Documented in `docs/`.** Scope enforcement, auth headers and the output writers (text, JSON, JSONL, SARIF 2.1.0, HTML, PDF).
-- **Fails closed.** Scope is enforced at the requester, so an out-of-scope redirect is not followed.
+- **Fails closed.** With `--scope-include` or `--scope-exclude`, every HTTP request is checked before it is sent, redirects included, in `scan`, `agent` and the standalone probes. Without them there is no scope to enforce. `attack nuclei` checks its URL once and then runs an external tool.
+- **Exit codes.** 0: everything was tested and nothing was found. 1: findings. 2: aborted, or incomplete with nothing found. 77: authentication was lost. 64: usage error.
 
 ## Licence
 

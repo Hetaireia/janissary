@@ -193,6 +193,7 @@ from janissary.recon import (
     WAFDetector,
     WAFProfile,
 )
+from janissary.scope import Scope
 from janissary.verification import (
     AnalyzerImplicitConfirmer,
     CandidateFinding,
@@ -397,6 +398,49 @@ DEFAULT_USER_AGENT = (
 # -------------------------------------------------------------------
 # STDERR LOGGING
 # -------------------------------------------------------------------
+
+
+class UndeliverablePayload(requests.exceptions.RequestException):
+    """This payload cannot be carried by this channel; nothing was sent."""
+
+
+# A parameter whose unanswered requests pass this share was not tested. One
+# lost request in a healthy scan stays below it.
+MAX_UNANSWERED_SHARE = 0.05
+
+_LOGIN_SEGMENT = re.compile(
+    r"(?:^|[/_.-])(?:log[-_]?in|log[-_]?on|sign[-_]?in|sso|authenticate"
+    r"|oauth2?/authorize|sessions?/new)(?:$|[/_.-])",
+    re.IGNORECASE,
+)
+
+
+def is_login_path(url: str) -> bool:
+    """Whether a URL's path names a login page."""
+    return bool(_LOGIN_SEGMENT.search(urlparse(url).path))
+
+
+def is_login_redirect(response) -> bool:
+    """A redirect to a login page, from somewhere that is not one."""
+    if response is None or response.status_code not in (301, 302, 303, 307, 308):
+        return False
+    location = (response.headers or {}).get("Location") or ""
+    sent_to = getattr(getattr(response, "request", None), "url", None) or ""
+    return is_login_path(location) and not is_login_path(sent_to)
+
+
+def same_origin(a: str, b: str) -> bool:
+    """Same scheme, host and port."""
+    ports = {"http": 80, "https": 443}
+
+    def origin(url: str) -> tuple:
+        parts = urlparse(url)
+        return parts.scheme, parts.hostname, parts.port or ports.get(parts.scheme)
+
+    try:
+        return origin(a) == origin(b)
+    except ValueError:
+        return False
 
 
 def _say(*args, **kwargs) -> None:
@@ -912,6 +956,12 @@ class ScanSummary:
     aborted: bool = False
     abort_reason: str | None = None
     scan_incomplete: bool = False  # True if aborted mid-scan (partial results present)
+    # Per parameter: requests attempted and requests that got no answer. Only
+    # parameters that lost at least one request appear.
+    unanswered: dict = field(default_factory=dict)
+    # Operations of an imported spec that were deliberately not scanned, each
+    # as "METHOD url: reason".
+    skipped_operations: list = field(default_factory=list)
     # ADR-060 E4a consumption: an upload-input target was recognised but not
     # actively probed. Detection-only is the default for multipart upload
     # inputs -- no upload dispatched, no write attempted (E4c owns that, and is
@@ -1117,6 +1167,7 @@ class Scanner:
         jwt_attesting_token: str | None = None,
         jwt_attesting_refused: bool = False,
         jwt_cross_instance_own_token_opt_in: bool = False,
+        scope: Scope | None = None,
     ):
         self.target = repair_url(target)
         self.params = params
@@ -1126,7 +1177,11 @@ class Scanner:
         self.delay = delay
         self.stealth = stealth
         self.proxies = proxies
-        self.session = session or requests.Session()
+        self.scope = scope if scope is not None else Scope()
+        self.session = self.scope.guard(session or requests.Session())
+        # param -> [attempted, unanswered, last one unanswered]
+        self._delivery: dict[str, list] = {}
+        self._consecutive_login_redirects = 0
         self.auth_configured = auth_configured
         self.collaborator = collaborator
         self.ssrf_timeout = ssrf_timeout
@@ -1293,6 +1348,13 @@ class Scanner:
         # and read-only; off is byte-identical.
         self.jwt_cross_instance_oracle = jwt_cross_instance_oracle
         self.jwt_probe_path = jwt_probe_path
+        if (
+            jwt_cross_instance_oracle
+            and jwt_probe_path
+            and not same_origin(self.target, urljoin(self.target, jwt_probe_path))
+        ):
+            # The probe carries the operator's bearer token.
+            raise ValueError("--jwt-probe-path must stay on the target's origin")
         # ADR-096 Amendment 1 (D7): bearer minted on the attesting peer. It is
         # read only by the cross-instance oracle's replay matrix; None on the
         # v1 path, where the session bearer stays the token source.
@@ -1575,7 +1637,7 @@ class Scanner:
             # those channels. Surface it as a transport failure so callers skip
             # this one (payload, channel) attempt instead of aborting the scan.
             # Path/query/body delivery percent-encodes and never reaches here.
-            raise requests.exceptions.RequestException(
+            raise UndeliverablePayload(
                 f"payload not encodable for transport channel: {exc}"
             ) from exc
 
@@ -1893,13 +1955,58 @@ class Scanner:
         start = time.perf_counter()
         try:
             r = self._request(url, param, value)
-        except requests.RequestException:
+        except requests.RequestException as exc:
+            # A payload this channel cannot carry says nothing about the target.
+            if not isinstance(
+                exc, (UndeliverablePayload, requests.exceptions.InvalidHeader)
+            ):
+                self._note_delivery(param, answered=False)
             if self._pacer is not None:
                 self._pacer.record(None, time.perf_counter() - start)
             raise
+        self._note_delivery(param, answered=r is not None)
         if self._pacer is not None:
             self._pacer.record(r.status_code, time.perf_counter() - start)
         return r
+
+    def _note_delivery(self, param: str, *, answered: bool) -> None:
+        tally = self._delivery.setdefault(param, [0, 0, False])
+        tally[0] += 1
+        tally[1] += not answered
+        tally[2] = not answered
+
+    def _account_for_unanswered(self, summary: ScanSummary) -> None:
+        """Mark the scan incomplete when requests went unanswered.
+
+        "No findings" from requests that never got a response is not a
+        negative result. A parameter counts as untested when it lost more than
+        ``MAX_UNANSWERED_SHARE`` of its requests, or when its last request was
+        lost, which is how a target that went away looks.
+        """
+        for param, (sent, lost, last_lost) in self._delivery.items():
+            if not lost:
+                continue
+            summary.unanswered[param] = {"attempted": sent, "unanswered": lost}
+            if last_lost or lost > sent * MAX_UNANSWERED_SHARE:
+                summary.scan_incomplete = True
+                if not summary.abort_reason:
+                    summary.abort_reason = (
+                        f"{lost} of {sent} requests got no answer (param={param})"
+                    )
+
+    def _session_lost_to_login(self, param: str) -> bool:
+        """Replay a harmless value; True when that too is sent to a login page.
+
+        A payload alone being redirected is the application's answer to odd
+        input. The same redirect for a harmless value means the session ended.
+        """
+        try:
+            probe = self._paced_request(
+                self.target, param, self._benign_value_for(param)
+            )
+        except requests.RequestException:
+            return False
+        return is_login_redirect(probe)
 
     # ---------------------------------------------------------------
 
@@ -2619,6 +2726,15 @@ class Scanner:
 
     # ---------------------------------------------------------------
 
+    def _benign_value_for(self, param: str) -> str:
+        """The known-good value of a parameter: the one its URL carries, or 1."""
+        benign = self._path_benign(param) if self.inject_in == "path" else ""
+        if benign:
+            return benign
+        query = urlparse(self.target).query
+        existing = parse_qs(query, keep_blank_values=True).get(param)
+        return existing[0] if existing else "1"
+
     def collect_baseline(self, param: str) -> Baseline:
         """Sample the target N times using a single known-good value.
 
@@ -2633,13 +2749,7 @@ class Scanner:
         disabling the status and length gates before any payload is sent.
         """
         baseline = Baseline()
-        parsed = urlparse(self.target)
-        benign = self._path_benign(param) if self.inject_in == "path" else ""
-        if benign:
-            value = benign
-        else:
-            existing = parse_qs(parsed.query, keep_blank_values=True).get(param)
-            value = existing[0] if existing else "1"
+        value = self._benign_value_for(param)
         for _ in range(self.baseline_count):
             try:
                 r = self._paced_request(self.target, param, value)
@@ -2884,6 +2994,11 @@ class Scanner:
             return summary
 
         ws_target = _ws_url_from_target(self.target)
+        in_scope, why = self.scope.allow(ws_target)
+        if not in_scope:
+            summary.aborted = True
+            summary.abort_reason = f"refusing to connect to {ws_target!r}: {why}"
+            return summary
         try:
             model = asyncio.run(
                 learn(ws_target, payloads=payloads, timeout=self.timeout)
@@ -2984,6 +3099,8 @@ class Scanner:
                 self.target,
                 baseline_host=baseline_host,
                 timeout=self.timeout,
+                session=self.scope.guard(requests.Session()),
+                proxies=self.proxies,
             )
         except Exception as exc:
             summary.scan_incomplete = True
@@ -3164,7 +3281,7 @@ class Scanner:
             VerifiedFinding as _VF,
         )
 
-        b_session = requests.Session()
+        b_session = self.scope.guard(requests.Session())
         apply_to_session(
             b_session,
             _AC(cookie=alt_session_spec.cookie, bearer=alt_session_spec.bearer),
@@ -3183,7 +3300,9 @@ class Scanner:
                 if not is_idor_testable_url(url):
                     continue
                 try:
-                    b_response = b_session.get(url, timeout=self.timeout)
+                    b_response = b_session.get(
+                        url, timeout=self.timeout, allow_redirects=False
+                    )
                 except requests.RequestException:
                     continue
                 if not is_idor_candidate(
@@ -3772,6 +3891,10 @@ class Scanner:
         if not loc:
             return "", False
         linked = urljoin(self.target, loc)
+        if not same_origin(self.target, linked):
+            # The session's credentials belong to the target, not to a host
+            # the target names. Record the link; do not fetch it.
+            return linked, False
         if budget is not None and not budget.reserve(endpoint_key, files=0):
             return linked, False
         try:
@@ -4355,6 +4478,29 @@ class Scanner:
                             snapshot_captured=False,
                         )
                     break
+
+                # A session can also end by being sent back to the login page.
+                # A run of them is checked with a harmless value before the
+                # scan is stopped, so an app that answers odd input that way
+                # is still scanned.
+                if self.auth_configured and is_login_redirect(r):
+                    self._consecutive_login_redirects += 1
+                    streak = self._consecutive_login_redirects
+                    # Checked at 2, 4, 8, ... so a long run costs few requests.
+                    if (
+                        streak >= 2
+                        and streak & (streak - 1) == 0
+                        and self._session_lost_to_login(param)
+                    ):
+                        summary.scan_incomplete = True
+                        summary.auth_state = "expired"
+                        summary.abort_reason = (
+                            "auth expired: a harmless request is redirected to "
+                            f"a login page (param={param}, last payload={name})"
+                        )
+                        break
+                else:
+                    self._consecutive_login_redirects = 0
 
                 snapshot = ResponseSnapshot.from_response(r, normalizer=self.normalizer)
                 if name in {"sql_single_quote", "sql_or_1eq1"}:
@@ -5533,6 +5679,7 @@ class Scanner:
                 self._ssrf_phase(param, summary, quiet=quiet)
         if self.collaborator is not None and self.ssrf_headers and not summary.halted:
             self._ssrf_header_phase(summary, quiet=quiet)
+        self._account_for_unanswered(summary)
         from janissary.engine.grouping import group_findings
 
         summary.groups = group_findings(summary.findings)

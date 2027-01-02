@@ -220,6 +220,30 @@ tested?
 - **gRPC** (FN-17): no support. "No finding" there means "not tested"
   by design.
 
+### When a scan says it is incomplete
+
+Janissary counts the requests that got no answer. A scan that found nothing
+exits 2, not 0, when a parameter lost more than 5% of its requests or its last
+one, when an imported target failed, or when a session that was signed in
+starts being redirected to a login page. Three cases are still not seen:
+
+- a session that ends with a 403 or with a 200 page saying so;
+- a collaborator server that cannot be reached during an out-of-band check;
+- a firewall that answers every payload with its own page. Those requests were
+  answered, so they count as tested.
+
+### A scan can change the target
+
+Path-traversal payloads name real system files, such as
+`../../../etc/passwd`. If a parameter opens the named file for writing, the
+request can empty or overwrite that file when the application has the rights to
+do so. Janissary does not yet look for this before it sends them. Scan a
+system you can restore, and run the application without root rights.
+
+`scan --openapi` leaves out DELETE, PUT and PATCH operations unless
+`--allow-destructive-methods` is given. It does scan POST, which can also
+create or change data.
+
 ### WebSocket recon findings
 
 `WebSocketDiscoveryModule.discover()` emits one candidate per (field,

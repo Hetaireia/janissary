@@ -370,3 +370,23 @@ gap; each is a scope edge:
 
 Off remains available via `--no-cache-poison-oracle`, byte-identical to the
 dormant behaviour.
+
+## Amendment 3 (2027-01-02) -- default back to opt-in
+
+Promotion Amendment 2 is reversed. `--cache-poison-oracle` is off unless asked
+for. The oracle, its evidence and its `Scanner` default are unchanged.
+
+D4 calls the oracle non-destructive because every marker rides a random `jnr_cb`
+query key that no real client requests. That holds only when the cache includes
+the query string in its key. On a cache that ignores the query string, the
+random key and the real page share one entry, so request A can store the marker
+where visitors are served it. F6 did not cover this: its fixture cache keys on
+the query string.
+
+Returning to default-on needs all of:
+
+1. a probe, sent before any marker, that shows the cache separates two query
+   strings, with the oracle abstaining when it cannot show that;
+2. a fixture arm whose cache ignores the query string, on which no marker is
+   ever stored under the real route's entry;
+3. a new amendment recording both.

@@ -65,9 +65,10 @@ def _scan_completeness(summary: ScanSummary) -> dict:
     hold: the scan aborted, partial results were recorded, authentication
     was lost, or fewer parameters received a baseline than were identified.
 
-    Only reasons the scanner actually tracks appear here. WAF-blocked
-    counts, timeout counts and endpoint-discovery counts are not tracked
-    and are therefore absent rather than reported as zero.
+    Requests that got no answer are counted per parameter; enough of them
+    set scan_incomplete. Operations of an imported spec that were skipped on
+    purpose are listed. WAF-blocked counts and endpoint-discovery counts are
+    not tracked and are therefore absent rather than reported as zero.
     """
     reasons = []
     if summary.aborted:
@@ -78,15 +79,22 @@ def _scan_completeness(summary: ScanSummary) -> dict:
         reasons.append("auth_" + summary.auth_state)
     if len(summary.baselines) < len(summary.params):
         reasons.append("params_unbaselined")
-    return {
+    if summary.skipped_operations:
+        reasons.append("operations_skipped")
+    out = {
         "scan_complete": not reasons,
         "params_identified": len(summary.params),
         "params_baselined": len(summary.baselines),
         "reasons": reasons,
     }
+    if summary.unanswered:
+        out["unanswered_requests"] = dict(summary.unanswered)
+    if summary.skipped_operations:
+        out["skipped_operations"] = list(summary.skipped_operations)
+    return out
 
 
-def _summary_to_dict(summary: ScanSummary) -> dict:
+def _summary_to_dict(summary: ScanSummary, *, redact: bool = False) -> dict:
     from janissary.output.emitter import _normalize_stream
 
     base = {
@@ -111,9 +119,9 @@ def _summary_to_dict(summary: ScanSummary) -> dict:
         "pacer": summary.pacer,
         "stack_profile": summary.stack_profile,
         "groups": [g.to_dict() for g in summary.groups],
-        "findings": _normalize_stream(summary.findings, "F", "verified", redact=False),
+        "findings": _normalize_stream(summary.findings, "F", "verified", redact=redact),
         "candidates": _normalize_stream(
-            summary.candidates, "C", "candidate", redact=False
+            summary.candidates, "C", "candidate", redact=redact
         ),
     }
     caps = list(getattr(summary, "upload_capabilities", []))
@@ -215,12 +223,17 @@ def _print_summary(summary: ScanSummary) -> None:
     if not _comp["scan_complete"]:
         print(f"  Scan complete:   NO ({', '.join(_comp['reasons'])})")
 
+    for skipped in summary.skipped_operations:
+        print(f"  Not scanned:     {skipped}")
+
     if summary.aborted:
         print(f"  ABORTED:         {summary.abort_reason}")
     if summary.scan_incomplete:
         print(
             "  INCOMPLETE:      partial results — scan did not complete all parameters/payloads"
         )
+        if summary.abort_reason and not summary.halted:
+            print(f"                   {summary.abort_reason}")
 
     if summary.waf is not None:
         print()
@@ -530,6 +543,7 @@ def _build_scanner(
         verbose=getattr(args, "verbose", False),
         record_case_dir=getattr(args, "record_case_dir", None),
         seed=getattr(args, "seed", None),
+        scope=scope_from_args(args),
     )
 
 
@@ -562,6 +576,9 @@ def _cmd_scan_openapi_dry_run(args: argparse.Namespace) -> int:
         total_targets += len(targets)
         print()
         print(f"  {op.method.upper()} {op.path}  ({op.operation_id or '-'})")
+        refused = _operation_refusal(args, op.method, targets[0]["url"])
+        if refused:
+            print(f"    not scanned: {refused}")
         for tgt in targets:
             line = (
                 f"    -> {tgt['location']:<7} inject={tgt['inject_in']:<10} "
@@ -587,6 +604,38 @@ def _cmd_scan_openapi_dry_run(args: argparse.Namespace) -> int:
     print()
     print(f"[*] Total targets: {total_targets}")
     return 0
+
+
+# Operations of an imported spec that change or remove data by design. They are
+# scanned only when the operator says so.
+DESTRUCTIVE_METHODS = frozenset({"DELETE", "PUT", "PATCH"})
+
+
+def _operation_refusal(args: argparse.Namespace, method: str, url: str) -> str | None:
+    """Why an imported operation must not be scanned, or None."""
+    ok, why = scope_from_args(args).allow(url)
+    if not ok:
+        return f"out of scope: {why}"
+    if method.upper() in DESTRUCTIVE_METHODS and not getattr(
+        args, "allow_destructive_methods", False
+    ):
+        return "changes or removes data; use --allow-destructive-methods to scan it"
+    return None
+
+
+def _refuse_out_of_scope(args: argparse.Namespace) -> bool:
+    """Print and return True when the command's own URL is out of scope."""
+    try:
+        scope_from_args(args).require(args.url)
+    except ScopeError as exc:
+        print(f"[!] {exc}", file=sys.stderr)
+        return True
+    return False
+
+
+def _guarded_session(args: argparse.Namespace) -> requests.Session:
+    """A session that refuses any request outside the command's scope."""
+    return scope_from_args(args).guard(requests.Session())
 
 
 @dataclass
@@ -734,7 +783,7 @@ def _emit_scan_result(
         _print_summary(summary)
 
     if args.export:
-        payload = _summary_to_dict(summary)
+        payload = _summary_to_dict(summary, redact=getattr(args, "redact_auth", False))
         ext = args.export.lower().rsplit(".", 1)[-1]
         if ext == "json":
             with open(args.export, "w", encoding="utf-8") as fh:
@@ -771,6 +820,11 @@ def _emit_scan_result(
         return EXIT_AUTH_INCOMPLETE
     if summary.findings:
         return 1
+    if summary.scan_incomplete:
+        # Nothing was found, but not everything was tested: not a clean result.
+        reason = summary.abort_reason or "not every request was answered"
+        print(f"[!] scan incomplete: {reason}", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -792,6 +846,12 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
         build_upload_scan_targets,
     )
     from janissary.importers.openapi import OpenAPIImportError, parse_spec
+
+    try:
+        scope_from_args(args)
+    except ScopeError as exc:
+        print(f"[!] {exc}", file=sys.stderr)
+        return 64
 
     deps = _resolve_scan_deps(args)
     if deps is None:
@@ -871,9 +931,30 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
         print(f"[runner] note: {note}", file=sys.stderr)
 
     summaries: list[ScanSummary] = []
+    skipped_operations: list[str] = []
+
+    def _failed(target: str, params: list[str], method: str, exc: Exception) -> None:
+        """A target that was not scanned must not read as a clean one."""
+        summaries.append(
+            ScanSummary(
+                target=target,
+                params=params,
+                method=method,
+                scan_incomplete=True,
+                abort_reason=f"target failed: {method.upper()} {target}: {exc}",
+            )
+        )
+
     try:
         for op in result.imported:
-            for tgt in build_scan_targets(op):
+            op_targets = build_scan_targets(op)
+            refused = _operation_refusal(args, op.method, op_targets[0]["url"])
+            if refused:
+                line = f"{op.method.upper()} {op_targets[0]['url']}: {refused}"
+                skipped_operations.append(line)
+                print(f"[runner] not scanned: {line}", file=sys.stderr)
+                continue
+            for tgt in op_targets:
                 if not args.quiet:
                     print(
                         f"[*] {op.method.upper()} {tgt['url']} ({tgt['location']})",
@@ -900,6 +981,7 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
                         f"{tgt['url']} ({tgt['location']}): {exc}",
                         file=sys.stderr,
                     )
+                    _failed(tgt["url"], tgt["params"], op.method, exc)
             # ADR-061 E4b.1: multipart upload-input targets. Detection-only
             # unless --allow-upload-writes; the linkage probe runs inside
             # Scanner.scan(), never emitting a verified finding.
@@ -940,6 +1022,7 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
                         f"{utgt['url']} (upload:{utgt['upload_field']}): {exc}",
                         file=sys.stderr,
                     )
+                    _failed(utgt["url"], utgt["params"], op.method, exc)
     except BaseException:
         sys.stdout = real_stdout
         raise
@@ -947,9 +1030,19 @@ def _run_openapi_scan(args: argparse.Namespace) -> int:
     if summaries:
         merged = merge_scan_summaries(summaries)
     else:
-        merged = ScanSummary(target=args.openapi, params=[], method="GET")
+        merged = ScanSummary(
+            target=args.openapi,
+            params=[],
+            method="GET",
+            scan_incomplete=True,
+            abort_reason="no operation of the spec was scanned",
+        )
+    merged.skipped_operations.extend(skipped_operations)
 
-    return _emit_scan_result(args, merged, real_stdout, fmt)
+    rc = _emit_scan_result(args, merged, real_stdout, fmt)
+    if not summaries and any(": out of scope: " in s for s in skipped_operations):
+        return 64  # as for a --url outside the scope
+    return rc
 
 
 def _validate_record_case_dir(path_str: str) -> str | None:
@@ -1068,6 +1161,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
             return _cmd_scan_openapi_dry_run(args)
         return _run_openapi_scan(args)
 
+    if getattr(args, "dry_run", False):
+        print("[!] --dry-run requires --openapi; nothing was sent", file=sys.stderr)
+        return 64
+
     if not args.url:
         print(
             "[!] scan requires --url (e.g. -u http://localhost:8080)", file=sys.stderr
@@ -1149,10 +1246,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
 
-    try:
-        scope_from_args(args).require(args.url)
-    except ScopeError as exc:
-        print(f"[!] {exc}", file=sys.stderr)
+    if _refuse_out_of_scope(args):
         return 64
 
     fmt = getattr(args, "output_format", OutputFormat.HUMAN)
@@ -1186,19 +1280,23 @@ def cmd_scan(args: argparse.Namespace) -> int:
             )
             return 64
 
-    scanner = _build_scanner(
-        args,
-        target=args.url,
-        params=params,
-        method=args.method,
-        inject_in=args.inject_in,
-        proxies=proxies,
-        session=auth_session,
-        collaborator=collaborator_client,
-        auth_cfg=auth_cfg,
-        json_template=_json_template,
-        attesting_cfg=deps.attesting_cfg,
-    )
+    try:
+        scanner = _build_scanner(
+            args,
+            target=args.url,
+            params=params,
+            method=args.method,
+            inject_in=args.inject_in,
+            proxies=proxies,
+            session=auth_session,
+            collaborator=collaborator_client,
+            auth_cfg=auth_cfg,
+            json_template=_json_template,
+            attesting_cfg=deps.attesting_cfg,
+        )
+    except ValueError as exc:
+        print(f"[!] {exc}", file=sys.stderr)
+        return 64
 
     if not args.quiet:
         _print_banner()
@@ -1331,6 +1429,8 @@ def cmd_creds(args: argparse.Namespace) -> int:
 def cmd_fingerprint(args: argparse.Namespace) -> int:
     from janissary.recon.fingerprint import fingerprint as run_fingerprint
 
+    if _refuse_out_of_scope(args):
+        return 64
     proxies = None
     if getattr(args, "proxy", None):
         proxies = {"http": args.proxy, "https": args.proxy}
@@ -1339,6 +1439,7 @@ def cmd_fingerprint(args: argparse.Namespace) -> int:
         args.url,
         timeout=args.timeout,
         proxies=proxies,
+        session=_guarded_session(args),
         probe_cms_paths=not getattr(args, "no_cms_paths", False),
         probe_favicon=not getattr(args, "no_favicon", False),
     )
@@ -1384,6 +1485,9 @@ def cmd_graphql(args: argparse.Namespace) -> int:
         fuzz_arguments,
     )
 
+    if _refuse_out_of_scope(args):
+        return 64
+    session = _guarded_session(args)
     proxies = None
     if getattr(args, "proxy", None):
         proxies = {"http": args.proxy, "https": args.proxy}
@@ -1400,6 +1504,7 @@ def cmd_graphql(args: argparse.Namespace) -> int:
         args.url,
         timeout=args.timeout,
         proxies=proxies,
+        session=session,
         explicit_path=args.endpoint_path,
     )
 
@@ -1419,7 +1524,9 @@ def cmd_graphql(args: argparse.Namespace) -> int:
         print(f"    batched_queries={profile.batched_queries}")
         print(f"    suggestions_supported={profile.suggestions_supported}")
 
-    client = GraphQLClient(profile.endpoint, timeout=args.timeout, proxies=proxies)
+    client = GraphQLClient(
+        profile.endpoint, timeout=args.timeout, proxies=proxies, session=session
+    )
     extras: dict = {}
 
     if getattr(args, "enumerate_fields", False):
@@ -1471,6 +1578,8 @@ def cmd_graphql(args: argparse.Namespace) -> int:
 def cmd_websocket(args: argparse.Namespace) -> int:
     from janissary.integrations.websocket import scan_sync
 
+    if _refuse_out_of_scope(args):
+        return 64
     if not args.quiet:
         print("JANISSARY — WebSocket recon")
         print("=" * 60)
@@ -1519,6 +1628,8 @@ def cmd_websocket(args: argparse.Namespace) -> int:
 def cmd_admin(args: argparse.Namespace) -> int:
     from janissary.recon.admin import probe_admin
 
+    if _refuse_out_of_scope(args):
+        return 64
     proxies = None
     if getattr(args, "proxy", None):
         proxies = {"http": args.proxy, "https": args.proxy}
@@ -1533,6 +1644,7 @@ def cmd_admin(args: argparse.Namespace) -> int:
         args.url,
         timeout=args.timeout,
         proxies=proxies,
+        session=_guarded_session(args),
     )
 
     if not profile.reachable:
@@ -1580,10 +1692,7 @@ def cmd_attack_sqli_union(args: argparse.Namespace) -> int:
         )
         return 64
 
-    try:
-        scope_from_args(args).require(args.url)
-    except ScopeError as exc:
-        print(f"[!] {exc}", file=sys.stderr)
+    if _refuse_out_of_scope(args):
         return 64
 
     proxies = None
@@ -1611,6 +1720,7 @@ def cmd_attack_sqli_union(args: argparse.Namespace) -> int:
             timeout=args.timeout,
             max_rows=args.max_rows,
             proxies=proxies,
+            session=_guarded_session(args),
         )
     except AttackConfirmationRequired as exc:
         print(f"[!] {exc}", file=sys.stderr)
@@ -1697,10 +1807,7 @@ def cmd_attack_nuclei(args: argparse.Namespace) -> int:
     if args.tags:
         tags = [t.strip() for t in args.tags.split(",") if t.strip()]
 
-    try:
-        scope_from_args(args).require(args.url)
-    except ScopeError as exc:
-        print(f"[!] {exc}", file=sys.stderr)
+    if _refuse_out_of_scope(args):
         return 64
 
     if not args.quiet:
@@ -1798,10 +1905,7 @@ def cmd_agent(args: argparse.Namespace) -> int:
         )
         return 64
 
-    try:
-        scope_from_args(args).require(args.url)
-    except ScopeError as exc:
-        print(f"[!] {exc}", file=sys.stderr)
+    if _refuse_out_of_scope(args):
         return 64
 
     fmt = getattr(args, "output_format", OutputFormat.HUMAN)
@@ -1822,6 +1926,10 @@ def cmd_agent(args: argparse.Namespace) -> int:
     if not auth_cfg.is_empty:
         auth_session = requests.Session()
         apply_to_session(auth_session, auth_cfg)
+    scope = scope_from_args(args)
+    if not scope.is_empty:
+        # One guarded session for every module, signed in or not.
+        auth_session = scope.guard(auth_session or requests.Session())
 
     # Fingerprinter wrapper that merges CMS and WAF into one object
     # the agent can read.
@@ -2232,11 +2340,14 @@ class _ArgumentParser(argparse.ArgumentParser):
 def cmd_host_bypass(args: argparse.Namespace) -> int:
     from janissary.integrations.host_bypass import test_host_bypass
 
+    if _refuse_out_of_scope(args):
+        return 64
     try:
         findings = test_host_bypass(
             args.url,
             baseline_host=args.baseline_host,
             timeout=args.timeout,
+            session=_guarded_session(args),
         )
     except Exception as exc:
         print(f"[!] host-bypass failed: {exc}", file=sys.stderr)
@@ -2347,6 +2458,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=5.0,
         help="request timeout in seconds (default 5)",
     )
+    add_scope_flags(hb)
     hb.set_defaults(func=cmd_host_bypass)
 
     # -- explain --------------------------------------------------
@@ -2520,18 +2632,18 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--cache-poison-oracle",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=False,
         help=(
-            "ADR-095 M121 (default-on by ADR-095 Promotion Amendment 2; was "
-            "opt-in): run the cache-poisoning cache-key-inference differential "
+            "ADR-095 M121 (opt-in since ADR-095 Amendment 3): run the cache-poisoning cache-key-inference differential "
             "against the target route (+3 requests when the origin does not "
             "reflect the probe; +4 when it reaches the read-back). Fetches the "
             "route plain (twice, for baseline stability), then sends a control "
             "pair on one random cache-busting key: an unkeyed X-Forwarded-Host "
             "marker that is reflected and then served back from cache to a "
-            "differing request proves a poisonable entry. Non-destructive by "
-            "construction -- every probe rides an oracle-unique key no real "
-            "client requests. Disable with --no-cache-poison-oracle."
+            "differing request proves a poisonable entry. If the cache "
+            "ignores the query string, that key is the real page's key and "
+            "visitors can be served the marker, so use it only where that is "
+            "acceptable."
         ),
     )
     scan.add_argument(
@@ -2617,7 +2729,20 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--dry-run",
         action="store_true",
-        help="with --openapi, print the operations and dispatch targets without scanning.",
+        help=(
+            "with --openapi, print the operations and dispatch targets without "
+            "scanning. Refused without --openapi."
+        ),
+    )
+    scan.add_argument(
+        "--allow-destructive-methods",
+        action="store_true",
+        default=False,
+        help=(
+            "with --openapi, also scan DELETE, PUT and PATCH operations. They "
+            "can change or remove data on the target, so by default they are "
+            "listed and not scanned."
+        ),
     )
     scan.add_argument(
         "--allow-upload-writes",
@@ -2916,6 +3041,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--export", default=None, help="write the fingerprint to a .json file"
     )
     fp.add_argument("--quiet", action="store_true")
+    add_scope_flags(fp)
     fp.set_defaults(func=cmd_fingerprint)
 
     # -- graphql --------------------------------------------------
@@ -2951,6 +3077,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     gql.add_argument("--export", default=None, help="write the profile to a .json file")
     gql.add_argument("--quiet", action="store_true")
+    add_scope_flags(gql)
     gql.set_defaults(func=cmd_graphql)
 
     # -- ws -------------------------------------------------------
@@ -2972,6 +3099,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ws.add_argument("--export", default=None, help="write the profile to a .json file")
     ws.add_argument("--quiet", action="store_true")
+    add_scope_flags(ws)
     ws.set_defaults(func=cmd_websocket)
 
     # -- admin ----------------------------------------------------
@@ -2983,6 +3111,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     adm.add_argument("--export", default=None, help="write the profile to a .json file")
     adm.add_argument("--quiet", action="store_true")
+    add_scope_flags(adm)
     adm.set_defaults(func=cmd_admin)
 
     # -- agent ----------------------------------------------------
