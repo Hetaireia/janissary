@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A scan is incomplete when a parameter never got a baseline response or the collaborator server could not be reached.
 
 ### Fixed
+- Benchmark runner (Track A): an exit 2 with nothing found is `incomplete`, and only a real abort is `aborted`. An incomplete scan no longer fails the run, and a crash (exit 70) has its own reason. Scores do not change.
 - False verified findings on pages with no flaw: a one-word rejection or a clock time read as file content, block pages and rate limits read as blind SQL injection, `FLORA-12345` and `Order #1064` read as database errors, a page that prints only the file name read as path normalisation, a rejection page read as a private file, and a slow uneven host read as a timing finding.
 - The file-content check no longer depends on `--private-file-read-oracle`.
 - An out-of-band hit that arrives late is credited to the parameter that sent it.

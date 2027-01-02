@@ -280,21 +280,48 @@ def _write_run_level_recording_status(
 
 
 _ABORT_PREFIX = "[!] aborted:"
+_INCOMPLETE_PREFIX = "[!] scan incomplete:"
 
 
-def _abort_reason(stderr: str) -> str | None:
-    """Return the scanner's abort reason from its stderr, or None.
+def _stderr_reason(stderr: str, prefix: str) -> str | None:
+    """Return what the scanner printed after ``prefix``, or None.
 
-    The scanner prints "[!] aborted: <reason>" even under --quiet (exit code
-    2). Keeping it lets a case that aborted before any probe be told from one
-    that ran and observed nothing.
+    The scanner prints these lines even under --quiet. Keeping the reason lets
+    a case that stopped before any probe be told from one that ran and observed
+    nothing.
     """
     reason = None
     for line in (stderr or "").splitlines():
         line = line.strip()
-        if line.startswith(_ABORT_PREFIX):
-            reason = line[len(_ABORT_PREFIX) :].strip()[:300]
+        if line.startswith(prefix):
+            reason = line[len(prefix) :].strip()[:300]
     return reason or None
+
+
+def _abort_reason(stderr: str) -> str | None:
+    return _stderr_reason(stderr, _ABORT_PREFIX)
+
+
+def _exit_outcome(rc: int | None, stderr: str) -> str:
+    """Say what one scan's exit code means.
+
+    Exit 2 covers two cases, which only stderr tells apart: a scan that was
+    aborted, and one that found nothing but could not test everything.
+    """
+    if rc in (0, 1):
+        return "complete"
+    if rc == 2:
+        lines = [line.strip() for line in (stderr or "").splitlines()]
+        if any(line.startswith(_ABORT_PREFIX) for line in lines):
+            return "aborted"
+        if any(line.startswith(_INCOMPLETE_PREFIX) for line in lines):
+            return "incomplete"
+        return "unexplained"
+    if rc is not None and (
+        rc < 0 or rc in (RC_INTERNAL_ERROR, RC_ACCESS_VIOLATION, RC_ILLEGAL_INSTRUCTION)
+    ):
+        return "crashed"
+    return "failed"
 
 
 def _read_attempts(attempts_path: Path) -> dict:
@@ -326,6 +353,7 @@ def _read_attempts(attempts_path: Path) -> dict:
             d["finished_rc"] = evt.get("rc")
             d["finished_timed_out"] = evt.get("timed_out")
             d["abort_reason"] = evt.get("abort_reason")
+            d["incomplete_reason"] = evt.get("incomplete_reason")
         elif etype == "attempt_errored":
             d["errored_at"] = evt.get("errored_at")
     return result
@@ -354,6 +382,8 @@ def _validate_status_fields(s: dict) -> str | None:
 # instruction (dependency-side) in the missing breakdown.
 RC_ACCESS_VIOLATION = 0xC0000005
 RC_ILLEGAL_INSTRUCTION = 0xC000001D
+# The scanner's own code for an unexpected error.
+RC_INTERNAL_ERROR = 70
 
 
 def _target_version(env: dict) -> str:
@@ -374,6 +404,8 @@ def _target_version(env: dict) -> str:
 
 def _crash_reason(rc: int) -> str:
     """Map a signal-style exit code to a stable missing_breakdown reason."""
+    if rc == RC_INTERNAL_ERROR:
+        return "scanner_internal_error"
     if rc == RC_ACCESS_VIOLATION:
         return "process_crashed_access_violation"
     if rc == RC_ILLEGAL_INSTRUCTION:
@@ -398,7 +430,7 @@ def _classify_case(
     # Step 1b: the subprocess exited on a signal-style code (Windows NTSTATUS).
     # A killed scan can still have flushed findings, but its record set is
     # truncated, so the status file cannot decide the disposition. rc=2 is
-    # excluded on purpose: that is the safe-abort path, decided below by status.
+    # excluded on purpose: an aborted or incomplete scan is decided by status.
     rc = attempt.get("finished_rc")
     if rc is not None and rc not in (0, 1, 2):
         return ("missing", _crash_reason(rc))
@@ -471,6 +503,7 @@ def _enrich_and_write(
             "process_crashed_access_violation",
             "process_crashed_illegal_instruction",
             "process_crashed_unknown_status",
+            "scanner_internal_error",
         ),
         0,
     )
@@ -508,8 +541,9 @@ def _enrich_and_write(
             elif disposition == "zero_observations":
                 attempt = attempts.get(cid) or {}
                 zero_record = {**base_record, "rc": attempt.get("finished_rc")}
-                if attempt.get("abort_reason"):
-                    zero_record["abort_reason"] = attempt["abort_reason"]
+                for key in ("abort_reason", "incomplete_reason"):
+                    if attempt.get(key):
+                        zero_record[key] = attempt[key]
                 with out["zero"].open("a", encoding="utf-8") as fh:
                     fh.write(json.dumps(zero_record) + "\n")
             elif disposition == "recording_failed":
@@ -713,9 +747,7 @@ def run_janissary(run_dir: Path, cases: list[dict], base: str, env: dict) -> int
     attempts_path.write_text("", encoding="utf-8")
 
     failures = 0
-    aborted_safe = (
-        0  # rc=2 on vulnerable=false cases: expected target abort, not a failure
-    )
+    outcomes: dict[str, int] = {}
     for c in cases:
         disp = _dispatch(c)
         if disp is None:
@@ -788,6 +820,7 @@ def run_janissary(run_dir: Path, cases: list[dict], base: str, env: dict) -> int
                     + "\n"
                 )
             failures += 1
+            outcomes["errored"] = outcomes.get("errored", 0) + 1
             continue
 
         finished = {
@@ -797,9 +830,14 @@ def run_janissary(run_dir: Path, cases: list[dict], base: str, env: dict) -> int
             "rc": rc,
             "timed_out": timed_out,
         }
+        outcome = "timed_out" if timed_out else _exit_outcome(rc, err_s)
+        finished["outcome"] = outcome
+        outcomes[outcome] = outcomes.get(outcome, 0) + 1
         abort_reason = _abort_reason(err_s)
         if abort_reason is not None:
             finished["abort_reason"] = abort_reason
+        if outcome == "incomplete":
+            finished["incomplete_reason"] = _stderr_reason(err_s, _INCOMPLETE_PREFIX)
         with attempts_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(finished) + "\n")
 
@@ -822,9 +860,11 @@ def run_janissary(run_dir: Path, cases: list[dict], base: str, env: dict) -> int
             for line in out_s.splitlines():
                 if line.strip():
                     fh.write(line + "\n")
-        if rc == 2 and str(c.get("vulnerable", "")).lower() != "true":
-            aborted_safe += 1
-        elif rc not in (0, 1):
+        safe = str(c.get("vulnerable", "")).lower() != "true"
+        if outcome in ("complete", "incomplete"):
+            continue
+        # A target that stops a scan of a safe case is expected.
+        if not (safe and outcome in ("aborted", "unexplained")):
             failures += 1
 
     try:
@@ -832,9 +872,12 @@ def run_janissary(run_dir: Path, cases: list[dict], base: str, env: dict) -> int
     except Exception as exc:
         print(f"[runner] enrichment failed: {exc}", file=sys.stderr)
 
-    if aborted_safe:
+    unusual = {k: n for k, n in sorted(outcomes.items()) if k != "complete"}
+    if unusual:
+        counts = ", ".join(f"{n} {k}" for k, n in unusual.items())
         print(
-            f"[runner] {aborted_safe} safe-case aborts (rc=2; expected, not failures)",
+            f"[runner] not every scan completed: {counts}; "
+            f"{failures} counted as failures (see case_attempts.jsonl)",
             file=sys.stderr,
         )
     return 1 if failures else 0
