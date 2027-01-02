@@ -69,11 +69,13 @@ class ScopeError(ValueError):
     """Target violates the configured scope."""
 
 
-class OutOfScopeError(ScopeError, requests.RequestException):
+class OutOfScopeError(requests.RequestException, ScopeError):
     """A guarded session refused to send a request.
 
     Also a ``RequestException``, so code that tolerates a failed request
     treats a refused one the same way: as a request that got no answer.
+    It comes first in the bases because it accepts ``request=``; before Python
+    3.14 ValueError's constructor refuses keyword arguments.
     """
 
 
