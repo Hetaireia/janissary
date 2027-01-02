@@ -211,7 +211,6 @@ from janissary.verification.confirmers import (
     HeuristicConfirmer,
     IdorConfirmer,
     UploadLinkageConfirmer,
-    WeakShapeConfirmer,
 )
 from janissary.verification.grading import grade_for
 
@@ -795,7 +794,6 @@ _ENGINE = VerificationEngine(
         GraphQLReconConfirmer(),
         HeuristicConfirmer(),
         IdorConfirmer(),
-        WeakShapeConfirmer(),
         UploadLinkageConfirmer(),
         DnsOnlyOobConfirmer(),
         OracleConfirmer(),
