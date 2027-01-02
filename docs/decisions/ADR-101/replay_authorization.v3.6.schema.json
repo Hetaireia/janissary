@@ -1,0 +1,628 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "replay_authorization.v3.6.schema.json",
+  "title": "Per-scan replay authorization record (ADR-101 v3.6)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "target",
+    "replay"
+  ],
+  "properties": {
+    "target": {
+      "type": "string",
+      "pattern": "^https?://(?:[A-Za-z0-9.-]+|\\[[0-9A-Fa-f:.]+\\])(?::[0-9]{1,5})?$(?!\\n)",
+      "description": "Origin only: scheme, host and optional port."
+    },
+    "replay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default"
+      ],
+      "properties": {
+        "default": {
+          "const": "deny"
+        },
+        "route_class": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/routeClass"
+          }
+        },
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/op"
+          }
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) (?!\\S*/\\.{1,2}(?:/|$))/(?:(?:[A-Za-z0-9._~!$&'()+,=:@-]+|\\{[A-Za-z_][A-Za-z0-9_-]*\\})(?:/(?:[A-Za-z0-9._~!$&'()+,=:@-]+|\\{[A-Za-z_][A-Za-z0-9_-]*\\}))*/?)?$(?!\\n)"
+          }
+        },
+        "inventory": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/inventoryEntry"
+          },
+          "description": "Operations known on this origin. Operations from an imported specification are added. With neither, the scan does not start unless --allow-empty-inventory is given."
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "ops"
+          ],
+          "properties": {
+            "ops": {
+              "contains": {
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "same_request",
+                      "state_probe"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "required": [
+            "route_class"
+          ],
+          "properties": {
+            "route_class": {
+              "contains": {
+                "properties": {
+                  "class": {
+                    "const": "read_only"
+                  }
+                },
+                "required": [
+                  "class",
+                  "param"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$defs": {
+    "routeClass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match",
+        "class"
+      ],
+      "properties": {
+        "match": {
+          "type": "string",
+          "pattern": "^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) (?!\\S*/\\.{1,2}(?:/|$))/(?:(?:[A-Za-z0-9._~!$&'()+,=:@-]+|\\{[A-Za-z_][A-Za-z0-9_-]*\\})(?:/(?:[A-Za-z0-9._~!$&'()+,=:@-]+|\\{[A-Za-z_][A-Za-z0-9_-]*\\}))*/?)?$(?!\\n)"
+        },
+        "class": {
+          "enum": [
+            "read_only",
+            "mutating",
+            "unknown"
+          ]
+        },
+        "query": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The exact other query parameters of the request, without the injected one. Only for permissions."
+        },
+        "param": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "in",
+            "name"
+          ],
+          "properties": {
+            "in": {
+              "enum": [
+                "path",
+                "query",
+                "body",
+                "json",
+                "header",
+                "cookie",
+                "param_name"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "description": "The injection point: where the value goes, and the placeholder, parameter, header, cookie or JSON field name. A JSON field is named by its path, such as $.data.action.",
+          "if": {
+            "properties": {
+              "in": {
+                "const": "json"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "name": {
+                "pattern": "^\\$[.\\[]"
+              }
+            }
+          }
+        },
+        "baseline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$(?!\\n)",
+              "description": "The exact benign value, or for param_name the benign name, that the scan sends. Controls send exactly this."
+            },
+            "shape": {
+              "type": "string",
+              "pattern": "^(?:int|alpha):[1-9][0-9]*$(?!\\n)",
+              "description": "Optional; must describe a value of only digits or only letters."
+            }
+          },
+          "description": "The scanner records status, error class and body hash itself and reports them."
+        },
+        "also_carried_in": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "in",
+              "name"
+            ],
+            "properties": {
+              "in": {
+                "enum": [
+                  "query",
+                  "header",
+                  "cookie",
+                  "body"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          },
+          "description": "Every other place the injected value travels (no value), and every header, cookie or body field that any listed operation on the route names (with its exact value)."
+        },
+        "path_mode": {
+          "enum": [
+            "full",
+            "truncated"
+          ],
+          "description": "truncated where --consume-trailing-path-placeholders removed part of the path. Default full."
+        },
+        "volatile": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "after",
+              "before"
+            ],
+            "properties": {
+              "after": {
+                "type": "string",
+                "minLength": 1
+              },
+              "before": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "description": "Parts of an observation reply that always change, given by the text around them. Masked before hashing and printed in the report."
+        }
+      },
+      "if": {
+        "properties": {
+          "class": {
+            "const": "read_only"
+          }
+        },
+        "required": [
+          "class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "match": {
+            "pattern": "^(?:GET|HEAD) (?!\\S*/\\.{1,2}(?:/|$))/(?:(?:[A-Za-z0-9._~!$&'()+,=:@-]+|\\{[A-Za-z_][A-Za-z0-9_-]*\\})(?:/(?:[A-Za-z0-9._~!$&'()+,=:@-]+|\\{[A-Za-z_][A-Za-z0-9_-]*\\}))*/?)?$(?!\\n)"
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "query"
+              ]
+            },
+            {
+              "required": [
+                "param"
+              ]
+            },
+            {
+              "required": [
+                "volatile"
+              ]
+            }
+          ]
+        }
+      },
+      "dependentRequired": {
+        "param": [
+          "baseline"
+        ],
+        "baseline": [
+          "param"
+        ],
+        "query": [
+          "param",
+          "baseline"
+        ],
+        "also_carried_in": [
+          "param",
+          "baseline"
+        ],
+        "path_mode": [
+          "param",
+          "baseline"
+        ]
+      }
+    },
+    "op": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match",
+        "mode",
+        "grant"
+      ],
+      "properties": {
+        "match": {
+          "type": "string",
+          "pattern": "^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) (?!\\S*/\\.{1,2}(?:/|$))/(?:(?:[A-Za-z0-9._~!$&'()+,=:@-]+|\\{[A-Za-z_][A-Za-z0-9_-]*\\})(?:/(?:[A-Za-z0-9._~!$&'()+,=:@-]+|\\{[A-Za-z_][A-Za-z0-9_-]*\\}))*/?)?$(?!\\n)"
+        },
+        "mode": {
+          "enum": [
+            "same_request",
+            "state_probe",
+            "observe"
+          ]
+        },
+        "grant": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier chosen by the operator, copied to the report. Not verified; conveys no permission by itself."
+        },
+        "observe": {
+          "type": "string",
+          "pattern": "^(?:GET) (?!\\S*/\\.{1,2}(?:/|$))/(?:(?:[A-Za-z0-9._~!$&'()+,=:@-]+)(?:/(?:[A-Za-z0-9._~!$&'()+,=:@-]+))*/?)?$(?!\\n)"
+        },
+        "query": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The exact other query parameters of the request, without the injected one. Only for permissions."
+        },
+        "param": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "in",
+            "name"
+          ],
+          "properties": {
+            "in": {
+              "enum": [
+                "path",
+                "query",
+                "body",
+                "json",
+                "header",
+                "cookie",
+                "param_name"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "description": "The injection point: where the value goes, and the placeholder, parameter, header, cookie or JSON field name. A JSON field is named by its path, such as $.data.action.",
+          "if": {
+            "properties": {
+              "in": {
+                "const": "json"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "name": {
+                "pattern": "^\\$[.\\[]"
+              }
+            }
+          }
+        },
+        "baseline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": "string",
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$(?!\\n)",
+              "description": "The exact benign value, or for param_name the benign name, that the scan sends. Controls send exactly this."
+            },
+            "shape": {
+              "type": "string",
+              "pattern": "^(?:int|alpha):[1-9][0-9]*$(?!\\n)",
+              "description": "Optional; must describe a value of only digits or only letters."
+            }
+          },
+          "description": "The scanner records status, error class and body hash itself and reports them."
+        },
+        "also_carried_in": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "in",
+              "name"
+            ],
+            "properties": {
+              "in": {
+                "enum": [
+                  "query",
+                  "header",
+                  "cookie",
+                  "body"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          },
+          "description": "Every other place the injected value travels (no value), and every header, cookie or body field that any listed operation on the route names (with its exact value)."
+        },
+        "path_mode": {
+          "enum": [
+            "full",
+            "truncated"
+          ],
+          "description": "truncated where --consume-trailing-path-placeholders removed part of the path. Default full."
+        },
+        "volatile": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "after",
+              "before"
+            ],
+            "properties": {
+              "after": {
+                "type": "string",
+                "minLength": 1
+              },
+              "before": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "description": "Parts of an observation reply that always change, given by the text around them. Masked before hashing and printed in the report."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "observe"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "match": {
+                "pattern": "^(?:GET) (?!\\S*/\\.{1,2}(?:/|$))/(?:(?:[A-Za-z0-9._~!$&'()+,=:@-]+)(?:/(?:[A-Za-z0-9._~!$&'()+,=:@-]+))*/?)?$(?!\\n)"
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "param"
+                  ]
+                },
+                {
+                  "required": [
+                    "baseline"
+                  ]
+                },
+                {
+                  "required": [
+                    "also_carried_in"
+                  ]
+                },
+                {
+                  "required": [
+                    "observe"
+                  ]
+                },
+                {
+                  "required": [
+                    "query"
+                  ]
+                },
+                {
+                  "required": [
+                    "path_mode"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "param",
+              "baseline"
+            ],
+            "not": {
+              "required": [
+                "volatile"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "state_probe"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "required": [
+              "observe"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "observe"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "inventoryEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match"
+      ],
+      "properties": {
+        "match": {
+          "type": "string",
+          "pattern": "^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) (?!\\S*/\\.{1,2}(?:/|$))/(?:(?:[A-Za-z0-9._~!$&'()+,=:@-]+|\\{[A-Za-z_][A-Za-z0-9_-]*\\})(?:/(?:[A-Za-z0-9._~!$&'()+,=:@-]+|\\{[A-Za-z_][A-Za-z0-9_-]*\\}))*/?)?$(?!\\n)"
+        },
+        "query": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Query values that select this operation."
+        },
+        "header": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Header values that select this operation."
+        },
+        "body": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "description": "Form field values, or JSON values by path such as $.data.action, that select this operation. JSON values agree in type and value."
+        },
+        "cookie": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Cookie values that select this operation."
+        }
+      }
+    }
+  },
+  "description": "One scan only: no default path is read and nothing is kept after the scan. The recheck switch is a separate option. When the recheck is on, an invalid or empty record stops the scan before its first request. The schema cannot express every rule: ADR-101 D5 also rejects repeated keys, another origin, one grant identifier for two different grants, a shape that does not describe the value, conflicting classes, and a route both permitted and restricted. A denial always beats a grant."
+}
