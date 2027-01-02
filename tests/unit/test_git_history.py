@@ -17,6 +17,7 @@ retries once on that code. Without this, tests flake.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import time
@@ -51,8 +52,15 @@ def _git_run(
     cwd: Path,
     check: bool = True,
     timeout: int = 30,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess:
-    """subprocess.run wrapper with one retry on Windows AV crash."""
+    """subprocess.run wrapper with one retry on Windows AV crash.
+
+    When ``env`` is given it is merged over the current environment, so a
+    caller can pin values (e.g. the commit identity) that must not be
+    swayed by whatever the ambient shell exports.
+    """
+    run_env = {**os.environ, **env} if env is not None else None
     last: subprocess.CompletedProcess | None = None
     for attempt in (1, 2, 3, 4):
         last = subprocess.run(
@@ -65,6 +73,7 @@ def _git_run(
             timeout=timeout,
             shell=False,
             stdin=subprocess.DEVNULL,
+            env=run_env,
         )
         if last.returncode == 0:
             return last
@@ -95,6 +104,18 @@ def _init_repo(path: Path) -> Path:
     return path
 
 
+# Identity is pinned through the environment as well as `git -c user.*`.
+# Git's GIT_AUTHOR_*/GIT_COMMITTER_* variables take precedence over config,
+# so an ambient value in the shell that launches the suite would otherwise
+# override the `-c` identity and change the recorded author.
+_COMMIT_IDENTITY = {
+    "GIT_AUTHOR_NAME": "janissary-test",
+    "GIT_AUTHOR_EMAIL": "janissary@example.test",
+    "GIT_COMMITTER_NAME": "janissary-test",
+    "GIT_COMMITTER_EMAIL": "janissary@example.test",
+}
+
+
 def _commit(path: Path, message: str) -> None:
     _git_run(["git", "add", "-A"], cwd=path)
     _git_run(
@@ -111,6 +132,7 @@ def _commit(path: Path, message: str) -> None:
             "--allow-empty",
         ],
         cwd=path,
+        env=_COMMIT_IDENTITY,
     )
 
 
@@ -295,3 +317,21 @@ def test_scan_history_allow_root_guard(tmp_path: Path):
         quiet=True,
     )
     assert any(f["token_type"] == "github-pat" for f in findings)
+
+
+def test_commit_identity_survives_ambient_git_env(tmp_path, monkeypatch):
+    """A GIT_AUTHOR_NAME/COMMITTER in the caller's environment must not
+    override the fixture's own commit identity. Git's env vars beat the
+    `git -c user.*` config the helper passes, so without an explicit
+    per-commit env the recorded author follows whatever shell launched
+    the suite (regression: a leaked push identity once failed this file)."""
+    for var in ("NAME", "EMAIL"):
+        monkeypatch.setenv(f"GIT_AUTHOR_{var}", "ambient-intruder")
+        monkeypatch.setenv(f"GIT_COMMITTER_{var}", "ambient-intruder")
+    repo = _init_repo(tmp_path / "repos" / "amb")
+    (repo / "cfg.env").write_text(f"GITHUB_TOKEN={FAKE_TOKEN}\n", encoding="utf-8")
+    _commit(repo, "leak")
+    findings = scan_git_history(str(repo), enable_entropy=False, quiet=True)
+    tokens = [f for f in findings if f["token_type"] == "github-pat"]
+    assert len(tokens) == 1
+    assert tokens[0]["commit_author"] == "janissary-test"
