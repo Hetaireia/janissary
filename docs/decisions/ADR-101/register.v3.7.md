@@ -64,6 +64,21 @@ The harness and both models are scratch files with the same author as the text. 
 not in this repository, so commit `808a86e` cannot be used to check the v3.6 model. The
 ADR text, schema and cases in that commit are byte for byte the frozen v3.6 files.
 
+**Text hashes.** The ADR file changed once after it was frozen.
+
+| Commit | ADR text | sha256 |
+|---|---|---|
+| `8b9979e` | frozen v3.7 | `26ac0cdafb736cd5e0b3065860dfe88f595483d554f440100d4cd31f44e0bae6` |
+| `80560fb` | current, glossary only | `12d29ca94b17be659157f712f976591047982c66f892e8be07c5c3fe110add5f` |
+
+The hashes are of the file as git stores it, with LF line endings. `80560fb` also reworded
+rows of this register. It changed two glossary lines in the ADR:
+
+- **Clean control: a glossary defect, corrected.** The entry left out the page kind, which
+  the definition in D1 already required. D1 is unchanged, and no case or weakened version
+  was touched. The glossary caught up with the rule; the rule did not change.
+- **File name.** A new line explains why it keeps the word "independent".
+
 **Early stops.** Every attempt in the annex that sends fewer than three requests is one of
 the four kinds in row 30. Eight cases assert two requests sent. In H-X3-01 to 03, H-Y7-02,
 H-Z10-01 and H-Z10-02 they are the first control and its header retry, so one is charged.
