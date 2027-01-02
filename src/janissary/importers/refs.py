@@ -91,7 +91,7 @@ class RefResolver:
             raise RefError(
                 "external ref unreadable: " + str(path) + " (" + str(exc) + ")"
             ) from exc
-        except json.JSONDecodeError as exc:
+        except ValueError as exc:  # not JSON, or not UTF-8 text
             raise RefError(
                 "external ref not valid JSON: " + str(path) + " (" + str(exc) + ")"
             ) from exc

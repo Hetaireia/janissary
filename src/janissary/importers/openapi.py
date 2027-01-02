@@ -135,6 +135,8 @@ class OpenAPIParser:
             text = self.source.read_text(encoding="utf8")
         except OSError as exc:
             raise OpenAPIImportError("could not read spec file: " + str(exc)) from exc
+        except UnicodeDecodeError as exc:
+            raise OpenAPIImportError("spec is not UTF-8 text: " + str(exc)) from exc
         try:
             return json.loads(text)
         except json.JSONDecodeError as exc:
@@ -198,12 +200,19 @@ class OpenAPIParser:
         if not isinstance(variables, dict):
             variables = {}
         out = url
+        seen: set[str] = set()
         while "{" in out:
             start = out.find("{")
             end = out.find("}", start)
             if end == -1:
                 break
             name = out[start + 1 : end]
+            if name in seen:
+                self.result.notes.append(
+                    "server variable " + name + " repeats; base_url unresolved"
+                )
+                return ""
+            seen.add(name)
             var_spec = variables.get(name)
             if not isinstance(var_spec, dict):
                 self.result.notes.append(
@@ -280,6 +289,7 @@ class OpenAPIParser:
             )
             self.result.notes.append("skipped non object path item: " + path)
             return
+        shared = item.get("parameters")
         for method_key, op in item.items():
             method = str(method_key).lower()
             if method not in HTTP_METHODS:
@@ -293,6 +303,7 @@ class OpenAPIParser:
                     )
                 )
                 continue
+            op = self._with_path_parameters(op, shared, item_path)
             self.result.imported.append(
                 Operation(
                     path=path,
@@ -307,6 +318,28 @@ class OpenAPIParser:
                     multipart_fields=self._request_body_multipart_fields(op, item_path),
                 )
             )
+
+    def _with_path_parameters(self, op: dict, shared: Any, current_path: Path) -> dict:
+        """The operation with its path's parameters, which it may override."""
+        own = op.get("parameters")
+        own = own if isinstance(own, list) else []
+        if not isinstance(shared, list) or not shared:
+            return op
+        resolver = self._resolver
+        if resolver is None:
+            raise RuntimeError("resolver not initialized; call parse() first")
+
+        def key(parameter: Any) -> tuple | None:
+            try:
+                parameter, _ = resolver.resolve(parameter, current_path)
+            except RefError:
+                return None
+            if not isinstance(parameter, dict):
+                return None
+            return parameter.get("name"), parameter.get("in")
+
+        taken = {key(p) for p in own} - {None}
+        return {**op, "parameters": [*own, *(p for p in shared if key(p) not in taken)]}
 
     def _parameter_names(self, op: dict, current_path: Path) -> list[str]:
         params = op.get("parameters")
@@ -331,12 +364,12 @@ class OpenAPIParser:
                 names.append(name)
         return names
 
-    def _is_binary_schema(self, pdef: Any, current_path: Path) -> bool:
+    def _is_binary_schema(self, pdef: Any, current_path: Path, depth: int = 0) -> bool:
         """True for a string/binary schema, or an array whose items are one."""
         resolver = self._resolver
         if resolver is None:
             raise RuntimeError("resolver not initialized; call parse() first")
-        if not isinstance(pdef, dict):
+        if not isinstance(pdef, dict) or depth > 20:  # a schema can contain itself
             return False
         try:
             pdef, current_path = resolver.resolve(pdef, current_path)
@@ -348,7 +381,7 @@ class OpenAPIParser:
             return True
         if pdef.get("type") == "array":
             items = pdef.get("items")
-            return self._is_binary_schema(items, current_path)
+            return self._is_binary_schema(items, current_path, depth + 1)
         return False
 
     def _request_body_upload_inputs(

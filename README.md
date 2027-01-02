@@ -26,8 +26,8 @@ The map below is the whole product in one view: entry points, the differential s
 <p align="center"><a href="https://raw.githubusercontent.com/Hetaireia/janissary/main/docs/branding/janissary-architecture-diagram.svg" title="Open the full-size diagram"><img src="docs/branding/janissary-architecture-diagram.svg" alt="Architecture diagram: entry points, HTTP scanner with differential detection and 15 baseline-gated oracles, protocol and identity probes, the VerificationEngine and its ten-step confirmer chain, verified and unproven output streams, and the SQL computed-pair proof" width="100%"></a></p>
 
 - **Baseline-gated detection.** Fifteen oracle functions use baseline comparisons or paired controls; separately graded out-of-band evidence follows its own confirmation rules. A single anomalous response is not sufficient.
-- **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream, never dropped and never promoted. Both carry an evidence grade from P1 to P4.
-- **Measured, with the limits stated.** Precision 1.000 and F1 0.967 on the OWASP Benchmark, alongside what those figures do not show.
+- **One emitter, two streams.** Only the confirmer can mark a finding verified. Anything it cannot prove goes to a separate candidate stream and is never promoted. A mere difference in page length is not reported. Both carry an evidence grade from P1 to P4.
+- **Measured, with the limits stated.** Precision 1.000 and F1 0.967 on the OWASP Benchmark, on janissary 7.11.8. 463 of the 1,083 true positives depend on the Benchmark's own page wording; see Known limitations.
 
 ## Quickstart
 
@@ -149,7 +149,7 @@ How each mechanism works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#detection-
 
 - **Documented in `docs/`.** Scope enforcement, auth headers and the output writers (text, JSON, JSONL, SARIF 2.1.0, HTML, PDF).
 - **Fails closed.** With `--scope-include` or `--scope-exclude`, every HTTP request is checked before it is sent, redirects included, in `scan`, `agent` and the standalone probes. Without them there is no scope to enforce. `attack nuclei` checks its URL once and then runs an external tool.
-- **Exit codes.** 0: everything was tested and nothing was found. 1: findings. 2: aborted, or incomplete with nothing found. 77: authentication was lost. 64: usage error.
+- **Exit codes.** 0: everything was tested and nothing was found. 1: findings. 2: aborted, or incomplete with nothing found. A scan is incomplete when something could not be tested: for example, requests got no answer, a parameter never got a baseline response, an imported target failed, or the collaborator server could not be reached. 77: authentication was lost. 64: usage error. 70: Janissary itself failed.
 
 ## Licence
 
@@ -169,6 +169,14 @@ The core is Apache-2.0 because a scanner you cannot read is a scanner you cannot
 - **Contribution terms** and the outbound licence grant are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Known limitations <a id="limitations"></a>
+
+### What the benchmark figures rest on
+
+Recomputed from the recorded run `20261210T130418Z-janissary-r1`, janissary 7.11.8:
+
+- **463 of the 1,083 true positives rest only on wording or output that the Benchmark's own pages print:** all those found for command injection, weak randomness, trust boundary and LDAP, and 13 of the 15 for XPath. An application that words its pages differently would not trigger these checks. Without them, 620 of 1,156 cases are found (recall 0.536).
+- **50 of the 1,102 true negatives were not fully tested.** 28 scans aborted and 22 cases were never sent. They count as "nothing reported", which is not the same as "tested and clean".
+- The detection changes made since 7.11.8 have not been measured on the Benchmark.
 
 ### Path traversal recall is 0.541
 

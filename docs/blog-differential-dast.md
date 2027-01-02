@@ -165,6 +165,8 @@ image are in the repo.
 
 ### How do other tools do?
 
+> **Withdrawn, 2027-01-02.** This comparison is not a fair one. The JANISSARY row is the whole corpus, the other two rows are 550 URLs, and ZAP ran in its passive mode, which does not test for injection. It says nothing about which tool finds more. The text is kept as it was published.
+
 We ran Nuclei 3.11 and ZAP baseline against the same corpus (chunk 0,
 550 URLs). Neither is a direct competitor to JANISSARY — they answer
 different questions — but the comparison is instructive.

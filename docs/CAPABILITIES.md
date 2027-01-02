@@ -1,6 +1,6 @@
 # JANISSARY Capability Matrix
 
-**Last updated:** 2026-12-07.
+**Last updated:** 2027-01-02.
 **Purpose:** Consolidated capability status for external readers, auditors, and procurement reviewers. The README capability matrix is a summary; this document is the authoritative reference.
 
 **Modern-infrastructure policy:** Existing capability rows describe current product behaviour; they are not roadmap commitments. New work must demonstrate relevance to currently supported releases and contemporary deployment configurations. End-of-life-only and legacy-only targets are not eligible for new implementation.
@@ -24,7 +24,7 @@ Four distinct meanings, not four colours. A row may change status tier without c
 | Capability | Status | Notes |
 |---|---|---|
 | Differential HTTP scanning | 🟢 Implemented | Baseline + comparison; sole VerifiedFinding emitter |
-| OpenAPI 3.0.x / Swagger 2.0 importer | 🟢 Implemented | Local-file/URL import, `$ref` resolution, operation-level parameter dispatch, CLI enumeration and per-operation live scan loop. Request-body targets use `auto`; named body-parameter injection is not implemented. DELETE, PUT and PATCH operations are skipped and listed unless `--allow-destructive-methods` is given. A target that fails marks the scan incomplete (exit 2). |
+| OpenAPI 3.0.x / Swagger 2.0 importer | 🟢 Implemented | Import of a local JSON file, `$ref` resolution, parameters of a path and of its operations, CLI enumeration and per-operation live scan loop. Request-body targets use `auto`; named body-parameter injection is not implemented. DELETE, PUT and PATCH operations are skipped and listed unless `--allow-destructive-methods` is given. A target that fails marks the scan incomplete (exit 2). |
 | SQL injection — blind and union differential | 🟢 Implemented | No error-based class; verification is differential (blind + union) |
 | XSS (reflected) | 🟢 Implemented | Context-aware reflection check; not a parser differential |
 | XPath injection | 🟢 Implemented | SQL-style oracle reuse; broad benchmark coverage not established |

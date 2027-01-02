@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="../README.md"><img src="https://img.shields.io/badge/back-to-README-D4AF37" alt="README"></a>
-  <a href="../BENCHMARK.md"><img src="https://img.shields.io/badge/OWASP_F1-0.921-D4AF37" alt="OWASP F1"></a>
+  <a href="../BENCHMARK.md"><img src="https://img.shields.io/badge/OWASP_F1-0.967-D4AF37" alt="OWASP F1"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-4B5057" alt="License"></a>
 </p>
 
@@ -26,9 +26,9 @@ This directory contains the public documentation for JANISSARY. Start with the R
 | If you want to... | Read |
 |---|---|
 | Install and use JANISSARY for the first time | [README.md](../README.md) |
-| Understand the benchmark methodology and the 0.921 F1 claim | [BENCHMARK.md](../BENCHMARK.md) |
+| Understand the benchmark methodology and the 0.967 F1 claim | [BENCHMARK.md](../BENCHMARK.md) |
 | Know what JANISSARY cannot do, and why | [LIMITATIONS.md](../LIMITATIONS.md) |
-| Understand path traversal support and its 0.075 recall | [pathtraver.md](pathtraver.md) |
+| Understand path traversal support and its 0.541 recall | [pathtraver.md](pathtraver.md) |
 | Configure SSRF via collaborator | [ssrf.md](ssrf.md) |
 | Diagnose a scan that is not working | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | Read the architectural decision records | [decisions/](decisions/) |

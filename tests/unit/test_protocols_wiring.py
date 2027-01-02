@@ -8,6 +8,7 @@ Proves that:
 - All 3 scanner.py call sites pass self.normalizer
 """
 
+import ast
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -74,20 +75,37 @@ def test_scanner_accepts_custom_normalizer():
     assert s.normalizer is stub
 
 
-def test_scanner_source_wires_normalizer_at_five_sites():
-    """Source-level tripwire: removing the wiring in any of the call sites
-    must fail this test even though the 700 behavior tests may still pass.
+# Every place in the scanner that turns a response into a snapshot, by function.
+SITES = [
+    "_close_attribute",  # the follow-up that closes a quoted attribute
+    "_echo_empty_probe",
+    "_ensure_soft_404_calibration",
+    "_sqli_pair_request",
+    "_template_request",
+    "collect_baseline",
+    "scan",  # the payload
+    "scan",  # the missing-file probe
+    "scan",  # the normalisation probe
+    "scan",  # depth convergence, previous depth
+    "scan",  # depth convergence, next depth
+]
 
-    Four `r` sites (baseline, dispatch, the ADR-092 soft-404 control probe and
-    the attribute-closing follow-up)
-    plus one `r2` site (the ADR-038 noexist probe)."""
-    src = Path("src/janissary/engine/scanner.py").read_text(encoding="utf-8")
-    # Collapse all whitespace so the check survives formatter reflows (the
-    # wiring call can be single-line or wrapped across lines — both satisfy
-    # the tripwire). Byte-identical literal counting would break on any
-    # ruff-format pass that wraps a long call.
-    src_norm = "".join(src.split())
-    n = src_norm.count("from_response(r,normalizer=self.normalizer)")
-    assert n == 4, f"expected 4 'r' sites wired, found {n}"
-    n2 = src_norm.count("from_response(r2,normalizer=self.normalizer)")
-    assert n2 == 1, f"expected 1 'r2' site wired, found {n2}"
+
+def _snapshot_calls(node, function=""):
+    for child in ast.iter_child_nodes(node):
+        inside = child.name if isinstance(child, ast.FunctionDef) else function
+        if (
+            isinstance(child, ast.Call)
+            and isinstance(child.func, ast.Attribute)
+            and child.func.attr == "from_response"
+        ):
+            yield inside, {k.arg: ast.unparse(k.value) for k in child.keywords}
+        yield from _snapshot_calls(child, inside)
+
+
+def test_scanner_passes_its_normalizer_at_every_site():
+    """A new, moved or unwired call site must be named in SITES or fixed."""
+    source = Path("src/janissary/engine/scanner.py").read_text(encoding="utf-8")
+    calls = list(_snapshot_calls(ast.parse(source)))
+    assert sorted(function for function, _ in calls) == SITES
+    assert all(kw.get("normalizer") == "self.normalizer" for _, kw in calls)

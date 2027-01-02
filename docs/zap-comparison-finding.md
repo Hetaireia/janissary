@@ -1,5 +1,7 @@
 # ZAP vs JANISSARY -- single-case and 20-case demonstration
 
+> **Withdrawn, 2027-01-02.** The ZAP runs cited here were never committed, and the driver started ZAP on each case's form page instead of the page JANISSARY was given. The explanation below is also wrong: in the headline run JANISSARY finds these cases largely by database error text in the response. Do not cite this result.
+
 **Status:** Reproducible on this hardware. Full-corpus comparison hardware-blocked.
 **Date:** 2026-11-09
 **Parent:** BENCHMARK.md Track A, hypotheses H-A1..H-A4
