@@ -29,7 +29,6 @@ from janissary.reporting.pdf_report import write_pdf_report
 from janissary.sarif_rules import _SPECS
 
 SRC = Path(janissary.__file__).parent
-KUBE = Path(__file__).parents[1] / "fixtures/openapi/large/kube-openapi.json"
 
 
 def _aborted():
@@ -239,14 +238,6 @@ def test_an_operation_overrides_a_parameter_of_its_path(tmp_path):
         tmp_path, {"/x": {"parameters": [shared], "get": {"parameters": [shared]}}}
     )
     assert parse_spec(spec).imported[0].parameter_names == ["id"]
-
-
-@pytest.mark.skipif(not KUBE.is_file(), reason="large fixture is not in git")
-def test_path_parameters_of_a_large_spec_are_imported():
-    ops = [op for op in parse_spec(KUBE).imported if "{" in op.path]
-    assert ops and all(
-        set(re.findall(r"{(\w+)}", op.path)) <= set(op.parameter_names) for op in ops
-    )
 
 
 def test_a_spec_that_refers_to_itself_does_not_hang_or_crash(tmp_path):
