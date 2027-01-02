@@ -82,6 +82,10 @@ juice-shop: JSON emits `"verification_status": "unproven"` and
 `"verification_reason": "corroborator_structural"` on all 8
 findings; SARIF `properties` block carries the same two fields.
 
+**GitHub code scanning refuses the SARIF file.** Results point to `http`
+addresses, and GitHub expects file paths. Other tools can read the file. The
+fix is tracked as D-105.
+
 **Reproducer:** `benchmark/track_c/templates/juice_login.json` (with
 `_categories: ["sqli"]`).
 
