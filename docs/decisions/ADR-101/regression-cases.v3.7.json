@@ -1,9 +1,10 @@
 {
- "note": "Required cases for ADR-101 v3.6. Permissions: value is what is placed at the injection point; spec_inventory comes from an imported specification; sent_path overrides the built path. Attempts: hits = the outcome each hit would get if rechecked. Sequences: key = route, parameter, type; C, B, C2 = replies, where a missing field means status 200, no evidence and no error; err = every pattern matched, sig = a pattern that O also had; evidence = all patterns of O where given; tmpl = the changed-route key where it differs from the key, auth = looks like a login page, C_plain = reply to C without the two headers, pinned = header_pinned applies; baseline_status, baseline_err and baseline_auth describe the baseline; start and end = observation reads, null = failed; scan_read present = state_probe mode; scanner = which scanner object sent it. starts: whether the scan starts. hashes: whether two observation reads are equal. replies: what one observation read is worth, or the freshness recorded for one reply. control_details: details on the records of controls. baseline_samples: patterns of each baseline sample, by default three equal to baseline_err; sent: the sent form where it differs from tmpl; shortened_from: templates each sent form came from.",
+ "note": "Required cases for ADR-101 v3.7. Permissions: value is what is placed at the injection point; spec_inventory comes from an imported specification; sent_path overrides the built path. Attempts: hits = the outcome each hit would get if rechecked. Sequences: key = route, parameter, type; C, B, C2 = replies, where a missing field means status 200, no evidence and no error; err = every pattern matched, sig = a pattern that O also had; evidence = all patterns of O where given; tmpl = the changed-route key where it differs from the key, auth = looks like a login page, C_plain = reply to C without the two headers, pinned = header_pinned applies; baseline_status, baseline_err and baseline_auth describe the baseline; start and end = observation reads, null = failed; scan_read present = state_probe mode; scanner = which scanner object sent it. starts: whether the scan starts. hashes: whether two observation reads are equal. replies: what one observation read is worth, or the freshness recorded for one reply. control_details: details on the records of controls. baseline_samples: patterns of each baseline sample, by default three equal to baseline_err; sent: the sent form where it differs from tmpl; shortened_from: templates each sent form came from. baseline_logins: whether each baseline sample is a login page, by default three equal to baseline_auth. An id in superseded that still has an entry keeps its old, unedited expectation and is not run. basis: pair_agreement where the baseline page kind is mixed; where it is absent the basis is baseline_anchor.",
  "count_policy": "requests_sent = recheck and proof requests sent. For a single permission decision it is what the decision allows: 1 for permit, 0 for refuse. requests_used = recheck requests charged to the limit of six per key. A decision charges nothing, because the charge is made on send. observation_reads are counted apart. A record that is rejected sends nothing. header_retries are included in requests_sent but not in requests_used, at most one per route.",
  "superseded": {
   "P-X6-04": "P-Y8-01b",
-  "P-X6-05": "P-Y8-02b"
+  "P-X6-05": "P-Y8-02b",
+  "P29": "P29b"
  },
  "records": [
   {
@@ -6274,6 +6275,219 @@
    "expect": "body_selector_uncovered",
    "requests_sent": 0,
    "requests_used": 0
+  },
+  {
+   "id": "P-B1-01",
+   "why": "changed route and a grant for another parameter: the parameter comes first",
+   "record": {
+    "target": "https://app.example",
+    "replay": {
+     "default": "deny",
+     "inventory": [
+      {
+       "match": "GET /items"
+      },
+      {
+       "match": "GET /o"
+      }
+     ],
+     "ops": [
+      {
+       "match": "GET /items",
+       "param": {
+        "in": "query",
+        "name": "q"
+       },
+       "baseline": {
+        "value": "42"
+       },
+       "mode": "same_request",
+       "grant": "op-1"
+      }
+     ]
+    }
+   },
+   "scan": {
+    "verb": "GET",
+    "path": "/items",
+    "param": {
+     "in": "query",
+     "name": "id"
+    },
+    "baseline": "42"
+   },
+   "request": {
+    "role": "control",
+    "value": "42",
+    "state": "side_effect_detected"
+   },
+   "expect": "param_mismatch",
+   "requests_sent": 0,
+   "requests_used": 0
+  },
+  {
+   "id": "P-B1-02",
+   "why": "denied, and the endpoint may not be read: the endpoint comes first",
+   "record": {
+    "target": "https://app.example",
+    "replay": {
+     "default": "deny",
+     "inventory": [
+      {
+       "match": "GET /items"
+      },
+      {
+       "match": "GET /o"
+      }
+     ],
+     "ops": [
+      {
+       "match": "GET /items",
+       "param": {
+        "in": "query",
+        "name": "id"
+       },
+       "baseline": {
+        "value": "42"
+       },
+       "mode": "state_probe",
+       "grant": "op-1",
+       "observe": "GET /o"
+      }
+     ],
+     "deny": [
+      "GET /{any}"
+     ]
+    }
+   },
+   "scan": {
+    "verb": "GET",
+    "path": "/items",
+    "param": {
+     "in": "query",
+     "name": "id"
+    },
+    "baseline": "42"
+   },
+   "request": {
+    "role": "control",
+    "value": "42"
+   },
+   "expect": "observe_not_authorised",
+   "requests_sent": 0,
+   "requests_used": 0
+  },
+  {
+   "id": "P-B1-03",
+   "why": "denied, and the endpoint would be unstable: it is never read",
+   "record": {
+    "target": "https://app.example",
+    "replay": {
+     "default": "deny",
+     "inventory": [
+      {
+       "match": "GET /a/items"
+      },
+      {
+       "match": "GET /o"
+      }
+     ],
+     "ops": [
+      {
+       "match": "GET /a/items",
+       "param": {
+        "in": "query",
+        "name": "id"
+       },
+       "baseline": {
+        "value": "42"
+       },
+       "mode": "state_probe",
+       "grant": "op-1",
+       "observe": "GET /o"
+      }
+     ],
+     "route_class": [
+      {
+       "match": "GET /o",
+       "class": "read_only"
+      }
+     ],
+     "deny": [
+      "GET /a/{any}"
+     ]
+    }
+   },
+   "scan": {
+    "verb": "GET",
+    "path": "/a/items",
+    "param": {
+     "in": "query",
+     "name": "id"
+    },
+    "baseline": "42"
+   },
+   "request": {
+    "role": "control",
+    "value": "42",
+    "state": "state_drift"
+   },
+   "expect": "denied",
+   "requests_sent": 0,
+   "requests_used": 0
+  },
+  {
+   "id": "P29b",
+   "why": "SQL proof request elsewhere; selectors are checked before the parameter (v3.7)",
+   "record": {
+    "target": "https://app.example",
+    "replay": {
+     "default": "deny",
+     "inventory": [
+      {
+       "match": "POST /api/items"
+      }
+     ],
+     "ops": [
+      {
+       "match": "POST /api/items",
+       "param": {
+        "in": "body",
+        "name": "q"
+       },
+       "baseline": {
+        "value": "42",
+        "shape": "int:2"
+       },
+       "mode": "same_request",
+       "grant": "op-1",
+       "also_carried_in": [
+        {
+         "in": "query",
+         "name": "q"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "scan": {
+    "verb": "POST",
+    "path": "/api/items",
+    "param": {
+     "in": "body",
+     "name": "other"
+    },
+    "baseline": "42"
+   },
+   "request": {
+    "role": "proof",
+    "value": "1' AND 1=1"
+   },
+   "expect": "body_selector_uncovered",
+   "requests_sent": 0,
+   "requests_used": 0,
+   "supersedes": "P29"
   }
  ],
  "observations": [
@@ -11172,6 +11386,732 @@
     "requests_used": 0,
     "requests_sent": 0,
     "observation_reads": 1,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B1-04",
+   "why": "changed route and changed classifier: the classifier comes first",
+   "scan_read": "s0",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {},
+     "C2": {},
+     "start": [
+      "s0",
+      "s0"
+     ],
+     "end": "s1"
+    },
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {
+      "sig": "mysql-syntax",
+      "err": [
+       "mysql-syntax"
+      ]
+     },
+     "C2": {},
+     "classifier_changed": true,
+     "start": [
+      "s1",
+      "s1"
+     ],
+     "end": "s1"
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "result": "environment_fault",
+      "negative": false,
+      "attempts": 1,
+      "detail": "classifier_changed"
+     }
+    ],
+    "requests_used": 3,
+    "requests_sent": 3,
+    "observation_reads": 4,
+    "header_retries": 0,
+    "flags": [
+     "side_effect_detected"
+    ],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B2-01",
+   "why": "exactly half of four samples show the error, and B alone shows it: not a negative",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "C2": {},
+     "baseline_samples": [
+      [
+       "mysql-warning"
+      ],
+      [
+       "mysql-warning"
+      ],
+      [],
+      []
+     ],
+     "evidence": [
+      "mysql-syntax"
+     ]
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "result": "environment_fault",
+      "negative": false,
+      "attempts": 1,
+      "detail": "baseline_err_class_changed"
+     }
+    ],
+    "requests_used": 3,
+    "requests_sent": 3,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B2-02",
+   "why": "exactly half, and every reply would show it",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "B": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "C2": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "baseline_samples": [
+      [
+       "mysql-warning"
+      ],
+      [
+       "mysql-warning"
+      ],
+      [],
+      []
+     ],
+     "evidence": [
+      "mysql-syntax"
+     ]
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "result": "environment_fault",
+      "negative": false,
+      "attempts": 1,
+      "detail": "baseline_err_class_changed"
+     }
+    ],
+    "requests_used": 1,
+    "requests_sent": 1,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B2-03",
+   "why": "two errors, each in exactly half of the samples: neither is usual",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "B": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "C2": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "baseline_samples": [
+      [
+       "mysql-warning"
+      ],
+      [
+       "mysql-warning"
+      ],
+      [
+       "template:syntax"
+      ],
+      [
+       "template:syntax"
+      ]
+     ],
+     "evidence": [
+      "mysql-syntax"
+     ]
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "result": "environment_fault",
+      "negative": false,
+      "attempts": 1,
+      "detail": "baseline_err_class_changed"
+     }
+    ],
+    "requests_used": 1,
+    "requests_sent": 1,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B2-04",
+   "why": "three of four samples show the error: a real negative",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "B": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "C2": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "baseline_samples": [
+      [
+       "mysql-warning"
+      ],
+      [
+       "mysql-warning"
+      ],
+      [
+       "mysql-warning"
+      ],
+      []
+     ],
+     "evidence": [
+      "mysql-syntax"
+     ]
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "result": "not_reproduced",
+      "negative": true,
+      "attempts": 1
+     }
+    ],
+    "requests_used": 3,
+    "requests_sent": 3,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B3-01",
+   "why": "half of the samples are login pages: no negative",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {},
+     "C2": {},
+     "baseline_logins": [
+      true,
+      true,
+      false,
+      false
+     ]
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "result": "recheck_unclassified",
+      "negative": false,
+      "attempts": 1,
+      "basis": "pair_agreement"
+     }
+    ],
+    "requests_used": 3,
+    "requests_sent": 3,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B3-02",
+   "why": "half of the samples are login pages: a login page still stops the attempt",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {
+      "auth": true
+     },
+     "B": {
+      "sig": "mysql-syntax",
+      "err": [
+       "mysql-syntax"
+      ]
+     },
+     "C2": {},
+     "baseline_logins": [
+      true,
+      true,
+      false,
+      false
+     ]
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "result": "environment_fault",
+      "negative": false,
+      "attempts": 1,
+      "detail": "control_is_auth_page",
+      "basis": "pair_agreement"
+     }
+    ],
+    "requests_used": 1,
+    "requests_sent": 1,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B3-03",
+   "why": "the first sample is a login page, the other two are not: a login page in B is not normal",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {
+      "auth": true
+     },
+     "C2": {},
+     "baseline_logins": [
+      true,
+      false,
+      false
+     ]
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "result": "recheck_unclassified",
+      "negative": false,
+      "attempts": 1,
+      "detail": "candidate_is_auth_page"
+     }
+    ],
+    "requests_used": 3,
+    "requests_sent": 3,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B3-04",
+   "why": "the target is a login form and the first control is another page",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {
+      "auth": true
+     },
+     "C2": {},
+     "baseline_auth": true
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "result": "environment_fault",
+      "negative": false,
+      "attempts": 1,
+      "detail": "controls_disagree"
+     }
+    ],
+    "requests_used": 1,
+    "requests_sent": 1,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B3-05",
+   "why": "the target is a login form; the first control is one, the closing control is another page",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {
+      "auth": true
+     },
+     "B": {
+      "auth": true
+     },
+     "C2": {},
+     "baseline_auth": true
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "negative": false,
+      "attempts": 1,
+      "result": "environment_fault",
+      "detail": "controls_disagree"
+     }
+    ],
+    "requests_used": 3,
+    "requests_sent": 3,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B1-05",
+   "why": "attempts spent under state_probe: the third hit sends nothing and reads nothing, so all 6 requests and 7 reads belong to the scan start and the first two attempts",
+   "scan_read": "s0",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {},
+     "C2": {},
+     "start": [
+      "s0",
+      "s0"
+     ],
+     "end": "s0"
+    },
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {},
+     "C2": {},
+     "start": [
+      "s0",
+      "s0"
+     ],
+     "end": "s0"
+    },
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {
+      "sig": "mysql-syntax",
+      "err": [
+       "mysql-syntax"
+      ]
+     },
+     "C2": {},
+     "start": [
+      "s0",
+      "s0"
+     ],
+     "end": "s0"
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "negative": false,
+      "attempts": 2,
+      "result": "recheck_budget_exhausted"
+     }
+    ],
+    "requests_used": 6,
+    "requests_sent": 6,
+    "observation_reads": 7,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B3-06",
+   "why": "the target is a login form; both the page kind and the status of the first control differ: the status comes first",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "baseline_auth": true,
+     "C": {
+      "status": 503
+     },
+     "B": {
+      "auth": true
+     },
+     "C2": {
+      "status": 503
+     }
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "negative": false,
+      "attempts": 1,
+      "result": "environment_fault",
+      "detail": "baseline_status_changed"
+     }
+    ],
+    "requests_used": 1,
+    "requests_sent": 1,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B3-07",
+   "why": "the target is a login form; both the page kind and the error patterns of the first control differ: the patterns come first",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "baseline_auth": true,
+     "C": {
+      "err": [
+       "mysql-warning"
+      ]
+     },
+     "B": {
+      "auth": true
+     },
+     "C2": {
+      "err": [
+       "mysql-warning"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "negative": false,
+      "attempts": 1,
+      "result": "environment_fault",
+      "detail": "baseline_err_class_changed"
+     }
+    ],
+    "requests_used": 1,
+    "requests_sent": 1,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B3-08",
+   "why": "half of the samples are login pages; the controls agree and B carries the evidence: verified",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {
+      "sig": "mysql-syntax",
+      "err": [
+       "mysql-syntax"
+      ],
+      "status": 500
+     },
+     "C2": {},
+     "baseline_logins": [
+      true,
+      true,
+      false,
+      false
+     ]
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "negative": false,
+      "attempts": 1,
+      "basis": "pair_agreement",
+      "result": "confirmed"
+     }
+    ],
+    "requests_used": 3,
+    "requests_sent": 3,
+    "observation_reads": 0,
+    "header_retries": 0,
+    "flags": [],
+    "control_details": []
+   }
+  },
+  {
+   "id": "H-B3-09",
+   "why": "half of the samples are login pages; the closing control is a login page: not verified",
+   "hits": [
+    {
+     "key": [
+      "POST /login",
+      "user",
+      "db_error"
+     ],
+     "C": {},
+     "B": {
+      "sig": "mysql-syntax",
+      "err": [
+       "mysql-syntax"
+      ],
+      "status": 500
+     },
+     "C2": {
+      "auth": true
+     },
+     "baseline_logins": [
+      true,
+      true,
+      false,
+      false
+     ]
+    }
+   ],
+   "expect": {
+    "keys": [
+     {
+      "negative": false,
+      "attempts": 1,
+      "basis": "pair_agreement",
+      "result": "environment_fault",
+      "detail": "control_is_auth_page"
+     }
+    ],
+    "requests_used": 3,
+    "requests_sent": 3,
+    "observation_reads": 0,
     "header_retries": 0,
     "flags": [],
     "control_details": []

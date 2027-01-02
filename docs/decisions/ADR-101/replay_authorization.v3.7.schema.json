@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "replay_authorization.v3.6.schema.json",
-  "title": "Per-scan replay authorization record (ADR-101 v3.6)",
+  "$id": "replay_authorization.v3.7.schema.json",
+  "title": "Per-scan replay authorization record (ADR-101 v3.7)",
   "type": "object",
   "additionalProperties": false,
   "required": [

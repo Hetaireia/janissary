@@ -7,8 +7,8 @@
 proofs, amended by D8), ADR-075 (an oracle with its own control and repeat),
 ADR-080 (e-value ledger), ADR-100 (negative corpus and switch rules),
 `docs/architecture/evidence-contract.md`.
-**Annexes:** `replay_authorization.v3.6.schema.json` (shape of the record in D5) and
-`regression-cases.v3.6.json` (required cases for D2 and D5).
+**Annexes:** `replay_authorization.v3.7.schema.json` (shape of the record in D5) and
+`regression-cases.v3.7.json` (required cases for D2 and D5).
 
 Figures are tagged **[MEASURED]** (scored from a recorded run) or
 **[PROJECTION]** (findings removed from a copy of that run and scored again; no
@@ -100,12 +100,18 @@ So a login page with status 401 or 403 is never retried. Another 401 or 403 is.
 
 **Recorded baseline.** The scanner keeps the baseline replies until the parameter's
 rechecks end; keeping them longer would be new work. From them it records the benign
-value, the most common status, the hash of the body, whether the page is itself a login
-page, and two sets of error patterns:
+value, the most common status, the hash of the body, the page kind, and two sets of error
+patterns:
 
 - `U`, **every** pattern that any sample matched;
-- `U_usual`, the patterns that more than half of the samples matched, given at least two
-  samples.
+- `U_usual`, the patterns that **strictly more than half** of the samples matched, given
+  at least two samples. A sample without patterns still counts as a sample. Exactly half
+  is never usual.
+
+The **page kind** is `login` or `other`, whichever strictly more than half of the samples
+have. Otherwise it is `mixed`, and the report prints `baseline_page_kind: mixed`. A
+`mixed` baseline drops one comparison only, that of a control's page kind with the
+baseline's. It is not a kind that nothing matches, so a finding can still be confirmed.
 
 `U` decides what cannot be evidence; `U_usual` decides what is normal. This sends nothing.
 The hash is for the report only: pages with changing content would never match it. If no
@@ -127,7 +133,7 @@ no class.
 
 **Login page.** A reply is a login page if it has a password field or redirects to an
 address on a fixed list of login markers. For `C`, `B` and `C'` this has no effect if the
-baseline is itself a login page, so scanning a login form still works. That exception
+baseline's page kind is `login`, so scanning a login form still works. That exception
 does not apply to observation reads (D5).
 
 **Definitions.** These govern; the tables and the report follow them.
@@ -137,13 +143,18 @@ does not apply to observation reads (D5).
   today. Patterns of `r` outside `U` are **novel**; those in `U` but not in `U_usual` are
   **occasional**.
 - A control is **clean** if it has the baseline's status, which is below 500, matches
-  exactly `U_usual`, which has no pattern of class `blocked`, and is not a login page.
-- The controls are **comparable** if both are clean.
+  exactly `U_usual`, which has no pattern of class `blocked`, and has the baseline's page
+  kind. With `mixed`, it must not be a login page.
+- The controls are **comparable** if both are clean and have the same page kind. The
+  recheck records its **basis**: `baseline_anchor`, or `pair_agreement` if the baseline's
+  page kind is `mixed`.
 - `B` **carries the evidence signature** if it is not a login page, `(H ∩ P(B)) \ U` has at
   least one database pattern, and, for `sqli_quote_oracle`, its status is 500 or above.
   Otherwise it **missed**.
 - The reply of a `B` that missed is **normal** if it has the baseline's status, matches
-  nothing outside `U_usual`, and is a login page exactly if the baseline is one.
+  nothing outside `U_usual`, and has the baseline's page kind. With `mixed` no reply
+  does, so there is no negative: a `B` that missed and differs in nothing else is
+  `recheck_unclassified` with an empty detail.
 
 The candidate passes only if `B` carries the evidence signature and the controls are
 comparable. Other patterns in `B` do not prevent that. An error the page shows always or
@@ -173,7 +184,8 @@ exhaustive:
 ### D2 -- Outcomes fail closed
 
 Janissary has two statuses, verified and unproven. The recheck adds a reason, not
-a third status. Each hit is evaluated on its own, and the first matching row wins.
+a third status. Each hit is evaluated on its own, and the first matching row wins. Before
+anything is sent, the order in D5 decides instead, across rows 4, 5 and 7.
 
 | # | Condition | Status | Reason | Negative? |
 |---|---|---|---|---|
@@ -183,7 +195,7 @@ a third status. Each hit is evaluated on its own, and the first matching row win
 | 4 | a request it needs is not permitted (D5) | unproven | `replay_refused`, with the detail from D5 | no |
 | 5 | both attempts for its recheck key are spent, or the scan halted first | unproven | `recheck_budget_exhausted` | no |
 | 6 | a recheck request that was sent got no response | unproven | `recheck_timeout` | no |
-| 7 | the classifier changed since the baseline; or a control that was sent is not clean and is not stopped as a cache hit (D1); or `B` missed with a status below 500, matches an occasional pattern and no novel one, and is not a login page | unproven | `environment_fault`, with the first detail that applies: `classifier_changed`; `control_is_auth_page`; `controls_disagree` if both were sent and differ in status or patterns; `baseline_status_changed`; `baseline_err_class_changed`, which is also the detail for `B` | no |
+| 7 | the classifier changed since the baseline; or a control that was sent is not clean and is not stopped as a cache hit (D1); or `B` missed with a status below 500, matches an occasional pattern and no novel one, and is not a login page | unproven | `environment_fault`, with the first detail that applies: `classifier_changed`; `control_is_auth_page`; `controls_disagree` if both were sent and differ in status or patterns; `baseline_status_changed`; `baseline_err_class_changed`, which is also the detail for `B`; `controls_disagree` if a control has another page kind than the baseline or the other control | no |
 | 8 | `B` missed and its reply is not normal | unproven | `recheck_unclassified`, with the first detail that applies: `candidate_is_auth_page`; `candidate_err_class_changed` if it has a novel pattern, or status 500 or above with any pattern; `candidate_status_changed` | no |
 | 9 | a response that was received is a clear cache hit | unproven | `recheck_unclassified`, detail `cache_hit_control` if it was a control | no |
 | 10 | `B` missed, its reply is normal, and the controls are comparable | unproven | `not_reproduced` | **yes** |
@@ -435,33 +447,41 @@ other than `param` must be listed in `also_carried_in`. So must every header, co
 body field the request carries that any listed operation on that route names, with its
 exact value. Otherwise the request is refused as `body_selector_uncovered`.
 
-**The stricter rule wins.** For each request the scanner applies the first line that
-is true:
+**The stricter rule wins.** Before each request the scanner applies the first line that is
+true. Lines 1 to 15 need nothing to be sent:
 
-| Order | Condition | Decision | Detail |
-|---|---|---|---|
-| 1 | there is no inventory; or the request is ambiguous, matches no entry or ties | refuse | `inventory_missing` in the first case, otherwise `unknown_operation` |
-| 2 | a denial, or a `mutating` or `unknown` declaration, matches | refuse | `denied` |
-| 3 | the scan's shared store cannot be reached (D2) | refuse | `store_unavailable` |
-| 4 | a recheck or proof request changed the observed state of this route earlier in the scan, or its closing read failed | refuse | `side_effect_detected` |
-| 5 | it is not the target's own operation | refuse | `route_collision` |
-| 6 | no grant names this route, but one names it without the base path or with the other `path_mode` | refuse | `unknown_operation` |
-| 7 | no grant names this route and query | refuse | `no_grant` |
-| 8 | none of those names this parameter | refuse | `param_mismatch` |
-| 9 | none of those covers every selector | refuse | `body_selector_uncovered` |
-| 10 | none of those names the benign value the scan sends, or a control carries any other | refuse | `baseline_mismatch` |
-| 11 | there is no usable recorded baseline (D1) | refuse | `baseline_unavailable` |
-| 12 | the chosen grant is `state_probe` and its endpoint is not a `GET` route | refuse | `observe_not_get` |
-| 13 | the chosen grant is `state_probe` and its endpoint may not be read | refuse | `observe_not_authorised` |
-| 14 | the chosen grant is `state_probe` and a read before the attempt is abnormal | refuse | `observe_abnormal` |
-| 15 | the chosen grant is `state_probe` and its endpoint is unstable or cannot be read | refuse | `state_drift` |
-| 16 | otherwise | permit | |
+| Order | Condition | Outcome |
+|---|---|---|
+| **A** | **before any request and any observation read** | |
+| 1 | there is no inventory | `inventory_missing` |
+| 2 | there is no usable recorded baseline (D1) | `baseline_unavailable` |
+| 3 | the classifier changed since the baseline | `environment_fault`, `classifier_changed` |
+| 4 | the scan's shared store cannot be reached (D2) | `store_unavailable` |
+| 5 | the chosen grant is `state_probe` and its endpoint may not be read | `observe_not_authorised` |
+| 6 | the chosen grant is `state_probe` and its endpoint is not a `GET` route | `observe_not_get` |
+| 7 | a denial, or a `mutating` or `unknown` declaration, matches | `denied` |
+| 8 | the request is ambiguous, matches no entry or ties; or no grant names this route, but one names it without the base path or with the other `path_mode` | `unknown_operation` |
+| 9 | it is not the target's own operation | `route_collision` |
+| 10 | grants name this route and query, but none covers every selector | `body_selector_uncovered` |
+| 11 | none of those that do names this parameter | `param_mismatch` |
+| 12 | none of those names the benign value the scan sends, or a control carries any other | `baseline_mismatch` |
+| 13 | a recheck or proof request changed the observed state of this route earlier in the scan, or its closing read failed | `side_effect_detected` |
+| 14 | no grant names this route and query | `no_grant` |
+| 15 | both attempts for the recheck key are spent | `recheck_budget_exhausted` |
+| **B** | **after the observation reads before the attempt** | |
+| 16 | the chosen grant is `state_probe`, and the two reads before the attempt differ or fail | `state_drift` |
+| 17 | the chosen grant is `state_probe`, and those reads are abnormal | `observe_abnormal` |
+| 18 | otherwise | permit |
+| **C** | **once a reply arrives** | D1, "Reading a control", then the rows of D2 |
 
-The schema already rejects an observation endpoint that is not `GET`. Line 12 is a second
-check at run time. In each refusal above, nothing is sent except the observation reads
-that lines 14 and 15 need.
+Every other line that names a detail is `replay_refused`. The endpoint is read only when
+none of lines 1 to 15 applies, so a refused request never causes a read. The **chosen
+grant** is the one picked below from the grants that pass lines 10 to 12.
 
-"Grant" in lines 6 to 10 includes a `read_only` route that names an injection point.
+The schema already rejects an observation endpoint that is not `GET`. Line 6 is a second
+check at run time.
+
+"Grant" in lines 8 to 14 includes a `read_only` route that names an injection point.
 A request refused here keeps its `prior_grade`, and `scan` still exits 1 (D8). The
 report prints the exact route, query, parameter and value a grant would have needed.
 
@@ -539,16 +559,15 @@ retry, because either would send a request nobody checked.
 
 **Order of one recheck.** Each step runs only if the earlier ones allow it:
 
-1. Apply lines 1 to 10 above. Classify the kept baseline replies and compare the
-   classifier's hash: `baseline_unavailable` or `classifier_changed` ends it here.
-2. Apply lines 12 and 13, then make the observation reads before the attempt, if any.
+1. Apply lines 1 to 15 above.
+2. Make the observation reads before the attempt, if any, and apply lines 16 and 17.
 3. Send `C`, `B` and `C'`.
 4. Send the proof requests, if any.
-5. Make the closing observation read, if any.
+5. Make the closing observation read, if any. Once a request has been sent this read
+   always follows, however early the attempt stopped.
 
-If several reasons apply, this order decides which is given. A recheck that ends in step
-1 sends nothing and makes no observation read. Only the one read at the start of the
-scan, which is shared by all findings, has been made by then.
+A recheck that ends in step 1 sends nothing and makes no observation read. Only the one
+read at the start of the scan, which is shared by all findings, has been made by then.
 
 **State probe.** This mode is detection, not prevention. The scanner reads a declared
 observation endpoint once at the start of the scan. A read is compared by the SHA-256
@@ -561,8 +580,9 @@ pattern, or is a login page, even if the scan target is itself one: such a reply
 look unchanged whatever happened. At the start of the scan or after the last request, an
 abnormal read counts as failed. Each attempt is then one **window**:
 
-1. Read the endpoint twice. If either read is abnormal, refuse with `observe_abnormal`.
-   If they differ or either fails, refuse with `state_drift`. No recheck request is sent.
+1. Read the endpoint twice. If they differ or either fails, refuse with `state_drift`. If
+   they agree but are abnormal, refuse with `observe_abnormal`. No recheck request is
+   sent.
 2. If both equal the start-of-scan read, the basis is `scan_time`. If they equal each
    other but not that read, or that read failed, the attempt is allowed with basis
    `recheck_start`, and the report adds `state_changed_since_scan` and lists it as a
@@ -631,12 +651,13 @@ infrastructure or sticky backend state can still correlate them. Reports say
   exit 1, so turning the switch on cannot turn a pipeline green. Other unproven
   findings do not affect it, as today. The codes for an aborted or unauthenticated
   scan keep precedence.
-- **Reports.** The `recheck` record (reason, detail, whether it is a negative, each
-  hit and attempt, control hashes, freshness, mode, grant reference and observation
+- **Reports.** The `recheck` record (reason, detail, basis, whether it is a negative,
+  each hit and attempt, control hashes, freshness, mode, grant reference and observation
   results), `not_rechecked` and `prior_grade` are added to the evidence fields, JSONL
-  and SARIF. The summary counts unproven findings by reason. A pipeline that reads
-  only verified SARIF results will not see a demoted finding; the documentation must
-  say so.
+  and SARIF. The summary counts unproven findings by reason. It also prints
+  `mixed_baseline: N confirmed, 0 negatives` if any baseline page kind was `mixed`. A
+  pipeline that reads only verified SARIF results will not see a demoted finding; the
+  documentation must say so.
 - **Accounting.** Recheck, observation and probe requests appear on separate lines.
   Only an observed response counts as measured (ADR-036 Amendment 2); attempts are
   shown beside it. Normal pacing and limits apply.
@@ -654,9 +675,9 @@ is void.
 | **G1 fault window** | with faults covering `O` only, `O` to `C`, `O` to `B` and `O` to `C'`, none is verified, and each is verified with the switch off. The reported number of `environment_fault` outcomes equals the number of injected faults a control meets. The known miss is kept as a test of current behavior | a stub that marks every candidate `confirmed` |
 | **G2 quote oracle** | a one-time 500 with SQL text on the bare quote is unproven, and nothing raises | the same stub |
 | **G3 real flaw** | a persistent injection is verified and all three requests were observed, including on a numeric parameter, on a page whose normal reply is a redirect, and with the payload as the parameter name | a stub that sends nothing |
-| **G4 outcomes** | one fixture per D2 row gives that row, and every `sequences` case in the annex gives its stated outcome; omitting the outcome at each real call site gives row 12 | a build with the new confirmer removed; one that calls every missed `B` a negative; one that ignores the error class of the controls; one that compares the replies only with each other and not with the baseline's status and error class; one that ignores login pages; one that retries a login or block page; one that accepts the quote oracle at any status; one that counts an error the baseline already shows; one that accepts an occasional baseline error as normal; one that treats any page as normal when the target is a login form; one that looks only at the first error class; one with the v3.4 rule, which confirms any new database error at any status |
+| **G4 outcomes** | one fixture per D2 row gives that row, and every `sequences` case in the annex gives its stated outcome; omitting the outcome at each real call site gives row 12 | a build with the new confirmer removed; one that calls every missed `B` a negative; one that ignores the error class of the controls; one that compares the replies only with each other and not with the baseline's status and error class; one that ignores login pages; one that retries a login or block page; one that accepts the quote oracle at any status; one that counts an error the baseline already shows; one that accepts an occasional baseline error as normal; one that counts exactly half as usual; one that takes the page kind from the first sample; one that treats any page as normal when the target is a login form; one that accepts a control of another page kind; one that treats `mixed` as a kind that nothing matches; one that ignores login pages when the page kind is `mixed`; one that looks only at the first error class; one with the v3.4 rule, which confirms any new database error at any status |
 | **G5 attempts** | every `attempts` and `sequences` case in the annex gives its stated result and its stated request counts, observed at the target, no key exceeds six recheck requests and no route more than one header retry: a second hit gets its own attempt after any failed first one, a third gets none and no negative, and a passed key sends nothing more. Run in every injection mode: query, body, path, JSON, header, cookie and parameter name | a build that reuses the first result; a build keyed on the fingerprint, in path mode; a build whose key leaves out the parameter, the type or the route; a build that keeps a store per scanner; one that stores a changed route with its query or with a filled-in placeholder; one that ignores the sent form; a build with no cap |
-| **G6 permission** | every `permissions` and `records` case in the annex gives its stated decision. Counting **all** requests after a refusal, including probes, none is sent. Body modes run with the default `--method` are refused without a `POST` grant. An invalid or empty record sends no request at all | a build that lets a grant beat a stricter rule; one that lets `{name}` match any segment in a grant; one that reads the scan's method instead of the verb sent; one whose SQL probes skip the check; one that checks grants before resolving the request; one that compares only the shape of the baseline; one that sends a control with any other value; one that ignores where else the value travels; one that compares JSON values as text; one that ignores the path mode; one that compares a plain name with a JSON body; one that reads an observation endpoint whatever it answers; one that accepts a login page there because the target is one; one that reads it before checking the classifier; one that ignores the parameter; one that closes a window before the proof requests |
+| **G6 permission** | every `permissions` and `records` case in the annex gives its stated decision. Counting **all** requests after a refusal, including probes, none is sent. Body modes run with the default `--method` are refused without a `POST` grant. An invalid or empty record sends no request at all | a build that lets a grant beat a stricter rule; one that lets `{name}` match any segment in a grant; one that reads the scan's method instead of the verb sent; one whose SQL probes skip the check; one that checks grants before resolving the request; one that compares only the shape of the baseline; one that sends a control with any other value; one that ignores where else the value travels; one that compares JSON values as text; one that ignores the path mode; one that compares a plain name with a JSON body; one that reads an observation endpoint whatever it answers; one that accepts a login page there because the target is one; one that reads it before checking the classifier; one that applies the lines in another order; one that reads it although both attempts are spent; one that ignores the parameter; one that closes a window before the proof requests |
 | **G7 switch off** | requests and findings equal the previous version under a fixed seed | a build with the switch forced on |
 | **G8 entries and chain** | the D4 test passes, and no earlier confirmer decides a controlled type | one entry removed; and a build in which an earlier confirmer claims `db_error` |
 | **G9 recall** | Track A, recheck on, every case granted through the ordinary user option: recall at least 0.90, F1 at least 0.92, with the number of rechecks and each outcome and refusal detail reported, and every lost true positive listed | the same findings with a known share removed, which must score below the floor; and a run reporting no rechecks |
@@ -744,8 +765,10 @@ compared with an earlier headline without saying that the settings differ.
 | observation reply | a reply from a state-probe endpoint; never evidence about a finding | D5 |
 | normal reply | the reply of a `B` that missed, with the baseline's status, only usual patterns and the same page kind | D1 |
 | clean control | a control that matches the baseline's status and usual patterns | D1 |
-| comparable controls | both controls are clean | D1 |
-| novel, occasional and usual patterns | matched by no baseline sample; by some but not more than half; by more than half | D1 |
+| comparable controls | both controls are clean and have the same page kind | D1 |
+| basis | `baseline_anchor`, or `pair_agreement` if the baseline's page kind is `mixed` | D1 |
+| novel, occasional and usual patterns | matched by no baseline sample; by some but at most half; by more than half | D1 |
+| page kind | `login`, `other` or `mixed`, by more than half of the baseline samples | D1 |
 | wire form | the path and query as actually sent, after any shortening | D5 |
 | changed-route key | origin, method and the target's template with every placeholder; a changed route is also stored by its sent form | D2 |
 | freshness | `fresh`, `cached` or `unknown`, for one reply | D2 |

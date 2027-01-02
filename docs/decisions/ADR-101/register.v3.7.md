@@ -1,10 +1,10 @@
-# ADR-101 v3.6: departures, safeguard ledger and closure register
+# ADR-101 v3.7: departures, safeguard ledger and closure register
 
 **Base:** v1 at `76d42b70482bdb081b0a930b322001501a6a7bed`. **Normative text:**
 `../ADR-101-independent-rerequest-before-promotion.md` and its two annexes, which are in
 this directory. This file states no rule of its own.
-**Previous revisions:** v3, v3.1, v3.2, v3.3, v3.4, v3.5 and their reviews are kept unchanged
-as evidence, outside the repository.
+**Previous revisions:** v3, v3.1, v3.2, v3.3, v3.4, v3.5, v3.6 and their reviews are kept
+unchanged as evidence, outside the repository.
 **Status stays Proposed.** No code, benchmark run, scoring change or floor change.
 
 **Stopping rule (owner).** A review is clean if it has no Critical and no Important
@@ -15,18 +15,62 @@ Important, so v3.4 is not clean. The review of v3.5 found one Important and four
 findings, A1 to A5. All five are addressed here. v3.6 had one review, of those five only:
 APPROVE, no Critical or Important finding, five Minor.
 
-### Open Minor findings from the v3.6 review
+### Changes for B1 to B5
 
-Recorded under the stopping rule for the owner to decide. None is fixed here; the ADR text
-is exactly the text that was reviewed.
+The v3.6 review raised five Minor findings. The owner ruled that B1 to B3 are fixed in the
+text, B4 and B5 in this register only, and that v3.7 needs no further review. **v3.7 has
+therefore not been independently reviewed.** Its changes are checked only by the cases.
 
-| Finding | What remains |
+| Finding | Change | Where | Regression cases |
+|---|---|---|---|
+| B1 order of reasons | one ordered list, first match wins; the closing read always follows a sent request | D2, D5 | P-B1-01 to 03, H-B1-04, H-B1-05; P29b supersedes P29 |
+| B2 half split | exactly half is never usual | D1 Recorded baseline, G4 | H-B2-01 to 04 |
+| B3 page kind | the kind of more than half the samples, otherwise `mixed`, which allows no negative; controls must have the baseline's page kind | D1 Recorded baseline, Login page, Definitions; D2 row 7; G4 | H-B3-01 to 09 |
+| B4 stale rows | register rows L-12, L-15, "no most common status", "the last eight", and the v3.5 headings | this file | none needed |
+| B5 recording `H` | IW-1 and IW-2 below | this file | none needed |
+
+**Author decisions in v3.7.** The owner accepted all four.
+
+| Decision | Reason |
 |---|---|
-| B1 order of reasons | The D5 order and the D2 rows give different reasons when two refusals coincide, the attempt limit has no step, and the text should say that the closing read always follows a sent request. Every affected outcome is unproven |
-| B2 half split | The text says more than half, but no case has an exact half split, so "at least half" would pass every case |
-| B3 page kind | Not defined when baseline samples differ. On a login-form target, controls that show another page still count as clean |
-| B4 this register | The row on a baseline with no most common pattern set is out of date: L-15 is right. L-12 lacks "for these finding types". Some version wording is old |
-| B5 recording `H` | `db_error` does not record the full set of matched patterns today either, only the first match |
+| `state_drift` and `observe_abnormal` come last before sending | Both need a read, and permission comes before any read |
+| P29 becomes `body_selector_uncovered` | It follows from "first match wins". Still refused, nothing sent |
+| `recheck_budget_exhausted` comes after `no_grant`, before any read | A higher limit would not help a request that has no grant |
+| A control must have the baseline's page kind, otherwise `controls_disagree` | Two controls on another page would pass as clean. A login page comes first (`control_is_auth_page`, H-Y3-04), then status and patterns, and page kind last (H-B3-06, H-B3-07) |
+
+**Mixed baseline (owner ruling).** A finding can still be confirmed. Only the comparison
+of a control's page kind with the baseline's is dropped; the two controls must still agree
+with each other, and the basis is reported as `pair_agreement`. There is no negative. This
+is separate from the equivalence run below, which covers B1 only.
+
+The scanner knows two page kinds, `login` and `other` (L-10). With a `mixed` baseline, two
+controls can therefore differ in kind only if one is a login page, and that is always
+`control_is_auth_page` first (H-B3-09). Agreement between the controls is written as a rule
+of its own so that it holds if a further kind is ever added. No case can test it alone
+today, so none claims to.
+
+**Equivalence run: B1 changes reasons only.**
+
+| Item | Value |
+|---|---|
+| Harness | `compare_decisions.py`, sha256 `bc3d38950113ddf67761675837777579d48c782df0385b88a3f00c60485c08e5` |
+| Frozen v3.6 model | `check_cases.py`, sha256 `71c5b7ad3870d3d52e32544e905ef0441632f74db3ce43743dd3a19690ebda1d` |
+| v3.7 model | `check_cases.py`, sha256 `ce320a26cd2dd1f93e7ea0b074a03f9ed66c2e1d17b12344fa1d4b2b9ece36c9` |
+| Inputs | 88 `permissions` cases, each with 2 store, 4 state and 2 baseline settings: 1,408 combinations |
+| Permit or refuse differences | **0** |
+| Refused by both, with another reason | 718 |
+
+The harness and both models are scratch files with the same author as the text. They are
+not in this repository, so commit `808a86e` cannot be used to check the v3.6 model. The
+ADR text, schema and cases in that commit are byte for byte the frozen v3.6 files.
+
+### Implementation work this ADR creates
+
+- **IW-1.** The quote oracle must record which patterns the original response matched. It
+  only checks that one did.
+- **IW-2.** The `db_error` check must record every matched pattern too. It stops at the
+  first match and keeps the database name and the matched text. Keeping every pattern of
+  every class (Z9) needs the same recording.
 
 ### Changes for A1 to A5
 
@@ -61,36 +105,50 @@ original payload response matched (`H`), less every pattern in any baseline samp
 |---|---|---|---|---|
 | Z1 quote oracle confirmed at any status | **Important** (owner) | the definition governs: status 500 or above, and a novel database pattern that `O` also had | D1 Definitions | H-Z1-01 to 05, H-W6-02 |
 | Z2 side effect on one of two path placeholders | Minor | changed-route key keeps every placeholder | D2 One store per scan | H-Z2-01, H-Z2-02 |
-| Z3 observation page that always fails | Minor | abnormal reads are refused with `observe_abnormal` | D5 State probe, line 14 | O-Z3-01 to 05, H-Z3-01, H-Z3-02, P-Z3-01 |
+| Z3 observation page that always fails | Minor | abnormal reads are refused with `observe_abnormal` | D5 State probe, line 17 | O-Z3-01 to 05, H-Z3-01, H-Z3-02, P-Z3-01 |
 | Z4 known misses and freshness | Minor | misses widened and marked not exhaustive; `fresh` needs a cache header showing no hit | D1, D2 Freshness | F-Z4-01 to 03 |
 | Z5 JSON names | Minor | JSON fields only by path; a name of the other form is unknown | D5; schema | P-Y8-01b, P-Y8-02b, P-Z5-01, R51, R52 |
-| Z6 error lists | Minor | every list reads the stored baseline replies; nothing is sent; lists are hashed | D1 Recorded baseline, Error classes; line 11 | H-Z6-01, P-Z6-01, H-Y1-06 |
+| Z6 error lists | Minor | every list reads the stored baseline replies; nothing is sent; lists are hashed | D1 Recorded baseline, Error classes; line 2 | H-Z6-01, P-Z6-01, H-Y1-06 |
 | Z7 login page retried | Minor | fixed order for reading a control; login and block pages are never retried | D1 Reading a control | H-Z7-01 to 04 |
 | Z8 inventory and shortened paths | Minor | entries are in wire form; the target's own specification entry is shortened by the scanner | D5 | P-Z8-01 to 03 |
 | Z9 one class hides another | Minor | every pattern of every class is kept | D1 Error classes | H-Z9-01 to 03 |
 | Z10 undefined terms | Minor | glossary; retry key and failed retry; `auto` mode | Glossary, D1, D5 | H-Z10-01, H-Z10-02, P-Z10-01 |
 
 `check_cases.py` is a scratch model of the written rules, used to test the annex. All
-266 cases pass, and 58 weakened versions of the rules each fail at least one. One of
+284 active cases pass, and 70 weakened versions of the rules each fail at least one. One of
 them is the v3.4 rule itself, which confirms any new database error at any status. The
 rules, the cases and the model have the same author, so this tests that the text is
 consistent, not that an implementation works. It is not proposed for the repository.
 
 **Cases.** Every v3.4 case id is kept or marked superseded in the annex; none is dropped.
-P-X6-04 and P-X6-05 are superseded by P-Y8-01b and P-Y8-02b. P-Y8-01 and P-Y8-02 are kept:
-in this set they test header case and JSON types. With 51 new cases, 217 becomes 266.
+P-Y8-01 and P-Y8-02 are kept: in this set they test header case and JSON types.
+
+v3.4 has 217 cases and v3.6 has 266. v3.7 adds 19 (P-B1-01 to 03, P29b, H-B1-04,
+H-B1-05, H-B2-01 to 04, H-B3-01 to 09) and supersedes P29: 266 + 19 - 1 = 284 active. No
+v3.6 id is dropped and no v3.6 entry is edited. Weakened versions: 58 + 12 = 70.
+
+| Superseded | By | Reason |
+|---|---|---|
+| P-X6-04 | P-Y8-01b | the JSON selector is written as a path |
+| P-X6-05 | P-Y8-02b | the JSON selector is written as a path |
+| P29 | P29b | selectors are checked before the parameter |
+
+P29 keeps its old entry unedited and is not run. The entries of P-X6-04 and P-X6-05 left the
+annex in v3.5.
+
 These kept ids have changed content: H-Y1-04 uses the quote oracle's own type; H-Y1-06
 expects a refusal with nothing sent; H-W6-02 had confirmed the quote oracle from a reply
 with status 200, and that form is now H-W6-02b, which must not be confirmed; H-W2-01
-and P23 have a more precise detail. H-Z1-02, new in v3.5, also has a more precise one. Each sequence also states its `control_details`.
+and P23 have a more precise detail. H-Z1-02, new in v3.5, also has a more precise
+one. Each sequence also states its `control_details`.
 
-The owner's own case files for v3.2 to v3.5 were not available when this was written.
-The owner counts 241 cases for v3.5 and 265
-for v3.6, with 53 weakened versions; the two sets split the new rules differently.
+The owner's own case files for v3.2 to v3.7 were not available when this was written.
+The owner counts 241 cases for v3.5, 265 for v3.6
+and 286 for v3.7, with 69 weakened versions; the two sets split the new rules differently.
 
 ## 1. Owner rules
 
-| Rule | Where in v3.5 |
+| Rule | Where in v3.7 |
 |---|---|
 | 1. Only a passed recheck keeps a controlled finding verified | D2 row 11 and the record rules |
 | 2. Every extra request needs replay permission, `GET`, `HEAD` and SQL probes included | D5, D8, G6 |
@@ -101,7 +159,7 @@ for v3.6, with 53 weakened versions; the two sets split the new rules differentl
 
 ## 2. Departures from the supplied merge contract and specification
 
-| # | Supplied text | v3.5 | Why |
+| # | Supplied text | v3.7 | Why |
 |---|---|---|---|
 | 1 | `evidence_tier` A to D, kept when a finding becomes unproven | `prior_grade`, for information; the grade becomes `P4` | No such tiers exist. Grades are P1 to P4, and evidence contract section 4 fixes unproven at `P4` |
 | 2 | `verification` is written only by the recheck layer | `VerificationEngine` writes it; the recheck supplies an outcome | The engine is the sole emitter |
@@ -141,14 +199,16 @@ for v3.6, with 53 weakened versions; the two sets split the new rules differentl
 | 36 | A changed route has one key | Two, and it marks the templates shortened onto it (A2) | Two templates can be sent as the same path |
 | 37 | The login exception covers every reply | Not observation reads; a negative needs the same page kind (A3) | The probe would see no change |
 | 38 | The order of checks and reads is implied | Stated (A4) | A refused recheck must not read anything |
-| 39 | Patterns that the original response matched are not kept | Recorded on the finding as `H` | The quote oracle checks for a match today but does not say which |
+| 39 | Patterns that the original response matched are not kept | Recorded on the finding as `H` | Neither type records the full set today (IW-1, IW-2) |
+| 40 | `state_drift` and `observe_abnormal` come early in the list, before the checks on permission | They come last, lines 16 and 17 (B1) | Both are known only after reading the endpoint. Any earlier, the scanner would read it before knowing that it may, or for a request it then refuses |
+| 41 | The page kind is not defined when samples differ | `login`, `other` or `mixed` (B3) | One login page among the samples must not make a lost session look normal |
 
 **Withdrawn without ever having been listed:** v3.1 allowed a negative without clean
 controls or a normal reply (W2). The supplied condition is restored.
 
-### Additions to the owner's v3.2 to v3.5 terms
+### Additions to the owner's v3.2 to v3.7 terms
 
-Each is open to being overruled. The last eight are new in v3.5.
+Each is open to being overruled.
 
 | Addition | Why the terms alone are not enough |
 |---|---|
@@ -174,7 +234,9 @@ Each is open to being overruled. The last eight are new in v3.5.
 | A control with the class `blocked` is never clean, even if the baseline has it | A block page is no evidence of normal behavior |
 | A failed start-of-scan read sets a new basis | Undefined until now; treated as a changed state and reported as a limitation |
 | The quote oracle and `db_error` need a novel pattern that `O` also had | The Z1 term accepts any novel pattern. v1 requires the same evidence, not merely the same type, and that safeguard is marked kept (H-Z1-05) |
-| A baseline with no most common status or pattern set is `baseline_unavailable` | The Z6 term covers only missing bytes; a tie gives nothing to compare with either |
+| A baseline with no most common status is `baseline_unavailable` | The Z6 term covers only missing bytes; a tie gives nothing to compare with either. Patterns have no such tie: see L-15 |
+| Pattern sets replace the single baseline error class | One class hides another (Z9). With at most one usual pattern the two are the same |
+| A `B` of another page kind has no detail of its own, unless it is a login page | No existing detail fits, and the list stays at 25. For a control it is `controls_disagree`, even if only the first was sent |
 | The sent form keeps its placeholder | The A2 term says the path as sent. With the value filled in, two payloads on one route would not match |
 | A start-of-scan read still counts when step 1 ends a recheck | The A4 term asserts no observation reads. The one shared read at the start of the scan has already been made; no other is |
 | `C'` is sent even when `B` already shows an occasional error | The Y11 term would stop at two requests. A bad closing control gives a different detail, so the attempt is completed, at most three |
@@ -218,14 +280,19 @@ controlled types.
   address are recognized.
 - **L-11 tagged routes.** Where the two headers cannot be used, a cached reply that is not
   announced cannot be detected. It is never reported as `fresh`.
-- **L-12 error lists.** Only the database list classifies scan replies today. The block
-  and framework lists exist and must be connected; a template list must be written.
+- **L-12 error lists.** For these finding types, only the database list classifies scan
+  replies today. The block and framework lists exist and must be connected; a template
+  list must be written.
 - **L-13 unmeasured classification.** Using those lists on the baseline can make more
   controls unclean. No projection includes this.
 - **L-14 freshness.** Many servers send no cache header, so freshness will often be
   `unknown`. That is a statement of ignorance, not a fault.
-- **L-15 usual patterns.** With a single baseline sample or an exact half split, no
-  pattern counts as usual. A standing error is then `environment_fault`, not a negative.
+- **L-15 usual patterns.** With a single baseline sample, or for a pattern in exactly
+  half of them, no pattern counts as usual. A standing error is then
+  `environment_fault`, not a negative.
+- **L-16 `baseline_page_kind: mixed`.** If neither kind has more than half of the
+  samples, no negative is possible for that parameter. A finding can still be confirmed,
+  with the basis `pair_agreement`. The report prints this and the count for the run.
 - A third hit is not rechecked, so a real flaw first hit after two failed attempts stays
   unproven.
 - A mistyped but well-formed denial cannot be detected; the report lists every rule that
@@ -237,7 +304,7 @@ exception. Section 3 was therefore rebuilt from the v1 text.
 
 ## 3. v1 safeguard ledger
 
-| v1 clause | v3.5 | Note |
+| v1 clause | v3.7 | Note |
 |---|---|---|
 | D1 one fresh request, same baseline | changed | two controls added |
 | D1 evidence signature, not merely the same type | kept | defined per type |
@@ -429,6 +496,17 @@ exception. Section 3 was therefore rebuilt from the v1 text.
 | A3 login-form target | D1, D5, G4, G6 | Provisional | |
 | A4 order | D5, G6 | Provisional | |
 | A5 source statements | D1 | Provisional | |
+
+### Tenth review (v3.6, A1 to A5 only)
+
+APPROVE: no Critical or Important finding, five Minor.
+
+| Finding | Answered in | Specification | Empirical |
+|---|---|---|---|
+| B1 order of reasons | D2, D5, G6 | Provisional, not reviewed | |
+| B2 half split | D1, G4 | Provisional, not reviewed | |
+| B3 page kind | D1, G4 | Provisional, not reviewed | |
+| B4, B5 | this register | not applicable | |
 
 ## 5. Open items this ADR does not resolve
 
